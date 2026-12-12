@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Projects over the same fixtures:
  * - prebuilt: @vaneui/ui's prebuilt stylesheet (`@vaneui/ui/css`), every spec, screenshots included
  * - tailwind: a consumer's own Tailwind build of @vaneui/ui, which proves the charts need no
- *   `@source` line; the rendering specs only
+ *   `@source` line; the rendering specs only (render, charts)
  * - webkit, firefox: with E2E_ALL_BROWSERS set (CI), every spec but the screenshots, which are
  *   taken in Chromium only
  */
@@ -22,7 +22,7 @@ export default defineConfig<{ harnessPage: string }>({
   },
   projects: [
     { name: "prebuilt", use: { ...devices["Desktop Chrome"], channel: "chromium", harnessPage: "/index.html" } },
-    { name: "tailwind", use: { ...devices["Desktop Chrome"], channel: "chromium", harnessPage: "/tailwind.html" }, testMatch: /render\.spec\.ts$/ },
+    { name: "tailwind", use: { ...devices["Desktop Chrome"], channel: "chromium", harnessPage: "/tailwind.html" }, testMatch: /(render|charts)\.spec\.ts$/ },
     ...(allBrowsers
       ? [
           { name: "webkit", use: { ...devices["Desktop Safari"], harnessPage: "/index.html" }, testIgnore: /visual\.spec\.ts$/ },

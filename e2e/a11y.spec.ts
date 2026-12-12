@@ -4,7 +4,7 @@ import { chart, css, expect, test } from "./base";
 for (const theme of ["light", "dark"]) {
   test(`no axe violations in ${theme}`, async ({ page, open }) => {
     await open(theme === "dark" ? "?theme=dark" : "");
-    const results = await new AxeBuilder({ page }).include(".vane-chart").include(".vane-chart-spark").analyze();
+    const results = await new AxeBuilder({ page }).include(".vane-chart").include(".vane-chart-spark").include(".vane-chart-gauge").analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   });
 

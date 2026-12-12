@@ -2,7 +2,7 @@
 
 ## What this is
 
-`@vaneui/charts` is a small React chart package in the `@vaneui/ui` style: `LineChart`, `AreaChart`, `BarChart`, `DonutChart`, `Sparkline` and `BarList`, configured with the same boolean props as the components (`<BarChart lg success pill stacked>`). It has no chart engine and no runtime dependencies: peers are `@vaneui/ui` (^1.10) and React 18 or 19. See [vaneui/vaneui's CLAUDE.md](https://github.com/vaneui/vaneui/blob/main/CLAUDE.md) for the props API, tokens and component defaults it builds on.
+`@vaneui/charts` is a small React chart package in the `@vaneui/ui` style: `LineChart`, `AreaChart`, `BarChart`, `ComboChart`, `ScatterChart`, `DonutChart`, `FunnelChart`, `Heatmap`, `Gauge`, `StatusTracker`, `Sparkline` and `BarList`, configured with the same boolean props as the components (`<BarChart lg success pill stacked>`). It has no chart engine and no runtime dependencies: peers are `@vaneui/ui` (^1.10) and React 18 or 19. See [vaneui/vaneui's CLAUDE.md](https://github.com/vaneui/vaneui/blob/main/CLAUDE.md) for the props API, tokens and component defaults it builds on.
 
 ## Commands
 
@@ -25,23 +25,24 @@ The e2e run is Chromium only unless `E2E_ALL_BROWSERS` is set (CI sets it and ad
 
 ```
 src/
-├── core.ts        # props lists (SIZES, APPEARANCES, SHAPES, CURVES), GEOMETRY per size, colours, formats, ticks, paths
-├── frame.tsx      # Key, Legend, Tooltip, DataTable, Frame (y labels | plot, x labels), GridLines, ReferenceLines
-├── explore.ts     # useExplore: pointer, touch and keyboard values, live region, hint ("use client")
-├── cartesian.tsx  # shared props and setup of the x/y charts (series, labels, table, legend)
+├── core.ts        # props lists (SIZES, APPEARANCES, SHAPES, CURVES), GEOMETRY per size, colours, formats, linear/log scales, time axis, paths, CHART_PROP_KEYS
+├── frame.tsx      # Key, Legend (toggle buttons), Tooltip, DataTable, Frame (y labels | plot, x labels or an xAxis slot), GridLines, ReferenceLines, ReferenceRanges
+├── explore.ts     # useExplore: pointer, touch and keyboard values (a 2D grid with `columns`), live region, hint; useHidden for legend toggles ("use client")
+├── cartesian.tsx  # shared props and setup of the x/y charts (series, dates, labels, table, legend)
 ├── lineArea.tsx   # LineChart and AreaChart renderer
-├── line.tsx, area.tsx, bar.tsx, donut.tsx, sparkline.tsx, bar-list.tsx   # one entry per chart
+├── bar.tsx        # BarChart and useBars, which ComboChart builds on
+├── line.tsx, area.tsx, combo.tsx, scatter.tsx, donut.tsx, funnel.tsx, heatmap.tsx, gauge.tsx, status-tracker.tsx, sparkline.tsx, bar-list.tsx   # one entry per chart
 ├── index.ts       # barrel
 ├── charts.css     # tokens (--chart-1..8, status, grid) and all chart layout; built to dist/charts.css
 └── tests/         # jest: core, cartesian, simple charts, explore, props leaks, server render, package shape
-e2e/               # Playwright specs (render, a11y, hydration, visual screenshots) + fixtures page (prebuilt and Tailwind builds of @vaneui/ui)
+e2e/               # Playwright specs (render, charts, a11y, hydration, visual screenshots) + fixtures page (prebuilt and Tailwind builds of @vaneui/ui)
 playground/        # vite dashboard
 ```
 
 ## Rules
 
 - **VaneUI props, not Tailwind classes.** Use `Text`, `Row`, `Col`, `Card` with their boolean props. The chart's own elements carry only `vane-chart-*` classes styled in `src/charts.css`: a consumer's Tailwind build never scans this package, so a utility class here would not exist in their CSS (the e2e `tailwind` project checks this).
-- **Every colour is a token** (`--chart-*` or a `@vaneui/ui` `--color-*`). Declare chart tokens on `.vane-chart, .vane-chart-spark`, never on `:root`. The palette order is checked for colour-blind separation in light and dark; changing it means re-running that check and the e2e colour tests.
+- **Every colour is a token** (`--chart-*` or a `@vaneui/ui` `--color-*`). Declare chart tokens on `.vane-chart, .vane-chart-spark, .vane-chart-gauge` (every chart root), never on `:root`. The palette order is checked for colour-blind separation in light and dark; changing it means re-running that check and the e2e colour tests.
 - **No measuring.** Geometry is percentages on a 0..100 SVG box plus HTML positioned in percent, so the server markup is final and nothing reads layout in script except the pointer position in `explore.ts`.
 - **"use client".** The rollup plugin adds `"use client"` to every module that imports `react` at runtime: the chart entries, `lineArea` and `explore`. `index`, `core`, `frame` and `cartesian` import no `react` (only the JSX runtime) and stay server modules; keep hooks out of them. `scripts/check-dist.mjs` checks both lists in `dist`. `format` as `Intl.NumberFormat` options works from a Server Component; a function does not cross to the client.
 - **Props never leak to the DOM.** Every chart prop is in `CHART_PROP_KEYS` or consumed explicitly; `props.test.tsx` fails on a leak. A new prop goes in the matching interface in `core.ts` or the chart file, with JSDoc, in the README props table and in the CHANGELOG.

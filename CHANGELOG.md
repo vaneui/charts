@@ -29,5 +29,25 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   "No data", the donut's table headings, the sparkline's name).
 - `min` and `max` on `LineChart`, `AreaChart`, `BarChart` and `Sparkline`: the value axis reaches
   them and still covers every value.
+- `ComboChart`: bars and lines on one value axis (`bars`, `lines`).
+- `ScatterChart`: points by two numbers, a bubble chart with `size`, colour groups with `group`,
+  point names with `label`, and `xFormat` for the x values.
+- `FunnelChart`: each step's share of the first above its bar, the previous step as a faint bar
+  behind it, and the conversion from the step before in the tooltip and table.
+- `Heatmap`: rows of cells shaded by value, `columns` for their order and names, a colour scale,
+  and arrow keys that move in both directions.
+- `Gauge`: a half-circle meter (`role="meter"`) with `min`, `max`, a centre slot and `noLabels`.
+- `StatusTracker`: one block per period in the status colours (`success`, `warning`, `danger`,
+  `neutral` for no data), with an optional `note` per period.
+- A time axis: `Date` values in `x` (ISO strings and millisecond numbers with `timeAxis`), ticks
+  on round times, and `timeZone` (UTC by default).
+- `logScale` on `LineChart`, `AreaChart` and `ScatterChart`.
+- `referenceRanges`: shaded bands between two values or two x values, with a label.
+- `legendToggle`: legend names become buttons that hide or show a series.
+- `renderTooltip`: your own content in the hover card; the card, its place and the keyboard stay.
+- `animate`: the marks grow or draw in on first show, in CSS only, and not with reduced motion.
+- New `strings` keys for the new charts: `series`, `step`, `conversion`, `period`, `status`,
+  `success`, `warning`, `danger`, `neutral`.
 - A stylesheet (`@vaneui/charts/css`), ESM and CommonJS builds, types for both, and an entry per
-  chart (`@vaneui/charts/line`, `/area`, `/bar`, `/donut`, `/sparkline`, `/bar-list`).
+  chart (`@vaneui/charts/line`, `/area`, `/bar`, `/combo`, `/scatter`, `/donut`, `/funnel`,
+  `/heatmap`, `/gauge`, `/status-tracker`, `/sparkline`, `/bar-list`).

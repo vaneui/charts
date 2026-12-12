@@ -16,10 +16,18 @@ npm run playground                # a dashboard of every chart at http://localho
   `vector-effect: non-scaling-stroke`), with bars, dots, labels and the tooltip in HTML positioned
   in percent. Nothing is measured in script, so the server markup is the final layout, and the
   chart resizes with its container. Container queries thin the category labels.
-- `src/core.ts` holds the props lists, the geometry per size, colours, number formats, ticks and
-  the line paths. `src/frame.tsx` holds the parts every chart shares: legend, tooltip, the hidden
-  data table, the frame of the x/y charts and the reference lines. `src/explore.ts` is the hover,
-  touch and keyboard layer.
+- `src/core.ts` holds the props lists, the geometry per size, colours, number formats, the linear,
+  log and time scales and the line paths. `src/frame.tsx` holds the parts every chart shares:
+  legend, tooltip, the hidden data table, the frame of the x/y charts and the reference lines and
+  ranges. `src/explore.ts` is the hover, touch and keyboard layer: give it the positions of the
+  values along the plot, or a `locate` function for charts that are not a row of positions (a
+  donut, a heatmap's grid, scatter points).
+- A new chart is one file in `src/` with its own entry: add it to `rollup.config.mjs`, the
+  `CLIENT` list in `scripts/check-dist.mjs`, the `exports` map in `package.json`, `src/index.ts`,
+  the props test and the server render test, a fixture in `e2e/fixtures/fixtures.tsx` with its id
+  in `e2e/visual.spec.ts`, and a card in the playground.
+- `animate` adds CSS animations only (`data-animate` and `data-grow` select them in
+  `src/charts.css`), all inside `prefers-reduced-motion: no-preference`.
 - The props follow `@vaneui/ui`: a category of boolean props (`xs`...`xl`, the appearances, the
   shapes, the curves) resolves with `pick`, first truthy key in the list order, and no chart prop
   reaches the DOM (`src/tests/props.test.tsx`).
