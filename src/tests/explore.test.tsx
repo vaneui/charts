@@ -12,6 +12,16 @@ function sizePlot(el: HTMLElement, width = 400, height = 200) {
   el.getBoundingClientRect = () => ({ left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0, toJSON: () => ({}) });
 }
 
+/** Moves the pointer onto the ring of a md donut (152px, ring radius 66px) at `turn` of a full
+ *  circle clockwise from 12 o'clock, `radius` px from the centre. */
+function pointRing(container: HTMLElement, turn: number, radius = 66) {
+  const ring = container.querySelector(".vane-chart-ring") as HTMLElement;
+  sizePlot(ring, 152, 152);
+  const angle = turn * 2 * Math.PI;
+  fireEvent.pointerMove(ring, { clientX: 76 + radius * Math.sin(angle), clientY: 76 - radius * Math.cos(angle) });
+  return ring;
+}
+
 describe("keyboard", () => {
   it("makes the plot a focusable application named after the chart, with a hint", () => {
     const { container } = render(<LineChart data={revenue} x="month" />);
@@ -126,11 +136,11 @@ describe("pointer", () => {
     expect(tooltip(container)).toHaveAttribute("data-middle");
   });
 
-  it("highlights a donut part from its segment or its row", () => {
+  it("highlights a donut part from the ring or its row", () => {
     const { container } = render(<DonutChart data={regions} />);
-    const segment = container.querySelectorAll(".vane-chart-segment")[1];
-    fireEvent.pointerEnter(segment);
+    pointRing(container, 0.6);
     expect(container.querySelector(".vane-chart-part[data-active]")).toHaveTextContent("Americas");
+    expect(container.querySelector(".vane-chart-segment[data-active]")).toBe(container.querySelectorAll(".vane-chart-segment")[1]);
     const row = container.querySelectorAll(".vane-chart-part")[2];
     fireEvent.pointerEnter(row);
     expect(container.querySelector(".vane-chart-part[data-active]")).toHaveTextContent("Asia");
@@ -138,12 +148,36 @@ describe("pointer", () => {
     expect(container.querySelector(".vane-chart-part[data-active]")).toBeNull();
   });
 
+  it("finds the donut part by angle, also in the gap after it, and none in the hole or outside", () => {
+    const { container } = render(<DonutChart data={regions} noLegend />);
+    const active = () => container.querySelector(".vane-chart-tooltip")?.textContent ?? null;
+    // Europe is 48%, Americas the next 36%, Asia the last 16%.
+    pointRing(container, 0.47);
+    expect(active()).toContain("Europe");
+    pointRing(container, 0.4799);
+    expect(active()).toContain("Europe");
+    pointRing(container, 0.5);
+    expect(active()).toContain("Americas");
+    pointRing(container, 0.95);
+    expect(active()).toContain("Asia");
+    // Just inside and outside the 20px stroke still count; the hole and the corners do not.
+    pointRing(container, 0.95, 55);
+    expect(active()).toContain("Asia");
+    pointRing(container, 0.1, 79);
+    expect(active()).toContain("Europe");
+    pointRing(container, 0.1, 40);
+    expect(active()).toBeNull();
+    pointRing(container, 0.125, 100);
+    expect(active()).toBeNull();
+  });
+
   it("shows a donut tooltip only when the list of parts is hidden", () => {
     const { container, rerender } = render(<DonutChart data={regions} />);
-    fireEvent.pointerEnter(container.querySelectorAll(".vane-chart-segment")[0]);
+    pointRing(container, 0.1);
+    expect(container.querySelector(".vane-chart-part[data-active]")).toHaveTextContent("Europe");
     expect(tooltip(container)).toBeNull();
     rerender(<DonutChart data={regions} noLegend />);
-    fireEvent.pointerEnter(container.querySelectorAll(".vane-chart-segment")[0]);
+    pointRing(container, 0.1);
     expect(tooltip(container)).toHaveTextContent("Europe");
     expect(screen.queryByRole("list")).toBeNull();
   });

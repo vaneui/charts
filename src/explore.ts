@@ -6,11 +6,13 @@ import type { FocusEvent, HTMLAttributes, KeyboardEvent, MouseEvent, PointerEven
 export interface ExploreOptions {
   /** How many points the chart has */
   count: number;
-  /** Each point's position along the axis, 0 to 100; the pointer picks the nearest. Without them
-   *  the marks set the active point themselves (`point`), as the parts of a donut do. */
+  /** Each point's position along the axis, 0 to 100; the pointer picks the nearest */
   positions?: readonly number[];
   /** The axis the pointer moves along: `x`, or `y` for horizontal bars */
   axis?: "x" | "y";
+  /** For marks that do not sit along an axis (the ring of a donut): the point under the pointer
+   *  at `x`, `y` px in the plot box, `width` by `height`, or null when it is over none */
+  locate?: (x: number, y: number, width: number, height: number) => number | null;
   /** The chart's accessible name */
   label: string;
   /** What a screen reader hears for point `i` */
@@ -53,7 +55,7 @@ export function nearest(positions: readonly number[], pos: number): number {
  * Home and End jump to the ends, Escape hides the values, and a live region reads each point.
  */
 export function useExplore(options: ExploreOptions): Explore {
-  const { count, positions, axis = "x", label, describe, enabled, wrap = false, hint, onSelect, selectHint } = options;
+  const { count, positions, axis = "x", locate, label, describe, enabled, wrap = false, hint, onSelect, selectHint } = options;
   const [active, setActive] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const current = useRef<number | null>(null);
@@ -84,12 +86,15 @@ export function useExplore(options: ExploreOptions): Explore {
   const shown = active != null && active < count ? active : null;
 
   const fromPointer = (e: PointerEvent<HTMLDivElement>) => {
-    if (!positions) return;
+    if (!positions && !locate) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const size = axis === "x" ? rect.width : rect.height;
-    if (!size) return;
-    const pos = ((axis === "x" ? e.clientX - rect.left : e.clientY - rect.top) / size) * 100;
-    if (current.current !== nearest(positions, pos)) show(nearest(positions, pos), false);
+    if (!rect.width || !rect.height) return;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const next = locate
+      ? locate(x, y, rect.width, rect.height)
+      : nearest(positions!, axis === "x" ? (x / rect.width) * 100 : (y / rect.height) * 100);
+    if (current.current !== next) show(next, false);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

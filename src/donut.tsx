@@ -69,6 +69,28 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
   const label = p["aria-label"] ?? (parts.length ? `${listNames(parts.map((d) => d.label))}: share of the total` : strings.noData);
   const legend = !p.noLegend;
 
+  let start = 0;
+  const segments = parts.map((d) => {
+    const length = (d.value / total) * C;
+    const offset = start;
+    start += length;
+    return { length, offset, mid: (offset + length / 2) / C };
+  });
+
+  // The part under the pointer, from its angle and its distance to the centre. Browsers disagree
+  // on whether the gaps of a dashed stroke take the pointer, so the ring is not hit-tested.
+  // A little past the ring still counts, and a gap between two parts belongs to the part before it.
+  const locate = (x: number, y: number, width: number) => {
+    const scale = width / D;
+    const dx = x / scale - D / 2;
+    const dy = y / scale - D / 2;
+    const r = Math.hypot(dx, dy);
+    if (r < R - T / 2 - 2 || r > R + T / 2 + 4) return null;
+    const along = ((Math.atan2(dx, -dy) / (2 * Math.PI) + 1) % 1) * C;
+    const i = segments.findIndex((s) => along < s.offset + s.length);
+    return i < 0 ? segments.length - 1 : i;
+  };
+
   const explore = useExplore({
     count: parts.length,
     label,
@@ -77,23 +99,11 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
     describe: (i) => `${parts[i].label}: ${format(parts[i].value)}, ${share(parts[i].value)}`,
     hint: strings.hint,
     selectHint: strings.select,
-    onSelect: p.onValueClick
-      ? (i, target) => {
-          // A click counts on a part of the ring or a row of the list, not on the hole.
-          if (target && !target.closest(".vane-chart-segment")) return;
-          pickPart(i);
-        }
-      : undefined,
+    locate,
+    // The pointer over the hole shows no part, so a click there picks nothing.
+    onSelect: p.onValueClick ? (i) => pickPart(i) : undefined,
   });
   const a = explore.active;
-
-  let start = 0;
-  const segments = parts.map((d) => {
-    const length = (d.value / total) * C;
-    const offset = start;
-    start += length;
-    return { length, offset, mid: (offset + length / 2) / C };
-  });
 
   // The tooltip opens at the middle of the active part's arc.
   const at = a == null ? null : segments[a].mid * 2 * Math.PI;
@@ -135,7 +145,6 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
                   strokeWidth={a === i ? T + 4 : T}
                   strokeDasharray={`${Math.max(0.001, segments[i].length - gap)} ${C}`}
                   strokeDashoffset={-segments[i].offset}
-                  onPointerEnter={() => explore.point(i)}
                 />
               ))}
             </g>

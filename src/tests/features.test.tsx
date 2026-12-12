@@ -11,6 +11,16 @@ function sizePlot(el: HTMLElement, width = 400, height = 200) {
   el.getBoundingClientRect = () => ({ left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0, toJSON: () => ({}) });
 }
 
+/** Moves the pointer onto the ring of a md donut (152px, ring radius 66px) at `turn` of a full
+ *  circle clockwise from 12 o'clock, `radius` px from the centre. */
+function pointRing(container: HTMLElement, turn: number, radius = 66) {
+  const ring = container.querySelector(".vane-chart-ring") as HTMLElement;
+  sizePlot(ring, 152, 152);
+  const angle = turn * 2 * Math.PI;
+  fireEvent.pointerMove(ring, { clientX: 76 + radius * Math.sin(angle), clientY: 76 - radius * Math.cos(angle) });
+  return ring;
+}
+
 describe("onValueClick", () => {
   it("gives the row under the pointer on a line chart", () => {
     const onValueClick = jest.fn();
@@ -59,18 +69,18 @@ describe("onValueClick", () => {
     expect(plotOf(container)).toHaveAccessibleDescription(DEFAULT_STRINGS.hint);
   });
 
-  it("gives a donut part from its segment or its row, with its index in data", () => {
+  it("gives a donut part from the ring or its row, with its index in data", () => {
     const onValueClick = jest.fn();
     const data = [{ label: "None", value: 0 }, ...regions];
     const { container } = render(<DonutChart data={data} onValueClick={onValueClick} />);
-    const segments = container.querySelectorAll(".vane-chart-segment");
-    fireEvent.pointerEnter(segments[1]);
-    fireEvent.click(segments[1]);
+    const ring = pointRing(container, 0.6);
+    fireEvent.click(container.querySelectorAll(".vane-chart-segment")[1]);
     expect(onValueClick).toHaveBeenLastCalledWith({ index: 2, row: regions[1], label: "Americas" });
     fireEvent.click(container.querySelectorAll(".vane-chart-part")[2]);
     expect(onValueClick).toHaveBeenLastCalledWith({ index: 3, row: regions[2], label: "Asia" });
     // The hole of the ring is not a part.
-    fireEvent.click(container.querySelector(".vane-chart-ring") as HTMLElement);
+    pointRing(container, 0, 0);
+    fireEvent.click(ring);
     expect(onValueClick).toHaveBeenCalledTimes(2);
   });
 
