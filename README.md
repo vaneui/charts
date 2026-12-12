@@ -1,4 +1,15 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-banner-dark.png">
+  <img alt="VaneUI charts: minimal React charts with boolean props. AreaChart, BarChart, DonutChart and StatusTracker code on the left; on the right the cards they render: an area chart of visits, a bar chart of sign-ups with the last week highlighted, a donut of plans and a 30-day uptime tracker." src=".github/assets/readme-banner-light.png">
+</picture>
+
 # @vaneui/charts
+
+[![npm version](https://img.shields.io/npm/v/%40vaneui/charts.svg?style=flat)](https://www.npmjs.com/package/@vaneui/charts)
+[![Test](https://github.com/vaneui/charts/actions/workflows/test.yml/badge.svg)](https://github.com/vaneui/charts/actions/workflows/test.yml)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg?style=flat)](https://github.com/vaneui/charts/blob/main/LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg?style=flat)](https://www.typescriptlang.org/)
+[![VaneUI](https://img.shields.io/npm/v/%40vaneui/ui.svg?style=flat&label=%40vaneui%2Fui)](https://www.npmjs.com/package/@vaneui/ui)
 
 Simple, minimal React charts in the [`@vaneui/ui`](https://vaneui.com) style: the same boolean props (`<BarChart lg success pill>`), the same tokens, light and dark mode, and no chart engine. Twelve charts cover most dashboards: `LineChart`, `AreaChart`, `BarChart`, `ComboChart` (bars and lines), `ScatterChart` (and bubbles), `DonutChart`, `FunnelChart`, `Heatmap`, `Gauge`, `StatusTracker`, `Sparkline` and `BarList`.
 
