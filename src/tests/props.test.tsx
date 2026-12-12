@@ -14,13 +14,18 @@ const ALL = {
   noTooltip: true, dots: true, noGradient: true, monochrome: true, area: true, bars: true,
 };
 
+/** The value props, set too. */
+const strings = { hint: "Pfeiltasten", noData: "Keine Daten" };
+const click = () => {};
+const range = { min: -50, max: 100 };
+
 const charts: [string, ReactElement][] = [
-  ["LineChart", <LineChart key="l" data={revenue} x="month" {...ALL} />],
-  ["AreaChart", <AreaChart key="a" data={revenue} x="month" {...ALL} />],
-  ["BarChart", <BarChart key="b" data={profit} x="quarter" {...ALL} highlight={1} />],
-  ["DonutChart", <DonutChart key="d" data={regions} {...ALL} />],
-  ["Sparkline", <Sparkline key="s" data={[1, 3, 2]} {...ALL} />],
-  ["BarList", <BarList key="bl" data={pages} {...ALL} />],
+  ["LineChart", <LineChart key="l" data={revenue} x="month" {...ALL} {...range} strings={strings} onValueClick={click} />],
+  ["AreaChart", <AreaChart key="a" data={revenue} x="month" {...ALL} {...range} strings={strings} onValueClick={click} />],
+  ["BarChart", <BarChart key="b" data={profit} x="quarter" {...ALL} {...range} strings={strings} onValueClick={click} highlight={1} />],
+  ["DonutChart", <DonutChart key="d" data={regions} {...ALL} strings={strings} onValueClick={click} />],
+  ["Sparkline", <Sparkline key="s" data={[1, 3, 2]} {...ALL} {...range} strings={strings} />],
+  ["BarList", <BarList key="bl" data={pages} {...ALL} strings={strings} onValueClick={click} />],
 ];
 
 describe.each(charts)("%s", (_, element) => {

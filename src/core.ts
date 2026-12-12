@@ -68,10 +68,78 @@ export interface ChartCurveProps {
   curveStep?: boolean;
 }
 
+/**
+ * The text a chart writes for screen readers, to translate it. The chart's name comes from
+ * `aria-label`; without one it is made from the series names in English.
+ */
+export interface ChartStrings {
+  /** Read after the name of a chart that can be explored with the keys */
+  hint: string;
+  /** Added to the hint when the chart has `onValueClick` */
+  select: string;
+  /** A missing value in the data table, and the name of a chart with no data */
+  noData: string;
+  /** The column headings of a donut's data table */
+  part: string;
+  value: string;
+  share: string;
+  /** The name of a sparkline; `{count}`, `{first}` and `{last}` are filled in */
+  values: string;
+}
+
+export const DEFAULT_STRINGS: ChartStrings = {
+  hint: "Arrow keys move between the points, Escape hides the values.",
+  select: "Enter selects the value.",
+  noData: "No data",
+  part: "Part",
+  value: "Value",
+  share: "Share",
+  values: "{count} values, from {first} to {last}",
+};
+
+/** The chart's text: the defaults with the `strings` prop over them. */
+export const chartStrings = (strings: Partial<ChartStrings> | undefined): ChartStrings => (strings ? { ...DEFAULT_STRINGS, ...strings } : DEFAULT_STRINGS);
+
+/** A template with `{name}` placeholders filled in. */
+export const fillIn = (template: string, values: Record<string, string | number>) =>
+  template.replace(/\{(\w+)\}/g, (all, name: string) => (Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : all));
+
+/** The value a click or the Enter key picked. */
+export interface ChartValue<T> {
+  /** The row's position in `data` */
+  index: number;
+  /** The row of `data` */
+  row: T;
+  /** The row's category label (a donut part's or a bar list row's label) */
+  label: string;
+  /** The series of the bar that was clicked, on a bar chart */
+  series?: string;
+}
+
+/** Bounds the value axis reaches. Data beyond them still shows: the axis grows to fit it. */
+export interface ChartRangeProps {
+  /** The value axis starts at this value or lower, for example 0 for a line chart */
+  min?: number;
+  /** The value axis ends at this value or higher, for example 100 for percentages */
+  max?: number;
+}
+
+/**
+ * The low and high end of the value axis: the data's range with `pad` of room on each side, or
+ * out to `min` and `max` where they are set (no room is added on that side then).
+ */
+export function valueRange(lo: number, hi: number, p: ChartRangeProps, pad = 0): [number, number] {
+  const min = typeof p.min === "number" && Number.isFinite(p.min) ? p.min : undefined;
+  const max = typeof p.max === "number" && Number.isFinite(p.max) ? p.max : undefined;
+  return [min == null ? lo - pad : Math.min(lo, min), max == null ? hi + pad : Math.max(hi, max)];
+}
+
 /** The props every chart takes. */
 export interface ChartBaseProps extends ChartSizeProps, ChartAppearanceProps {
   /** The chart's accessible name, also the caption of its data table. By default it is made from the series names. */
   "aria-label"?: string;
+  /** The text for screen readers in another language: the keyboard hint, "No data", table headings */
+  strings?: Partial<ChartStrings>;
   /** How values are written: `Intl.NumberFormat` options or a function. Axis labels turn compact from 10,000. */
   format?: ChartFormat;
   /** The locale of the number format. Default `en-US`, so server and browser write the same text. */
@@ -107,6 +175,10 @@ export const CHART_PROP_KEYS: ReadonlySet<string> = new Set<string>([
   "bars",
   "aria-label",
   "children",
+  "strings",
+  "min",
+  "max",
+  "onValueClick",
 ]);
 
 /** The props a chart passes on to its root element: everything that is not a chart prop. */

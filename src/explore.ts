@@ -1,7 +1,7 @@
 "use client";
 // The hover and keyboard layer: which point of a chart is active, from the pointer or the keys.
 import { useId, useRef, useState } from "react";
-import type { FocusEvent, HTMLAttributes, KeyboardEvent, PointerEvent } from "react";
+import type { FocusEvent, HTMLAttributes, KeyboardEvent, MouseEvent, PointerEvent } from "react";
 
 export interface ExploreOptions {
   /** How many points the chart has */
@@ -19,6 +19,12 @@ export interface ExploreOptions {
   enabled: boolean;
   /** Arrow keys go round from the last point to the first (the parts of a donut) */
   wrap?: boolean;
+  /** The hidden hint that names the keys */
+  hint: string;
+  /** Called with the active point on a click or tap, or on Enter or Space; `target` is the element clicked */
+  onSelect?: (i: number, target: Element | null) => void;
+  /** Added to the hint when `onSelect` is set */
+  selectHint?: string;
 }
 
 export interface Explore {
@@ -27,7 +33,7 @@ export interface Explore {
   /** Shows point `i` (or none) from the pointer, as on hover */
   point: (i: number | null) => void;
   /** Props for the element that takes focus and the pointer */
-  plotProps: HTMLAttributes<HTMLDivElement>;
+  plotProps: HTMLAttributes<HTMLDivElement> & { "data-selectable"?: string };
   /** Props for the live region that reads the active point after a key press */
   liveProps: HTMLAttributes<HTMLSpanElement>;
   /** Props for the hidden hint that names the keys */
@@ -47,7 +53,7 @@ export function nearest(positions: readonly number[], pos: number): number {
  * Home and End jump to the ends, Escape hides the values, and a live region reads each point.
  */
 export function useExplore(options: ExploreOptions): Explore {
-  const { count, positions, axis = "x", label, describe, enabled, wrap = false } = options;
+  const { count, positions, axis = "x", label, describe, enabled, wrap = false, hint, onSelect, selectHint } = options;
   const [active, setActive] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const current = useRef<number | null>(null);
@@ -108,6 +114,12 @@ export function useExplore(options: ExploreOptions): Explore {
         if (current.current == null) return;
         next = null;
         break;
+      case "Enter":
+      case " ":
+        if (!onSelect || current.current == null) return;
+        e.preventDefault();
+        onSelect(current.current, null);
+        return;
       default:
         return;
     }
@@ -142,11 +154,18 @@ export function useExplore(options: ExploreOptions): Explore {
       },
       onKeyDown,
       onFocus,
+      ...(onSelect && {
+        "data-selectable": "",
+        onClick: (e: MouseEvent<HTMLDivElement>) => {
+          // A click also moves the pointer there, so the active point is the one under it.
+          if (current.current != null) onSelect(current.current, e.target as Element);
+        },
+      }),
       onBlur: (e: FocusEvent<HTMLDivElement>) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) show(null, false);
       },
     },
     liveProps: { className: "vane-chart-sr", "aria-live": "polite", children: message },
-    hintProps: { id: hintId, className: "vane-chart-sr", children: "Arrow keys move between the points, Escape hides the values." },
+    hintProps: { id: hintId, className: "vane-chart-sr", children: onSelect && selectHint ? `${hint} ${selectHint}` : hint },
   };
 }

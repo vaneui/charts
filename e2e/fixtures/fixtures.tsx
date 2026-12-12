@@ -1,5 +1,9 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import "@fontsource-variable/inter";
+import "./fixtures.css";
 import { Card, Col, Text, ThemeProvider } from "@vaneui/ui";
 import { AreaChart, BarChart, BarList, DonutChart, LineChart, Sparkline } from "@vaneui/charts";
 
@@ -82,7 +86,22 @@ function Fixtures() {
       <Fixture id="bar-list">
         <BarList data-testid="bar-list" aria-label="Top pages" data={[{ label: "/pricing", value: 1840 }, { label: "/docs", value: 920 }]} />
       </Fixture>
+      <Clicks />
     </Col>
+  );
+}
+
+/** Charts with onValueClick; the last value picked shows in a line of text. */
+function Clicks() {
+  const [picked, setPicked] = useState("none");
+  const show = (v: { label: string; series?: string; index: number }) => setPicked(`${v.index} ${v.label}${v.series ? ` ${v.series}` : ""}`);
+  return (
+    <Fixture id="clicks">
+      <Text data-testid="picked">{picked}</Text>
+      <BarChart data-testid="click-bar" data={revenue} x="month" min={0} max={80000} onValueClick={show} />
+      <DonutChart data-testid="click-donut" data={parts} onValueClick={show} />
+      <BarList data-testid="click-list" data={parts} onValueClick={show} />
+    </Fixture>
   );
 }
 
@@ -90,9 +109,18 @@ export function mount() {
   const params = new URLSearchParams(location.search);
   if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
   if (params.get("seed")) document.documentElement.style.setProperty("--seed-accent", params.get("seed"));
-  createRoot(document.getElementById("root") as HTMLElement).render(
+  const app = (
     <ThemeProvider>
       <Fixtures />
-    </ThemeProvider>,
+    </ThemeProvider>
   );
+  const root = document.getElementById("root") as HTMLElement;
+  if (params.has("hydrate")) {
+    // Server markup first, then hydration over it: any difference React reports is a bug.
+    root.innerHTML = renderToString(app);
+    document.documentElement.dataset.serverMarkup = "";
+    hydrateRoot(root, app, { onRecoverableError: (error) => console.error("recoverable:", error) });
+  } else {
+    createRoot(root).render(app);
+  }
 }

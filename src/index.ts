@@ -20,8 +20,11 @@ export type {
   ChartCurve,
   ChartCurveProps,
   ChartFormat,
+  ChartRangeProps,
   ChartShape,
   ChartShapeProps,
   ChartSize,
   ChartSizeProps,
+  ChartStrings,
+  ChartValue,
 } from "./core";

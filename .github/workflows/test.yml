@@ -51,15 +51,17 @@ jobs:
       - name: Report Bundle Size
         run: npm run size
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium webkit firefox
 
-      # Computed colours, geometry, hover, keyboard and an axe scan in a real browser,
-      # on the prebuilt @vaneui/ui stylesheet and on a Tailwind build of it.
+      # Computed colours, geometry, hover, keyboard, clicks, hydration of server markup and an
+      # axe scan in Chromium, WebKit and Firefox, on the prebuilt @vaneui/ui stylesheet and on a
+      # Tailwind build of it, plus screenshots of every chart in Chromium.
       - name: Run Browser Tests
         run: npm run test:e2e
         env:
           CI: true
+          E2E_ALL_BROWSERS: 1
 
       - name: Upload Browser Test Report
         if: failure()
@@ -70,3 +72,37 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # The peer range takes React 18 too: the unit tests, the types and the Chromium browser tests
+  # (hydration included) run again on React 18.
+  react-18:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Install React 18
+        run: npm install --no-save react@18 react-dom@18 @types/react@18 @types/react-dom@18
+
+      - name: Run Tests
+        run: npm test
+        env:
+          CI: true
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Browser Tests
+        run: npx playwright test --project=prebuilt
+        env:
+          CI: true

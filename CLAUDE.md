@@ -19,6 +19,8 @@ npm run playground     # vite dev server with a dashboard of every chart
 
 Run `npm test`, `npm run build`, `npm run check:package` and `npm run test:e2e` before reporting work complete. `@playwright/test` and `playwright-core` are pinned to the same exact version (`@axe-core/playwright` brings its own `playwright-core` otherwise, and the `Page` types stop matching); bump them together.
 
+The e2e run is Chromium only unless `E2E_ALL_BROWSERS` is set (CI sets it and adds WebKit and Firefox; the cloud cannot download those browsers). `e2e/visual.spec.ts` compares each fixture with a Chromium screenshot in `e2e/visual.spec.ts-snapshots/`; the fixtures load a bundled font so the pictures match on any Linux machine. Update them with `npx playwright test e2e/visual.spec.ts --update-snapshots` only after looking at the new pictures. `?hydrate` on the fixtures page renders the server markup first and hydrates it (`e2e/hydration.spec.ts` fails on any hydration warning). CI runs the unit and Chromium tests again on React 18 (`react-18` job in `test.yml`).
+
 ## Structure
 
 ```
@@ -32,7 +34,7 @@ src/
 ├── index.ts       # barrel
 ├── charts.css     # tokens (--chart-1..8, status, grid) and all chart layout; built to dist/charts.css
 └── tests/         # jest: core, cartesian, simple charts, explore, props leaks, server render, package shape
-e2e/               # Playwright specs (render, a11y) + fixtures page (prebuilt and Tailwind builds of @vaneui/ui)
+e2e/               # Playwright specs (render, a11y, hydration, visual screenshots) + fixtures page (prebuilt and Tailwind builds of @vaneui/ui)
 playground/        # vite dashboard
 ```
 

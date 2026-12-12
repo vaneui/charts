@@ -87,6 +87,50 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `locale` | all | The locale of the numbers; `en-US` by default, so server and client agree |
 | `height` | all but donut | Plot height in px instead of the size's |
 | `referenceLines` | line, area, bar | Dashed lines at a value: `[{ y: 160, label: "Target" }]` |
+| `min` `max` | line, area, bar, sparkline | The ends of the value axis. The axis still reaches every value, so data is never cut off; a bar chart keeps zero |
+| `onValueClick` | line, area, bar, donut, bar list | Makes the values pickable by click, tap, Enter or Space (see below) |
+| `strings` | all | The words the chart writes itself, for translation (see below) |
+
+### Clicks
+
+`onValueClick` gets the value under the pointer, or the active one when Enter or Space is pressed:
+
+```tsx
+<BarChart
+  data={signups}
+  x="week"
+  onValueClick={({ index, row, label, series }) => router.push(`/signups/${row.week}`)}
+/>
+```
+
+`index` is the row's position in `data`, `row` the row itself and `label` its text on the axis. `series` is the key of the bar that was clicked in a bar chart, and missing elsewhere (a line or area click picks the whole point). A donut part and a bar list row give the item: on a bar list each row becomes a button. The keyboard hint gains "Enter selects the value." A chart with `noTooltip` has no active value and takes no clicks.
+
+### Text and translation
+
+A chart writes a few words of its own: the keyboard hint, "No data", the donut's table headings and the sparkline's name. `strings` replaces any of them:
+
+```tsx
+<LineChart
+  data={revenue}
+  x="month"
+  aria-label="Umsatz nach Monat"
+  strings={{
+    hint: "Pfeiltasten wechseln den Punkt, Escape blendet die Werte aus.",
+    select: "Enter wählt den Wert.",
+    noData: "Keine Daten",
+  }}
+/>
+```
+
+| Key | Default |
+| --- | --- |
+| `hint` | `Arrow keys move between the points, Escape hides the values.` |
+| `select` | `Enter selects the value.` (added to the hint with `onValueClick`) |
+| `noData` | `No data` |
+| `part` `value` `share` | `Part`, `Value`, `Share`: the donut's table headings |
+| `values` | `{count} values, from {first} to {last}`: the sparkline's name without an `aria-label` |
+
+The generated chart names join the series names in English ("This year and Last year by month"), so pass `aria-label` in other languages. Numbers follow `locale`.
 
 ### Colours
 
@@ -99,6 +143,7 @@ Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper swi
 - Every chart carries a visually hidden table of its data, with a caption, for screen readers.
 - An interactive chart is one tab stop (`role="application"`) with a name and a hint. The arrow keys move between the points, Home and End jump to the ends, Escape hides the values, and a live region reads each point.
 - Hover and keyboard show one card with every series at that point. A tap on a touch screen shows it until the chart loses focus.
+- With `onValueClick`, Enter and Space pick the active value, and a bar list's rows are buttons.
 - In Windows high contrast (`forced-colors`) the marks take the system text colour, and with reduced motion nothing animates.
 - Identity is never colour alone: two series or more get a legend, and a dashed series draws as a dashed line.
 
@@ -108,7 +153,7 @@ Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper swi
 npm install
 npm test            # type-check + unit tests
 npm run build       # ESM + CJS, dual types, the stylesheet, dist checks
-npm run test:e2e    # browser tests on the prebuilt and the Tailwind build of @vaneui/ui
+npm run test:e2e    # browser tests on the prebuilt and the Tailwind build of @vaneui/ui, and screenshots
 npm run playground  # a dashboard of every chart
 ```
 

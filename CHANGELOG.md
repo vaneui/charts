@@ -22,5 +22,12 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   follows `--seed-accent`.
 - Hover, touch and keyboard values in one card, a live region for keyboard moves, a hidden data
   table on every chart, high contrast and reduced motion styles.
+- `onValueClick` on `LineChart`, `AreaChart`, `BarChart`, `DonutChart` and `BarList`: a click,
+  a tap, Enter or Space gives the value (`index`, `row`, `label`, and the bar's `series`); a bar
+  list's rows become buttons.
+- `strings` on every chart, to translate the words a chart writes itself (the keyboard hint,
+  "No data", the donut's table headings, the sparkline's name).
+- `min` and `max` on `LineChart`, `AreaChart`, `BarChart` and `Sparkline`: the value axis reaches
+  them and still covers every value.
 - A stylesheet (`@vaneui/charts/css`), ESM and CommonJS builds, types for both, and an entry per
   chart (`@vaneui/charts/line`, `/area`, `/bar`, `/donut`, `/sparkline`, `/bar-list`).

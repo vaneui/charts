@@ -35,12 +35,24 @@ npm run playground                # a dashboard of every chart at http://localho
 npm test               # type-check + unit tests
 npm run build          # bundles, types, stylesheet, then scripts/check-dist.mjs
 npm run check:package  # publint + attw on the packed tarball (after a build)
-npm run test:e2e       # browser tests: prebuilt and Tailwind builds of @vaneui/ui
+npm run test:e2e       # browser tests: prebuilt and Tailwind builds of @vaneui/ui, screenshots
 npm run size           # gzip size per entry
 ```
 
 Run all of them before a pull request. A change to the palette needs the colour-blind check run
 again on light and dark, and the e2e colour checks updated.
+
+Locally the browser tests run in Chromium. CI also runs them in WebKit and Firefox
+(`E2E_ALL_BROWSERS=1 npm run test:e2e` does the same where those browsers are installed), and
+runs the unit and Chromium tests again on React 18.
+
+`e2e/visual.spec.ts` compares every fixture with a screenshot in
+`e2e/visual.spec.ts-snapshots/`, taken in Chromium on Linux with the bundled Inter font. After a
+change that is meant to look different, look at the new pictures and update them:
+
+```bash
+npx playwright test e2e/visual.spec.ts --update-snapshots
+```
 
 ## Changelog
 

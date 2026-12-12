@@ -1,7 +1,7 @@
 import { forwardRef } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, RefAttributes } from "react";
 import { Col, Row, Text } from "@vaneui/ui";
-import type { ChartBaseProps, ChartShapeProps } from "./core";
+import type { ChartBaseProps, ChartShapeProps, ChartValue } from "./core";
 import { APPEARANCES, SHAPES, SIZES, appearanceColor, domProps, formatter, pick, tint } from "./core";
 
 export interface BarListItem {
@@ -15,6 +15,8 @@ export type BarListProps = ChartBaseProps &
   ChartShapeProps & {
     /** The rows, in the order they show; sort them first for a ranking */
     data: readonly BarListItem[];
+    /** Called with the row that was clicked; each row then is a button */
+    onValueClick?: (value: ChartValue<BarListItem>) => void;
     className?: string;
     style?: CSSProperties;
   } & Omit<ComponentPropsWithoutRef<"figure">, "children" | "color">;
@@ -37,6 +39,16 @@ export const BarList = forwardRef<HTMLElement, BarListProps>(function BarList(p,
   const radius = shape === "pill" ? "999px" : shape === "sharp" ? "0" : "var(--vane-chart-list-radius)";
   const fill = tint(appearanceColor(base), 16);
   const large = size === "lg" || size === "xl";
+  const text = (d: BarListItem) => (
+    <>
+      <Text tag="span" sm={!large} truncate className="vane-chart-list-label">
+        {d.label}
+      </Text>
+      <Text tag="span" sm={!large} fontMedium>
+        {format(d.value)}
+      </Text>
+    </>
+  );
   return (
     <figure
       {...domProps(p)}
@@ -54,12 +66,19 @@ export const BarList = forwardRef<HTMLElement, BarListProps>(function BarList(p,
               style={{ width: `${max > 0 && d.value > 0 ? (d.value / max) * 100 : 0}%`, borderRadius: radius, background: fill }}
               aria-hidden="true"
             />
-            <Text tag="span" sm={!large} truncate className="vane-chart-list-label">
-              {d.label}
-            </Text>
-            <Text tag="span" sm={!large} fontMedium>
-              {format(d.value)}
-            </Text>
+            {p.onValueClick ? (
+              <Row
+                tag="button"
+                type="button"
+                justifyBetween
+                className="vane-chart-list-button"
+                onClick={() => p.onValueClick?.({ index: i, row: d, label: d.label })}
+              >
+                {text(d)}
+              </Row>
+            ) : (
+              text(d)
+            )}
           </Row>
         ))}
       </Col>

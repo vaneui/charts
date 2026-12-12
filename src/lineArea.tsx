@@ -3,7 +3,7 @@
 import { useId } from "react";
 import type { CSSProperties, Ref } from "react";
 import type { ChartCurveProps, Point } from "./core";
-import { CURVES, cssId, domProps, linePath, niceTicks, pick, pt, runs, tickFormatter, yOf } from "./core";
+import { CURVES, cssId, domProps, linePath, niceTicks, pick, pt, runs, tickFormatter, valueRange, yOf } from "./core";
 import type { CartesianProps } from "./cartesian";
 import { cartesianBase, categoryLabels } from "./cartesian";
 import { Frame, GridLines, Legend, ReferenceLines, Tooltip, describeRows } from "./frame";
@@ -25,7 +25,7 @@ export type AreaChartProps<T extends object = Record<string, unknown>> = LineCha
 type Row = Record<string, unknown>;
 
 export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area: boolean) {
-  const { size, g, series, format, label, showLegend, table, title, rowsAt } = cartesianBase(p);
+  const { size, g, series, format, label, showLegend, table, title, rowsAt, exploreText } = cartesianBase(p);
   const curve = pick(p, CURVES, "curveSmooth");
   const id = cssId(useId());
   const n = p.data.length;
@@ -42,9 +42,9 @@ export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area:
   const values = [...all, ...refs];
   const lo = values.length ? Math.min(...values) : 0;
   const hi = values.length ? Math.max(...values) : 1;
-  // Areas start at zero; lines get a little room above and below.
+  // Areas start at zero; lines get a little room above and below, unless `min` or `max` is set.
   const pad = area ? 0 : (hi - lo) * 0.05;
-  const ticks = niceTicks(area ? Math.min(0, lo) : lo - pad, hi + pad, g.ticks);
+  const ticks = niceTicks(...valueRange(area ? Math.min(0, lo) : lo, hi, p, pad), g.ticks);
   const tickText = tickFormatter(p.format, p.locale, Math.max(Math.abs(ticks[0]), Math.abs(ticks[ticks.length - 1])));
   const y = (v: number) => yOf(v, ticks);
   const baseline = y(Math.min(ticks[0], Math.max(ticks[ticks.length - 1], 0)));
@@ -57,6 +57,7 @@ export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area:
     label,
     enabled: !p.noTooltip && series.length > 0,
     describe: (i) => describeRows(title(i), rowsAt(i, kind)),
+    ...exploreText,
   });
   const a = explore.active;
 

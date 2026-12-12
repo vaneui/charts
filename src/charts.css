@@ -357,6 +357,42 @@
 .vane-chart-list-label {
   min-width: 0;
 }
+/* A row with onValueClick: the button holds the text, and its ::before covers the whole row. */
+.vane-chart-list-row > .vane-chart-list-button {
+  position: static;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.vane-chart-list-button > * {
+  position: relative;
+}
+.vane-chart-list-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--vane-chart-list-radius);
+}
+.vane-chart-list-button:hover::before {
+  background: color-mix(in oklab, currentColor 5%, transparent);
+}
+.vane-chart-list-button:focus-visible::before {
+  outline: 2px solid var(--color-focus-accent);
+  outline-offset: 2px;
+}
+.vane-chart-plot[data-selectable],
+.vane-chart-ring[data-selectable],
+.vane-chart-part[data-selectable] {
+  cursor: pointer;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .vane-chart-segment,
@@ -381,7 +417,8 @@
     stroke: CanvasText !important;
   }
   .vane-chart-plot:focus-visible,
-  .vane-chart-ring:focus-visible {
+  .vane-chart-ring:focus-visible,
+  .vane-chart-list-button:focus-visible::before {
     outline-color: Highlight;
   }
 }

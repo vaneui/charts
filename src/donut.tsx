@@ -2,8 +2,8 @@
 import { forwardRef } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, ReactNode, RefAttributes } from "react";
 import { Col, Row, Text } from "@vaneui/ui";
-import type { ChartBaseProps, ChartColor } from "./core";
-import { APPEARANCES, GEOMETRY, SIZES, domProps, formatter, listNames, pick, seriesColor } from "./core";
+import type { ChartBaseProps, ChartColor, ChartValue } from "./core";
+import { APPEARANCES, GEOMETRY, SIZES, chartStrings, domProps, formatter, listNames, pick, seriesColor } from "./core";
 import { DataTable, Key, Tooltip } from "./frame";
 import { useExplore } from "./explore";
 
@@ -27,6 +27,8 @@ export type DonutChartProps = ChartBaseProps & {
   noTooltip?: boolean;
   /** Tints of the chart's appearance instead of palette colours, darkest first */
   monochrome?: boolean;
+  /** Called with the part under the pointer on a click or tap, or the active part on Enter (not with `noTooltip`, which makes the chart a static picture) */
+  onValueClick?: (value: ChartValue<DonutChartPart>) => void;
   className?: string;
   style?: CSSProperties;
 } & Omit<ComponentPropsWithoutRef<"figure">, "children" | "color">;
@@ -51,7 +53,11 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
   const base = pick(p, APPEARANCES, "accent");
   const g = GEOMETRY[size];
   const format = formatter(p.format, p.locale);
-  const parts = p.data.filter((d) => Number.isFinite(d.value) && d.value > 0);
+  const strings = chartStrings(p.strings);
+  // Only parts with an amount take a place on the ring; `source` keeps each one's position in `data`.
+  const source = p.data.flatMap((d, i) => (Number.isFinite(d.value) && d.value > 0 ? [i] : []));
+  const parts = source.map((i) => p.data[i]);
+  const pickPart = (i: number) => p.onValueClick?.({ index: source[i], row: parts[i], label: parts[i].label });
   const total = parts.reduce((sum, d) => sum + d.value, 0);
   const share = (v: number) => `${total ? Math.round((v / total) * 100) : 0}%`;
   const D = g.ring;
@@ -60,7 +66,7 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
   const C = 2 * Math.PI * R;
   const gap = parts.length > 1 ? GAP : 0;
   const colors = parts.map((d, i) => seriesColor(d.color, i, parts.length, base, !!p.monochrome));
-  const label = p["aria-label"] ?? (parts.length ? `${listNames(parts.map((d) => d.label))}: share of the total` : "Share of the total");
+  const label = p["aria-label"] ?? (parts.length ? `${listNames(parts.map((d) => d.label))}: share of the total` : strings.noData);
   const legend = !p.noLegend;
 
   const explore = useExplore({
@@ -69,6 +75,15 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
     wrap: true,
     enabled: !p.noTooltip,
     describe: (i) => `${parts[i].label}: ${format(parts[i].value)}, ${share(parts[i].value)}`,
+    hint: strings.hint,
+    selectHint: strings.select,
+    onSelect: p.onValueClick
+      ? (i, target) => {
+          // A click counts on a part of the ring or a row of the list, not on the hole.
+          if (target && !target.closest(".vane-chart-segment")) return;
+          pickPart(i);
+        }
+      : undefined,
   });
   const a = explore.active;
 
@@ -144,6 +159,8 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
                 data-active={a === i ? "" : undefined}
                 data-dim={a != null && a !== i ? "" : undefined}
                 onPointerEnter={p.noTooltip ? undefined : () => explore.point(i)}
+                onClick={p.onValueClick ? () => pickPart(i) : undefined}
+                data-selectable={p.onValueClick ? "" : undefined}
               >
                 <Row xs minW0>
                   <Key color={colors[i]} kind="square" />
@@ -164,7 +181,7 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
           </Col>
         )}
       </Row>
-      <DataTable caption={label} head={["Part", "Value", "Share"]} rows={parts.map((d) => [d.label, format(d.value), share(d.value)])} />
+      <DataTable caption={label} head={[strings.part, strings.value, strings.share]} rows={parts.map((d) => [d.label, format(d.value), share(d.value)])} />
       <span {...explore.liveProps} />
     </figure>
   );

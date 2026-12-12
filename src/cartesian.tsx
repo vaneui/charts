@@ -1,7 +1,7 @@
 // What LineChart, AreaChart and BarChart share: their props, the series list and the data table.
 import type { CSSProperties, ComponentPropsWithoutRef } from "react";
-import type { ChartAppearance, ChartBaseProps, ChartColor } from "./core";
-import { APPEARANCES, GEOMETRY, SIZES, formatter, humanize, listNames, pick, seriesColor, toNumber } from "./core";
+import type { ChartAppearance, ChartBaseProps, ChartColor, ChartRangeProps, ChartValue } from "./core";
+import { APPEARANCES, GEOMETRY, SIZES, chartStrings, formatter, humanize, listNames, pick, seriesColor, toNumber } from "./core";
 import type { AxisLabel, KeyKind, ReferenceLine } from "./frame";
 import { DataTable } from "./frame";
 
@@ -40,7 +40,10 @@ export interface CartesianToggles {
 }
 
 export type CartesianProps<T extends object> = ChartBaseProps &
+  ChartRangeProps &
   CartesianToggles & {
+    /** Called with the row under the pointer on a click or tap, or the active row on Enter (not with `noTooltip`, which makes the chart a static picture) */
+    onValueClick?: (value: ChartValue<T>) => void;
     /** Rows of data: one row per position on the x axis */
     data: readonly T[];
     /** The key of each row's label on the x axis */
@@ -98,7 +101,8 @@ export function cartesianBase(p: CartesianProps<Row>) {
   const g = GEOMETRY[size];
   const series = normalizeSeries(p.data, p.x, p.series as readonly ChartSeries<Row>[] | undefined, appearance, !!p.monochrome);
   const format = formatter(p.format, p.locale);
-  const label = p["aria-label"] ?? (series.length ? `${listNames(series.map((s) => s.label))} by ${humanize(p.x).toLowerCase()}` : "Chart");
+  const strings = chartStrings(p.strings);
+  const label = p["aria-label"] ?? (series.length ? `${listNames(series.map((s) => s.label))} by ${humanize(p.x).toLowerCase()}` : strings.noData);
   const showLegend = !p.noLegend && series.length > 0 && (!!p.legend || series.length > 1);
   const title = (i: number) => String(p.data[i]?.[p.x] ?? "");
   const rowsAt = (i: number, kind: KeyKind) =>
@@ -109,8 +113,17 @@ export function cartesianBase(p: CartesianProps<Row>) {
     <DataTable
       caption={label}
       head={[humanize(p.x), ...series.map((s) => s.label)]}
-      rows={p.data.map((row, i) => [String(row[p.x] ?? ""), ...series.map((s) => (s.values[i] == null ? "No data" : format(s.values[i] as number)))])}
+      rows={p.data.map((row, i) => [String(row[p.x] ?? ""), ...series.map((s) => (s.values[i] == null ? strings.noData : format(s.values[i] as number)))])}
     />
   );
-  return { size, g, series, format, label, showLegend, table, title, rowsAt };
+  // The click handler for the explore layer: the row at `i`, and the series of a clicked bar.
+  const onValueClick = p.onValueClick;
+  const select = onValueClick
+    ? (i: number, target: Element | null) => {
+        const series = target?.closest("[data-series]")?.getAttribute("data-series") ?? undefined;
+        onValueClick({ index: i, row: p.data[i], label: title(i), ...(series != null && { series }) });
+      }
+    : undefined;
+  const exploreText = { hint: strings.hint, selectHint: strings.select, onSelect: select };
+  return { size, g, series, format, label, showLegend, table, title, rowsAt, strings, exploreText };
 }

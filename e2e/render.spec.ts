@@ -250,3 +250,56 @@ test.describe("simple charts", () => {
     expect(b.width / a.width).toBeCloseTo(0.5, 1);
   });
 });
+
+test.describe("clicks", () => {
+  test("a bar click gives its row and series", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "click-bar");
+    await c.scrollIntoViewIfNeeded();
+    // Apr is the 4th group; its first bar is this year's.
+    await c.locator(".vane-chart-bar").nth(6).click();
+    await expect(page.getByTestId("picked")).toHaveText("3 Apr thisYear");
+    expect(await css(c.locator(".vane-chart-plot"), "cursor")).toBe("pointer");
+  });
+
+  test("Enter picks the active point", async ({ page, open }) => {
+    await open();
+    const plot = chart(page, "click-bar").locator(".vane-chart-plot");
+    await plot.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("picked")).toHaveText("1 Feb");
+  });
+
+  test("min and max set the value axis", async ({ page, open }) => {
+    await open();
+    const t = chart(page, "click-bar").locator(".vane-chart-tick");
+    await expect(t.first()).toHaveText("80K");
+    await expect(t.last()).toHaveText("0");
+  });
+
+  test("a donut part and a bar list row can be picked", async ({ page, open }) => {
+    await open();
+    const donut = chart(page, "click-donut");
+    await donut.scrollIntoViewIfNeeded();
+    const ring = await box(donut.locator(".vane-chart-ring"));
+    await page.mouse.click(ring.x + ring.width / 2 + 15, ring.y + 12);
+    await expect(page.getByTestId("picked")).toHaveText("0 Europe");
+    await donut.locator(".vane-chart-part").nth(1).click();
+    await expect(page.getByTestId("picked")).toHaveText("1 Americas");
+    // The hole picks nothing.
+    await page.mouse.click(ring.x + ring.width / 2, ring.y + ring.height / 2);
+    await expect(page.getByTestId("picked")).toHaveText("1 Americas");
+
+    const list = chart(page, "click-list");
+    await list.getByRole("button", { name: /Asia/ }).click();
+    await expect(page.getByTestId("picked")).toHaveText("2 Asia");
+    await list.getByRole("button", { name: /Europe/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("picked")).toHaveText("0 Europe");
+    // The whole row is the button, not only its text.
+    const row = await box(list.locator(".vane-chart-list-row").nth(1));
+    await page.mouse.click(row.x + row.width - 2, row.y + row.height - 2);
+    await expect(page.getByTestId("picked")).toHaveText("1 Americas");
+  });
+});

@@ -1,10 +1,11 @@
 "use client";
 import { forwardRef, useId } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, RefAttributes } from "react";
-import type { ChartBaseProps, ChartCurveProps, ChartShapeProps } from "./core";
-import { APPEARANCES, CURVES, GEOMETRY, SHAPES, SIZES, appearanceColor, cssId, domProps, formatter, linePath, pick, pt, runs, tint, toNumber } from "./core";
+import type { ChartBaseProps, ChartCurveProps, ChartRangeProps, ChartShapeProps } from "./core";
+import { APPEARANCES, CURVES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, cssId, domProps, fillIn, formatter, linePath, pick, pt, runs, tint, toNumber, valueRange } from "./core";
 
 export type SparklineProps = ChartBaseProps &
+  ChartRangeProps &
   ChartCurveProps &
   ChartShapeProps & {
     /** The values, oldest first; `null` leaves a gap */
@@ -45,14 +46,15 @@ export const Sparkline = forwardRef<HTMLSpanElement, SparklineProps>(function Sp
   const format = formatter(p.format, p.locale);
   const values = p.data.map(toNumber);
   const known = values.filter((v): v is number => v != null);
-  const lo = known.length ? (p.bars ? Math.min(0, ...known) : Math.min(...known)) : 0;
-  const hi = known.length ? Math.max(...known) : 1;
+  // `min` and `max` give a row of sparklines one scale, so their heights compare.
+  const [lo, hi] = valueRange(known.length ? (p.bars ? Math.min(0, ...known) : Math.min(...known)) : 0, known.length ? Math.max(...known) : 1, p);
   const range = hi - lo || 1;
   const n = values.length;
   const firstKnown = known[0];
   const lastKnown = known[known.length - 1];
+  const strings = chartStrings(p.strings);
   const label =
-    p["aria-label"] ?? (known.length ? `${known.length} values, from ${format(firstKnown)} to ${format(lastKnown)}` : "No data");
+    p["aria-label"] ?? (known.length ? fillIn(strings.values, { count: known.length, first: format(firstKnown), last: format(lastKnown) }) : strings.noData);
   const height = p.height ?? g.spark;
   const className = (extra: string) => ["vane-chart-spark", extra, p.className].filter(Boolean).join(" ");
   const root = { ...domProps(p), ref, role: "img", "aria-label": label, "data-size": size, style: { height, ...p.style } };

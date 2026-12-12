@@ -2,7 +2,7 @@
 import { forwardRef } from "react";
 import type { CSSProperties, ReactElement, RefAttributes } from "react";
 import type { ChartShapeProps } from "./core";
-import { SHAPES, domProps, niceTicks, pick, tickFormatter, tint, yOf } from "./core";
+import { SHAPES, domProps, niceTicks, pick, tickFormatter, tint, valueRange, yOf } from "./core";
 import type { CartesianProps } from "./cartesian";
 import { cartesianBase, categoryLabels } from "./cartesian";
 import { Frame, GridLines, Legend, ReferenceLines, Tooltip, describeRows } from "./frame";
@@ -35,7 +35,7 @@ const GAP = 2;
  * ```
  */
 export const BarChart = forwardRef<HTMLElement, BarChartProps>(function BarChart(p, ref) {
-  const { size, g, series, format, label, showLegend, table, title, rowsAt } = cartesianBase(p);
+  const { size, g, series, format, label, showLegend, table, title, rowsAt, exploreText } = cartesianBase(p);
   const shape = pick(p, SHAPES, "rounded");
   const n = p.data.length;
   const k = series.length;
@@ -55,7 +55,8 @@ export const BarChart = forwardRef<HTMLElement, BarChartProps>(function BarChart
   });
   const values = stacked ? ends.flat() : series.flatMap((s) => s.values.filter((v): v is number => v != null));
   const refs = (p.referenceLines ?? []).map((r) => r.y);
-  const ticks = niceTicks(Math.min(0, ...values, ...refs), Math.max(0, ...values, ...refs), horizontal ? Math.max(3, g.ticks - 2) : g.ticks);
+  // Bars always start at zero; `min` and `max` push the axis further out.
+  const ticks = niceTicks(...valueRange(Math.min(0, ...values, ...refs), Math.max(0, ...values, ...refs), p), horizontal ? Math.max(3, g.ticks - 2) : g.ticks);
   const tickText = tickFormatter(p.format, p.locale, Math.max(Math.abs(ticks[0]), Math.abs(ticks[ticks.length - 1])));
   // The value axis: from the top of a vertical plot, from the start of a horizontal one.
   const valuePos = (v: number) => (horizontal ? 100 - yOf(v, ticks) : yOf(v, ticks));
@@ -73,6 +74,7 @@ export const BarChart = forwardRef<HTMLElement, BarChartProps>(function BarChart
     label,
     enabled: !p.noTooltip && k > 0,
     describe: (i) => describeRows(title(i), rowsAt(i, "square")),
+    ...exploreText,
   });
   const a = explore.active;
 
@@ -121,7 +123,7 @@ export const BarChart = forwardRef<HTMLElement, BarChartProps>(function BarChart
             borderRadius: positive ? `${end}px ${end}px 0 0` : `0 0 ${end}px ${end}px`,
             background: dim ? tint(s.color, 32) : s.color,
           };
-      return <span key={`${i}-${s.key}`} className="vane-chart-bar" data-dim={dim ? "" : undefined} style={style} />;
+      return <span key={`${i}-${s.key}`} className="vane-chart-bar" data-series={p.onValueClick ? s.key : undefined} data-dim={dim ? "" : undefined} style={style} />;
     });
   });
 
