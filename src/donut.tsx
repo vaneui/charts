@@ -2,7 +2,7 @@
 import { forwardRef } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, ReactNode, RefAttributes } from "react";
 import { Col, Row, Text } from "@vaneui/ui";
-import type { ChartBaseProps, ChartColor, ChartValue } from "./core";
+import type { ChartBaseProps, ChartColor, ChartRenderTooltip, ChartValue } from "./core";
 import { APPEARANCES, GEOMETRY, SIZES, chartStrings, domProps, formatter, listNames, pick, seriesColor } from "./core";
 import { DataTable, Key, Tooltip } from "./frame";
 import { useExplore } from "./explore";
@@ -29,6 +29,8 @@ export type DonutChartProps = ChartBaseProps & {
   monochrome?: boolean;
   /** Called with the part under the pointer on a click or tap, or the active part on Enter (not with `noTooltip`, which makes the chart a static picture) */
   onValueClick?: (value: ChartValue<DonutChartPart>) => void;
+  /** The content of the hover card (shown with `noLegend`), in place of the part's name and value */
+  renderTooltip?: ChartRenderTooltip<DonutChartPart>;
   className?: string;
   style?: CSSProperties;
 } & Omit<ComponentPropsWithoutRef<"figure">, "children" | "color">;
@@ -115,6 +117,16 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
         middle
         title={parts[a].label}
         rows={[{ label: share(parts[a].value), value: format(parts[a].value), color: colors[a], kind: "square" }]}
+        content={
+          p.renderTooltip
+            ? p.renderTooltip({
+                index: source[a],
+                row: parts[a],
+                label: parts[a].label,
+                items: [{ key: parts[a].label, label: parts[a].label, value: parts[a].value, text: format(parts[a].value), color: colors[a] }],
+              })
+            : undefined
+        }
       />
     ) : null;
 
@@ -124,6 +136,7 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
       ref={ref}
       className={p.className ? `vane-chart vane-chart-donut ${p.className}` : "vane-chart vane-chart-donut"}
       data-size={size}
+      data-animate={p.animate ? "" : undefined}
       style={p.style}
     >
       <Row lg flexWrap className="vane-chart-donut-body">

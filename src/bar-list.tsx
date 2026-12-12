@@ -55,6 +55,7 @@ export const BarList = forwardRef<HTMLElement, BarListProps>(function BarList(p,
       ref={ref}
       className={p.className ? `vane-chart vane-chart-list ${p.className}` : "vane-chart vane-chart-list"}
       data-size={size}
+      data-animate={p.animate ? "" : undefined}
       style={p.style}
       aria-label={p["aria-label"]}
     >

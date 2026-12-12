@@ -14,7 +14,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
 const require = createRequire(import.meta.url);
 const errors = [];
 
-const CLIENT = ["line", "area", "bar", "donut", "sparkline", "bar-list", "lineArea", "explore"];
+const CLIENT = ["line", "area", "bar", "donut", "sparkline", "bar-list", "combo", "scatter", "funnel", "heatmap", "gauge", "status-tracker", "lineArea", "explore"];
 const SERVER = ["index", "core", "frame", "cartesian"];
 for (const [dir, ext] of [["esm", ".mjs"], ["cjs", ".cjs"]]) {
   for (const name of CLIENT) {

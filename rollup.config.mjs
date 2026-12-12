@@ -21,6 +21,12 @@ const input = {
   donut: "src/donut.tsx",
   sparkline: "src/sparkline.tsx",
   "bar-list": "src/bar-list.tsx",
+  combo: "src/combo.tsx",
+  scatter: "src/scatter.tsx",
+  funnel: "src/funnel.tsx",
+  heatmap: "src/heatmap.tsx",
+  gauge: "src/gauge.tsx",
+  "status-tracker": "src/status-tracker.tsx",
 };
 
 /*

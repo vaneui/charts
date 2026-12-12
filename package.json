@@ -1,7 +1,7 @@
 {
   "name": "@vaneui/charts",
   "version": "0.1.0",
-  "description": "Minimal React charts with the VaneUI boolean props API: line, area, bar, donut, sparkline and bar list, drawn in plain SVG and HTML.",
+  "description": "Minimal React charts with the VaneUI boolean props API: line, area, bar, combo, scatter, donut, funnel, heatmap, gauge, sparkline, bar list and status tracker, drawn in plain SVG and HTML.",
   "author": "",
   "license": "MIT",
   "homepage": "https://vaneui.com/",
@@ -19,6 +19,9 @@
     "line-chart",
     "bar-chart",
     "donut-chart",
+    "scatter-chart",
+    "heatmap",
+    "gauge",
     "sparkline",
     "svg",
     "dashboard",
@@ -108,6 +111,66 @@
       "require": {
         "types": "./dist/types/bar-list.d.cts",
         "default": "./dist/cjs/bar-list.cjs"
+      }
+    },
+    "./combo": {
+      "import": {
+        "types": "./dist/types/combo.d.mts",
+        "default": "./dist/esm/combo.mjs"
+      },
+      "require": {
+        "types": "./dist/types/combo.d.cts",
+        "default": "./dist/cjs/combo.cjs"
+      }
+    },
+    "./scatter": {
+      "import": {
+        "types": "./dist/types/scatter.d.mts",
+        "default": "./dist/esm/scatter.mjs"
+      },
+      "require": {
+        "types": "./dist/types/scatter.d.cts",
+        "default": "./dist/cjs/scatter.cjs"
+      }
+    },
+    "./funnel": {
+      "import": {
+        "types": "./dist/types/funnel.d.mts",
+        "default": "./dist/esm/funnel.mjs"
+      },
+      "require": {
+        "types": "./dist/types/funnel.d.cts",
+        "default": "./dist/cjs/funnel.cjs"
+      }
+    },
+    "./heatmap": {
+      "import": {
+        "types": "./dist/types/heatmap.d.mts",
+        "default": "./dist/esm/heatmap.mjs"
+      },
+      "require": {
+        "types": "./dist/types/heatmap.d.cts",
+        "default": "./dist/cjs/heatmap.cjs"
+      }
+    },
+    "./gauge": {
+      "import": {
+        "types": "./dist/types/gauge.d.mts",
+        "default": "./dist/esm/gauge.mjs"
+      },
+      "require": {
+        "types": "./dist/types/gauge.d.cts",
+        "default": "./dist/cjs/gauge.cjs"
+      }
+    },
+    "./status-tracker": {
+      "import": {
+        "types": "./dist/types/status-tracker.d.mts",
+        "default": "./dist/esm/status-tracker.mjs"
+      },
+      "require": {
+        "types": "./dist/types/status-tracker.d.cts",
+        "default": "./dist/cjs/status-tracker.cjs"
       }
     },
     "./css": {

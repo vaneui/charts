@@ -2,8 +2,8 @@
 // x/y charts (value labels, plot, category labels).
 import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
 import { Card, Row, Text } from "@vaneui/ui";
-import type { ChartSize } from "./core";
-import { GEOMETRY } from "./core";
+import type { ChartColor, ChartSize, XValue } from "./core";
+import { GEOMETRY, seriesColor, tint } from "./core";
 
 export type KeyKind = "line" | "dash" | "square";
 
@@ -13,17 +13,46 @@ export function Key({ color, kind }: { color: string; kind: KeyKind }) {
 }
 
 export interface LegendItem {
+  /** The series key, passed to `onToggle` */
+  key?: string;
   label: string;
   color: string;
   kind: KeyKind;
+  /** A series switched off in a toggling legend */
+  hidden?: boolean;
 }
 
-/** The series names under the plot. Hidden from screen readers, which read the data table. */
-export function Legend({ items }: { items: LegendItem[] }) {
+/**
+ * The series names under the plot. A plain legend is hidden from screen readers, which read the
+ * data table. With `onToggle` each name is a button that shows or hides its series.
+ */
+export function Legend({ items, onToggle, label }: { items: LegendItem[]; onToggle?: (key: string) => void; label?: string }) {
+  if (onToggle)
+    return (
+      <Row sm flexWrap className="vane-chart-legend" role="group" aria-label={label}>
+        {items.map((item) => (
+          <Row
+            xs
+            key={item.key ?? item.label}
+            tag="button"
+            type="button"
+            className="vane-chart-legend-item vane-chart-legend-button"
+            aria-pressed={!item.hidden}
+            data-hidden={item.hidden ? "" : undefined}
+            onClick={() => onToggle(item.key ?? item.label)}
+          >
+            <Key color={item.color} kind={item.kind} />
+            <Text tag="span" xs secondary>
+              {item.label}
+            </Text>
+          </Row>
+        ))}
+      </Row>
+    );
   return (
     <Row sm flexWrap className="vane-chart-legend" aria-hidden="true">
       {items.map((item) => (
-        <Row xs key={item.label} className="vane-chart-legend-item">
+        <Row xs key={item.key ?? item.label} className="vane-chart-legend-item">
           <Key color={item.color} kind={item.kind} />
           <Text tag="span" xs secondary>
             {item.label}
@@ -37,6 +66,7 @@ export function Legend({ items }: { items: LegendItem[] }) {
 export interface TooltipRow {
   label: string;
   value: string;
+  /** The key's colour; an empty string draws no key (a row about the same mark as the one above) */
   color: string;
   kind: KeyKind;
 }
@@ -45,8 +75,38 @@ export interface TooltipRow {
  * One card with every series at the active point, at `x`/`y` percent of the plot. It opens
  * away from the nearer side edge; `middle` centres it on `y` instead of hanging below it.
  */
-export function Tooltip({ x, y, title, rows, middle = false }: { x: number; y: number; title: string; rows: TooltipRow[]; middle?: boolean }) {
+export function Tooltip({
+  x,
+  y,
+  title,
+  rows,
+  middle = false,
+  content,
+}: {
+  x: number;
+  y: number;
+  title: string;
+  rows: TooltipRow[];
+  middle?: boolean;
+  /** A `renderTooltip` result, in place of the title and rows */
+  content?: ReactNode;
+}) {
   const flip = x > 55;
+  if (content !== undefined)
+    return (
+      <Card
+        xs
+        shadow
+        noGap
+        className="vane-chart-tooltip"
+        data-flip={flip ? "" : undefined}
+        data-middle={middle ? "" : undefined}
+        aria-hidden="true"
+        style={{ left: `${x}%`, top: `${y}%` }}
+      >
+        {content}
+      </Card>
+    );
   return (
     <Card
       xs
@@ -64,7 +124,7 @@ export function Tooltip({ x, y, title, rows, middle = false }: { x: number; y: n
       {rows.map((row) => (
         <Row key={row.label} sm justifyBetween>
           <Row xs>
-            <Key color={row.color} kind={row.kind} />
+            {row.color && <Key color={row.color} kind={row.kind} />}
             <Text tag="span" xs secondary>
               {row.label}
             </Text>
@@ -134,10 +194,17 @@ export interface FrameProps {
   xLabels: AxisLabel[];
   showY: boolean;
   showX: boolean;
+  /** The row under the plot, in place of the x labels (the step names of a funnel, which wrap) */
+  xAxis?: ReactNode;
   /** Category labels on the y axis (horizontal bars): each sits in the middle of its row */
   rowLabels?: boolean;
+  /** Grid lines, drawn behind the marks */
+  grid?: ReactNode;
+  /** The marks drawn in SVG: lines, areas */
   svg: ReactNode;
   overlay?: ReactNode;
+  /** The marks grow or draw in on first show */
+  animate?: boolean;
   legend?: ReactNode;
   after?: ReactNode;
   plotProps: HTMLAttributes<HTMLDivElement>;
@@ -158,6 +225,7 @@ export function Frame(props: FrameProps) {
       ref={props.figureRef}
       className={props.className ? `vane-chart ${props.className}` : "vane-chart"}
       data-size={props.size}
+      data-animate={props.animate ? "" : undefined}
       style={props.style}
     >
       <div className="vane-chart-body" data-y={props.showY ? "" : undefined}>
@@ -174,12 +242,20 @@ export function Frame(props: FrameProps) {
           </div>
         )}
         <div {...props.plotProps} className="vane-chart-plot" style={{ height: props.height }}>
-          <svg className="vane-chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            {props.svg}
-          </svg>
+          {props.grid && (
+            <svg className="vane-chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              {props.grid}
+            </svg>
+          )}
+          {props.svg && (
+            <svg className="vane-chart-svg vane-chart-marks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              {props.svg}
+            </svg>
+          )}
           {props.overlay}
         </div>
-        {props.showX && (
+        {props.showX && props.xAxis}
+        {props.showX && !props.xAxis && (
           <div className="vane-chart-x" aria-hidden="true">
             {props.xLabels.map((label, i) => (
               <Text
@@ -239,6 +315,69 @@ export function ReferenceLines({ lines, pos, format, vertical = false }: { lines
             <Text tag="span" xs secondary className="vane-chart-ref-label">
               {line.label ? `${line.label} ${format(line.y)}` : format(line.y)}
             </Text>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+export interface ReferenceRange {
+  /** A band across the plot between two values: a target zone, a normal range */
+  y?: readonly [number, number];
+  /** A band along the x axis between two x values (category labels, numbers, or dates on a time axis): a weekend, a sale */
+  x?: readonly [XValue, XValue];
+  /** A name at the band's corner */
+  label?: string;
+  /** An appearance name, a palette slot from 1 to 8, or any CSS colour; a neutral tint by default */
+  color?: ChartColor;
+}
+
+/** The value ends of the y bands, so the value axis reaches them. */
+export const rangeValues = (ranges: readonly ReferenceRange[] | undefined) => (ranges ?? []).flatMap((r) => (r.y ? [r.y[0], r.y[1]] : []));
+
+/**
+ * Shaded bands behind the marks. `ypos` places a value, `xspan` the start and end of an x band
+ * (null when its values are not on the axis). On a horizontal bar chart `vertical` turns them round.
+ */
+export function ReferenceRanges({
+  ranges,
+  ypos,
+  xspan,
+  vertical = false,
+}: {
+  ranges: readonly ReferenceRange[];
+  ypos: (v: number) => number;
+  xspan: (from: XValue, to: XValue) => [number, number] | null;
+  vertical?: boolean;
+}) {
+  return (
+    <>
+      {ranges.map((r, i) => {
+        let box: CSSProperties | null = null;
+        if (r.y) {
+          const a = ypos(r.y[0]);
+          const b = ypos(r.y[1]);
+          if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+          const start = Math.max(0, Math.min(a, b));
+          const end = Math.min(100, Math.max(a, b));
+          box = vertical ? { left: `${start}%`, width: `${end - start}%`, top: 0, bottom: 0 } : { top: `${start}%`, height: `${end - start}%`, left: 0, right: 0 };
+        } else if (r.x) {
+          const span = xspan(r.x[0], r.x[1]);
+          if (!span) return null;
+          const start = Math.max(0, Math.min(span[0], span[1]));
+          const end = Math.min(100, Math.max(span[0], span[1]));
+          box = vertical ? { top: `${start}%`, height: `${end - start}%`, left: 0, right: 0 } : { left: `${start}%`, width: `${end - start}%`, top: 0, bottom: 0 };
+        }
+        if (!box) return null;
+        const color = r.color != null ? seriesColor(r.color, 0, 1, "accent", false) : "var(--color-text-primary)";
+        return (
+          <div key={i} className="vane-chart-range" style={{ ...box, background: tint(color, r.color != null ? 12 : 5) }}>
+            {r.label && (
+              <Text tag="span" xs secondary className="vane-chart-range-label">
+                {r.label}
+              </Text>
+            )}
           </div>
         );
       })}

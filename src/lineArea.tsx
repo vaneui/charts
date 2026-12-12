@@ -2,20 +2,22 @@
 // LineChart and AreaChart share one renderer: an area is a line with a fill under it.
 import { useId } from "react";
 import type { CSSProperties, Ref } from "react";
-import type { ChartCurveProps, Point } from "./core";
-import { CURVES, cssId, domProps, linePath, niceTicks, pick, pt, runs, tickFormatter, valueRange, yOf } from "./core";
+import type { ChartCurveProps, Point, XValue } from "./core";
+import { CURVES, cssId, domProps, linePath, linearScale, logScale, pick, pt, runs, tickFormatter, toTime, valueRange } from "./core";
 import type { CartesianProps } from "./cartesian";
-import { cartesianBase, categoryLabels } from "./cartesian";
-import { Frame, GridLines, Legend, ReferenceLines, Tooltip, describeRows } from "./frame";
-import { useExplore } from "./explore";
+import { cartesianBase, categoryLabels, thinOf } from "./cartesian";
+import { Frame, GridLines, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
+import { useExplore, useHidden } from "./explore";
 
 export type LineChartProps<T extends object = Record<string, unknown>> = CartesianProps<T> &
   ChartCurveProps & {
     /** A dot on every point */
     dots?: boolean;
+    /** A log scale on the value axis, for values that span several powers of ten; values at or below zero are left out */
+    logScale?: boolean;
   };
 
-export type AreaChartProps<T extends object = Record<string, unknown>> = LineChartProps<T> & {
+export type AreaChartProps<T extends object = Record<string, unknown>> = Omit<LineChartProps<T>, "logScale"> & {
   /** Each series drawn on top of the ones before it, so the top line is the total */
   stacked?: boolean;
   /** A flat fill instead of one that fades towards the baseline */
@@ -24,30 +26,38 @@ export type AreaChartProps<T extends object = Record<string, unknown>> = LineCha
 
 type Row = Record<string, unknown>;
 
-export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area: boolean) {
-  const { size, g, series, format, label, showLegend, table, title, rowsAt, exploreText } = cartesianBase(p);
+export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref: Ref<HTMLElement>, area: boolean) {
+  const [hidden, toggle] = useHidden();
+  const { size, g, series, shown, format, label, legend, table, title, category, times, time, xIndex, rowsAt, contentAt, exploreText } = cartesianBase(p, hidden, toggle);
   const curve = pick(p, CURVES, "curveSmooth");
   const id = cssId(useId());
   const n = p.data.length;
-  const xPos = (i: number) => (n <= 1 ? 50 : (i * 100) / (n - 1));
   const stacked = area && !!p.stacked;
-  const kind = area ? ("square" as const) : ("line" as const);
+  const log = !area && !!p.logScale;
+  const kind = () => (area ? ("square" as const) : ("line" as const));
+
+  // The x positions: even steps for categories, proportional to the time on a time axis.
+  const t0 = times ? Math.min(...times) : 0;
+  const tSpan = times ? Math.max(...times) - t0 : 0;
+  const timePos = (t: number) => (tSpan > 0 ? ((t - t0) / tSpan) * 100 : 50);
+  const xPos = (i: number) => (times ? timePos(times[i]) : n <= 1 ? 50 : (i * 100) / (n - 1));
 
   // Stacked areas draw each series on top of the ones before it.
-  const below = (si: number, i: number) => series.slice(0, si).reduce((sum, s) => sum + (s.values[i] ?? 0), 0);
-  const tops = series.map((s, si) => s.values.map((v, i) => (v == null ? null : stacked ? below(si, i) + v : v)));
+  const below = (si: number, i: number) => shown.slice(0, si).reduce((sum, s) => sum + (s.values[i] ?? 0), 0);
+  const tops = shown.map((s, si) => s.values.map((v, i) => (v == null || (log && v <= 0) ? null : stacked ? below(si, i) + v : v)));
 
   const all = tops.flat().filter((v): v is number => v != null);
-  const refs = (p.referenceLines ?? []).map((r) => r.y);
+  const refs = [...(p.referenceLines ?? []).map((r) => r.y), ...rangeValues(p.referenceRanges)].filter((v) => !log || v > 0);
   const values = [...all, ...refs];
   const lo = values.length ? Math.min(...values) : 0;
   const hi = values.length ? Math.max(...values) : 1;
   // Areas start at zero; lines get a little room above and below, unless `min` or `max` is set.
   const pad = area ? 0 : (hi - lo) * 0.05;
-  const ticks = niceTicks(...valueRange(area ? Math.min(0, lo) : lo, hi, p, pad), g.ticks);
+  const scale = log ? logScale(...valueRange(lo, hi, p)) : linearScale(...valueRange(area ? Math.min(0, lo) : lo, hi, p, pad), g.ticks);
+  const ticks = scale.ticks;
   const tickText = tickFormatter(p.format, p.locale, Math.max(Math.abs(ticks[0]), Math.abs(ticks[ticks.length - 1])));
-  const y = (v: number) => yOf(v, ticks);
-  const baseline = y(Math.min(ticks[0], Math.max(ticks[ticks.length - 1], 0)));
+  const y = scale.pos;
+  const baseline = y(log ? ticks[ticks.length - 1] : Math.min(ticks[0], Math.max(ticks[ticks.length - 1], 0)));
 
   const positions = Array.from({ length: n }, (_, i) => xPos(i));
   const explore = useExplore({
@@ -61,13 +71,25 @@ export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area:
   });
   const a = explore.active;
 
+  // An x band: between two dates on a time axis, else between two categories, half a step wider.
+  const half = n > 1 ? 50 / (n - 1) : 50;
+  const xspan = (from: XValue, to: XValue): [number, number] | null => {
+    if (times) {
+      const a = toTime(from, true);
+      const b = toTime(to, true);
+      return a == null || b == null ? null : [timePos(a), timePos(b)];
+    }
+    const i = xIndex(from);
+    const j = xIndex(to);
+    return i < 0 || j < 0 ? null : [Math.min(xPos(i), xPos(j)) - half, Math.max(xPos(i), xPos(j)) + half];
+  };
+
   const svg = (
     <>
-      {!p.noGrid && <GridLines ticks={ticks} pos={y} />}
       {area && (
         <defs>
-          {series.map((s, si) => (
-            <linearGradient key={si} id={`${id}-${si}`} x1="0" x2="0" y1="0" y2="1">
+          {shown.map((s, si) => (
+            <linearGradient key={s.key} id={`${id}-${si}`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" style={{ stopColor: s.color, stopOpacity: p.noGradient ? 0.14 : 0.24 }} />
               <stop offset="1" style={{ stopColor: s.color, stopOpacity: p.noGradient ? 0.14 : 0.02 }} />
             </linearGradient>
@@ -75,7 +97,7 @@ export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area:
         </defs>
       )}
       {area &&
-        series.map((s, si) =>
+        shown.map((s, si) =>
           runs(tops[si], xPos, y).map((run, ri) => {
             const top = linePath(run.points, curve);
             const first = run.points[0];
@@ -88,7 +110,7 @@ export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area:
             return <path key={`${s.key}-${ri}`} className="vane-chart-area" d={top + close} fill={`url(#${id}-${si})`} />;
           }),
         )}
-      {series.map((s, si) =>
+      {shown.map((s, si) =>
         runs(tops[si], xPos, y).map((run, ri) => (
           <path
             key={`${s.key}-line-${ri}`}
@@ -118,18 +140,23 @@ export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area:
 
   const overlay = (
     <>
+      <ReferenceRanges ranges={p.referenceRanges ?? []} ypos={y} xspan={xspan} />
       <ReferenceLines lines={p.referenceLines ?? []} pos={y} format={format} />
-      {p.dots && series.map((s, si) => tops[si].map((v, i) => (v == null ? null : dot(`${s.key}-${i}`, i, v, s.color, g.dot))))}
+      {p.dots && shown.map((s, si) => tops[si].map((v, i) => (v == null ? null : dot(`${s.key}-${i}`, i, v, s.color, g.dot))))}
       {a != null && (
         <>
           <span className="vane-chart-crosshair" style={{ left: `${xPos(a)}%` }} />
-          {series.map((s, si) => (tops[si][a] == null ? null : dot(`${s.key}-active`, a, tops[si][a] as number, s.color, g.dot + 2, true)))}
-          <Tooltip x={xPos(a)} y={0} title={title(a)} rows={rowsAt(a, kind)} />
+          {shown.map((s, si) => (tops[si][a] == null ? null : dot(`${s.key}-active`, a, tops[si][a] as number, s.color, g.dot + 2, true)))}
+          <Tooltip x={xPos(a)} y={0} title={title(a)} rows={rowsAt(a, kind)} content={contentAt(a)} />
         </>
       )}
       <span {...explore.hintProps} />
     </>
   );
+
+  // On a time axis the labels sit at round times; on a category axis, at every row.
+  const xLabels =
+    times && time ? time.ticks.map((tick, i) => ({ text: tick.text, pos: timePos(tick.time), thin: thinOf(i, time.ticks.length) })) : categoryLabels(n, category, xPos);
 
   return (
     <Frame
@@ -138,15 +165,17 @@ export function useLineArea(p: AreaChartProps<Row>, ref: Ref<HTMLElement>, area:
       className={p.className}
       style={p.style}
       size={size}
+      animate={p.animate}
       height={p.height ?? g.height}
       yLabels={ticks.map((t) => ({ text: tickText(t), pos: y(t) }))}
-      xLabels={categoryLabels(p.data, p.x, xPos)}
+      xLabels={xLabels}
       showY={!p.noYAxis}
       showX={!p.noXAxis}
+      grid={p.noGrid ? null : <GridLines ticks={ticks} pos={y} />}
       svg={svg}
       overlay={overlay}
       plotProps={explore.plotProps}
-      legend={showLegend ? <Legend items={series.map((s) => ({ label: s.label, color: s.color, kind: s.dashed ? "dash" : kind }))} /> : undefined}
+      legend={legend(kind)}
       after={
         <>
           {table}

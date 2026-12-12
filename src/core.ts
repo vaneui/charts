@@ -1,6 +1,7 @@
 // Shared, framework-free parts of every chart: the boolean prop categories, per-size geometry,
 // colours, number formats, scales and paths. Nothing here touches React or the DOM, so it runs
 // the same on the server and in the browser.
+import type { ReactNode } from "react";
 
 export const SIZES = ["xs", "sm", "md", "lg", "xl"] as const;
 export const APPEARANCES = ["primary", "accent", "secondary", "tertiary", "success", "danger", "warning", "info"] as const;
@@ -85,6 +86,21 @@ export interface ChartStrings {
   share: string;
   /** The name of a sparkline; `{count}`, `{first}` and `{last}` are filled in */
   values: string;
+  /** The label of the toggling legend's group */
+  series: string;
+  /** The heading of a funnel's step column in its data table */
+  step: string;
+  /** A funnel step's share of the step before it, in its tooltip and table */
+  conversion: string;
+  /** The heading of a status tracker's period column in its data table */
+  period: string;
+  /** The heading of a status tracker's status column in its data table */
+  status: string;
+  /** The status names of a status tracker, unless a block has its own `note` */
+  success: string;
+  warning: string;
+  danger: string;
+  neutral: string;
 }
 
 export const DEFAULT_STRINGS: ChartStrings = {
@@ -95,6 +111,15 @@ export const DEFAULT_STRINGS: ChartStrings = {
   value: "Value",
   share: "Share",
   values: "{count} values, from {first} to {last}",
+  series: "Series",
+  step: "Step",
+  conversion: "From the step before",
+  period: "Period",
+  status: "Status",
+  success: "Operational",
+  warning: "Degraded",
+  danger: "Outage",
+  neutral: "No data",
 };
 
 /** The chart's text: the defaults with the `strings` prop over them. */
@@ -144,7 +169,38 @@ export interface ChartBaseProps extends ChartSizeProps, ChartAppearanceProps {
   format?: ChartFormat;
   /** The locale of the number format. Default `en-US`, so server and browser write the same text. */
   locale?: string;
+  /** The marks grow or draw in when the chart first shows (CSS only; none with reduced motion) */
+  animate?: boolean;
 }
+
+/** One series at the point a custom tooltip shows. */
+export interface ChartTooltipItem {
+  /** The series key (a bar or line key, a scatter group, a heatmap column) */
+  key: string;
+  /** The series name */
+  label: string;
+  /** The value */
+  value: number;
+  /** The value as the chart writes it, with `format` */
+  text: string;
+  /** The series colour, a CSS colour */
+  color: string;
+}
+
+/** What a `renderTooltip` function gets: the row under the pointer and its values. */
+export interface ChartTooltipContext<T> {
+  /** The row's position in `data` */
+  index: number;
+  /** The row of `data` */
+  row: T;
+  /** The row's label, as the tooltip title shows it */
+  label: string;
+  /** The values at this point, one per visible series */
+  items: ChartTooltipItem[];
+}
+
+/** Replaces the content of the hover card; the card itself, its place and the keyboard stay. */
+export type ChartRenderTooltip<T> = (context: ChartTooltipContext<T>) => ReactNode;
 
 /** Every prop name the charts read. None of them reaches the DOM. */
 export const CHART_PROP_KEYS: ReadonlySet<string> = new Set<string>([
@@ -179,6 +235,22 @@ export const CHART_PROP_KEYS: ReadonlySet<string> = new Set<string>([
   "min",
   "max",
   "onValueClick",
+  "animate",
+  "renderTooltip",
+  "referenceRanges",
+  "legendToggle",
+  "logScale",
+  "timeAxis",
+  "timeZone",
+  "lines",
+  "y",
+  "size",
+  "group",
+  "label",
+  "xFormat",
+  "columns",
+  "value",
+  "noLabels",
 ]);
 
 /** The props a chart passes on to its root element: everything that is not a chart prop. */
@@ -393,4 +465,240 @@ export const cssId = (id: string) => `vc${id.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 /** "A", "A and B", "A, B and C": the names in a chart's default accessible name. */
 export function listNames(names: readonly string[]): string {
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** A position on the value axis of a chart, 0 at the top (the high end) to 100 at the bottom. */
+export interface Scale {
+  /** The axis values, from the top down */
+  ticks: number[];
+  /** A value's position, 0 to 100 */
+  pos: (value: number) => number;
+  /** A value the scale can show (a log scale shows none at or below zero) */
+  shows: (value: number) => boolean;
+}
+
+/** An even scale with round values from `lo` to `hi`, about `count` of them. */
+export function linearScale(lo: number, hi: number, count: number): Scale {
+  const ticks = niceTicks(lo, hi, count);
+  return { ticks, pos: (v) => yOf(v, ticks), shows: () => true };
+}
+
+/**
+ * A log scale: powers of 10 that cover `lo` to `hi`, with 2 and 5 between them when the data spans
+ * only a decade or two. Values at or below zero have no place on it.
+ */
+export function logScale(lo: number, hi: number): Scale {
+  if (!(lo > 0)) lo = hi > 0 ? hi / 10 : 1;
+  if (!(hi > 0) || hi < lo) hi = lo * 10;
+  let bottom = Math.floor(Math.log10(lo) + 1e-9);
+  let top = Math.ceil(Math.log10(hi) - 1e-9);
+  if (top === bottom) top += 1;
+  const decades = top - bottom;
+  const steps = decades <= 2 ? [5, 2, 1] : [1];
+  const ticks: number[] = [];
+  for (let e = top; e >= bottom; e--) {
+    for (const m of steps) {
+      const v = m * 10 ** e;
+      if (e === top && m !== 1) continue;
+      ticks.push(Number(v.toPrecision(12)));
+    }
+  }
+  // Trim the steps between powers of ten that lie well outside the data.
+  while (ticks.length > 3 && ticks[1] >= hi) ticks.shift();
+  while (ticks.length > 3 && ticks[ticks.length - 2] <= lo) ticks.pop();
+  bottom = Math.log10(ticks[ticks.length - 1]);
+  const span = Math.log10(ticks[0]) - bottom || 1;
+  return { ticks, pos: (v) => ((Math.log10(ticks[0]) - Math.log10(v)) / span) * 100, shows: (v) => v > 0 };
+}
+
+/** An x value: a category label, a number, or a date on a time axis. */
+export type XValue = string | number | Date;
+
+/** A value as milliseconds since 1970, for a time axis: a Date, or with `parse` an ISO string or a number of milliseconds. */
+export function toTime(value: unknown, parse: boolean): number | null {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : null;
+  if (!parse) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const t = Date.parse(value);
+    return Number.isFinite(t) ? t : null;
+  }
+  return null;
+}
+
+const MS = { second: 1000, minute: 60_000, hour: 3_600_000, day: 86_400_000 } as const;
+type TimeUnit = "second" | "minute" | "hour" | "day" | "week" | "month" | "year";
+const UNIT_MS: Record<TimeUnit, number> = { ...MS, week: 7 * MS.day, month: 30.44 * MS.day, year: 365.25 * MS.day };
+
+/** The steps a time axis can take, finest first. */
+const TIME_STEPS: [TimeUnit, number][] = [
+  ["second", 1], ["second", 5], ["second", 15], ["second", 30],
+  ["minute", 1], ["minute", 5], ["minute", 15], ["minute", 30],
+  ["hour", 1], ["hour", 3], ["hour", 6], ["hour", 12],
+  ["day", 1], ["day", 2], ["week", 1], ["week", 2],
+  ["month", 1], ["month", 3], ["month", 6],
+  ["year", 1], ["year", 2], ["year", 5], ["year", 10], ["year", 25], ["year", 50], ["year", 100],
+];
+
+/** The offset of `timeZone` from UTC at instant `t`, in ms. */
+function zoneOffset(t: number, timeZone: string): number {
+  if (timeZone === "UTC") return 0;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  }).formatToParts(t);
+  const get = (type: string) => Number(parts.find((x) => x.type === type)?.value ?? 0);
+  const wall = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+  return wall - Math.floor(t / 1000) * 1000;
+}
+
+/** The instant of a wall-clock time in `timeZone`, the wall clock written as a UTC time. */
+function fromWall(wall: number, timeZone: string): number {
+  const guess = wall - zoneOffset(wall, timeZone);
+  return wall - zoneOffset(guess, timeZone);
+}
+
+/** The start of the step that holds wall time `w` (a UTC time stamp read as a wall clock). */
+function floorWall(w: number, unit: TimeUnit, step: number): number {
+  const d = new Date(w);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth();
+  switch (unit) {
+    case "year":
+      return Date.UTC(Math.floor(y / step) * step, 0, 1);
+    case "month":
+      return Date.UTC(y, Math.floor(m / step) * step, 1);
+    case "week":
+      return Date.UTC(y, m, d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    case "day":
+      return Date.UTC(y, m, d.getUTCDate());
+    case "hour":
+      return Date.UTC(y, m, d.getUTCDate(), Math.floor(d.getUTCHours() / step) * step);
+    case "minute":
+      return Date.UTC(y, m, d.getUTCDate(), d.getUTCHours(), Math.floor(d.getUTCMinutes() / step) * step);
+    default:
+      return Date.UTC(y, m, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), Math.floor(d.getUTCSeconds() / step) * step);
+  }
+}
+
+/** Wall time `w` moved on by `step` units. */
+function addWall(w: number, unit: TimeUnit, step: number): number {
+  const d = new Date(w);
+  if (unit === "year") return Date.UTC(d.getUTCFullYear() + step, d.getUTCMonth(), d.getUTCDate());
+  if (unit === "month") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + step, d.getUTCDate());
+  if (unit === "week") return w + step * UNIT_MS.week;
+  if (unit === "day") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + step, d.getUTCHours(), d.getUTCMinutes());
+  return w + step * UNIT_MS[unit];
+}
+
+/** The finest unit the times fall on: whole years, months, days, hours, minutes or seconds. */
+function timeGrain(times: readonly number[], timeZone: string): TimeUnit {
+  const walls = times.map((t) => new Date(t + zoneOffset(t, timeZone)));
+  if (walls.some((d) => d.getUTCSeconds() || d.getUTCMilliseconds())) return "second";
+  if (walls.some((d) => d.getUTCMinutes())) return "minute";
+  if (walls.some((d) => d.getUTCHours())) return "hour";
+  if (walls.some((d) => d.getUTCDate() !== 1)) return "day";
+  if (walls.length > 1 && walls.some((d) => d.getUTCMonth())) return "month";
+  return walls.length > 1 ? "year" : "day";
+}
+
+export interface TimeAxis {
+  /** Tick times and their labels, oldest first */
+  ticks: { time: number; text: string }[];
+  /** A point's label for its tooltip and the data table, at the grain of the data */
+  title: (time: number) => string;
+  /** A category label for a date (bars), at the grain of the data */
+  label: (time: number) => string;
+}
+
+const dateFormat = (locale: string, timeZone: string, options: Intl.DateTimeFormatOptions) => {
+  const f = new Intl.DateTimeFormat(locale, { timeZone, ...options });
+  return (t: number) => f.format(t);
+};
+
+/**
+ * Ticks and labels for dates. The ticks fall on round times in `timeZone` (whole hours, days, the
+ * first of a month), about `count` of them; a tick on January 1 shows its year.
+ */
+export function timeAxis(times: readonly number[], count: number, locale = "en-US", timeZone = "UTC"): TimeAxis {
+  const grain = times.length ? timeGrain(times, timeZone) : "day";
+  const f = (o: Intl.DateTimeFormatOptions) => dateFormat(locale, timeZone, o);
+  const year = f({ year: "numeric" });
+  const month = f({ month: "short" });
+  const monthYear = f({ month: "short", year: "numeric" });
+  const day = f({ month: "short", day: "numeric" });
+  const dayYear = f({ month: "short", day: "numeric", year: "numeric" });
+  const clock = f({ hour: "numeric", minute: "2-digit" });
+  const clockSeconds = f({ hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const full = f({ month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const fullSeconds = f({ month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const wallOf = (t: number) => new Date(t + zoneOffset(t, timeZone));
+  const startOfYear = (t: number) => {
+    const d = wallOf(t);
+    return d.getUTCMonth() === 0 && d.getUTCDate() === 1 && !d.getUTCHours() && !d.getUTCMinutes();
+  };
+  const midnight = (t: number) => {
+    const d = wallOf(t);
+    return !d.getUTCHours() && !d.getUTCMinutes() && !d.getUTCSeconds();
+  };
+  const titleOf: Record<TimeUnit, (t: number) => string> = {
+    year,
+    month: monthYear,
+    week: dayYear,
+    day: dayYear,
+    hour: full,
+    minute: full,
+    second: fullSeconds,
+  };
+  const labelOf: Record<TimeUnit, (t: number) => string> = {
+    year,
+    month: (t) => (startOfYear(t) ? year(t) : month(t)),
+    week: day,
+    day,
+    hour: (t) => (midnight(t) ? day(t) : clock(t)),
+    minute: (t) => (midnight(t) ? day(t) : clock(t)),
+    second: clockSeconds,
+  };
+
+  const lo = Math.min(...times);
+  const hi = Math.max(...times);
+  const span = hi - lo;
+  const ticks: { time: number; text: string }[] = [];
+  if (times.length && span > 0) {
+    const [unit, step] = TIME_STEPS.find(([u, s]) => span / (UNIT_MS[u] * s) <= count) ?? TIME_STEPS[TIME_STEPS.length - 1];
+    let w = floorWall(lo + zoneOffset(lo, timeZone), unit, step);
+    for (let guard = 0; guard < 1000; guard++) {
+      const t = fromWall(w, timeZone);
+      if (t > hi) break;
+      if (t >= lo) {
+        const text =
+          unit === "year"
+            ? year(t)
+            : unit === "month"
+              ? startOfYear(t)
+                ? year(t)
+                : month(t)
+              : unit === "week" || unit === "day"
+                ? startOfYear(t)
+                  ? dayYear(t)
+                  : day(t)
+                : unit === "hour" || unit === "minute"
+                  ? midnight(t)
+                    ? day(t)
+                    : clock(t)
+                  : clockSeconds(t);
+        ticks.push({ time: t, text });
+      }
+      w = addWall(w, unit, step);
+    }
+  } else if (times.length) {
+    ticks.push({ time: lo, text: labelOf[grain](lo) });
+  }
+  return { ticks, title: titleOf[grain], label: labelOf[grain] };
 }

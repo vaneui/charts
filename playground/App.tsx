@@ -1,6 +1,20 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Badge, Button, Card, Code, Col, Container, Grid3, Grid4, PageTitle, Row, Section, SectionTitle, Text, Title } from "@vaneui/ui";
-import { AreaChart, BarChart, BarList, DonutChart, LineChart, Sparkline } from "@vaneui/charts";
+import {
+  AreaChart,
+  BarChart,
+  BarList,
+  ComboChart,
+  DonutChart,
+  FunnelChart,
+  Gauge,
+  Heatmap,
+  LineChart,
+  ScatterChart,
+  Sparkline,
+  StatusTracker,
+} from "@vaneui/charts";
 import * as D from "./data";
 
 const usd = { style: "currency", currency: "USD", notation: "compact" } as const;
@@ -35,25 +49,26 @@ function Tile({ code, children }: { code: string; children: ReactNode }) {
   );
 }
 
-/** A dashboard of the six charts with sample data. */
-function Dashboard() {
+/** A dashboard of the charts with sample data. */
+function Dashboard({ animate }: { animate: boolean }) {
+  const a = { animate };
   return (
     <Grid3>
       <Card>
         <Head title="Active customers" note="Last 12 months" right={<Badge success>+26.9%</Badge>} />
-        <AreaChart data={D.customers} x="month" />
+        <AreaChart {...a} data={D.customers} x="month" />
       </Card>
       <Card>
         <Head title="Revenue" note="This year against last year" />
-        <LineChart data={D.revenue} x="month" format={usd} series={["thisYear", { key: "lastYear", color: "tertiary", dashed: true }]} />
+        <LineChart {...a} data={D.revenue} x="month" format={usd} series={["thisYear", { key: "lastYear", color: "tertiary", dashed: true }]} />
       </Card>
       <Card>
         <Head title="New MRR" note="Best month in the accent" />
-        <BarChart data={D.newMrr} x="month" format={usd} highlight={10} referenceLines={[{ y: D.average, label: "Average" }]} />
+        <BarChart {...a} data={D.newMrr} x="month" format={usd} highlight={10} referenceLines={[{ y: D.average, label: "Average" }]} />
       </Card>
       <Card>
         <Head title="MRR movements" note="Gains above zero, losses below" />
-        <BarChart
+        <BarChart {...a}
           data={D.movements}
           x="month"
           format={usd}
@@ -63,7 +78,7 @@ function Dashboard() {
       </Card>
       <Card>
         <Head title="MRR by region" />
-        <DonutChart data={D.regions} format={usd}>
+        <DonutChart {...a} data={D.regions} format={usd}>
           <Text lg fontSemibold>
             $128k
           </Text>
@@ -74,15 +89,15 @@ function Dashboard() {
       </Card>
       <Card>
         <Head title="Trials by source" note="Last 30 days" />
-        <BarList data={D.sources} />
+        <BarList {...a} data={D.sources} />
       </Card>
       <Card>
         <Head title="Net revenue retention" note="By plan, in percent" />
-        <LineChart data={D.retention} x="quarter" referenceLines={[{ y: 100 }]} />
+        <LineChart {...a} data={D.retention} x="quarter" referenceLines={[{ y: 100 }]} />
       </Card>
       <Card>
         <Head title="Revenue forecast" note="Measured, then forecast" />
-        <AreaChart data={D.forecast} x="month" format={usd} series={["measured", { key: "forecast", dashed: true, color: "tertiary" }]} />
+        <AreaChart {...a} data={D.forecast} x="month" format={usd} series={["measured", { key: "forecast", dashed: true, color: "tertiary" }]} />
       </Card>
       <Card>
         <Head title="Key numbers" note="Last 8 months" />
@@ -97,13 +112,60 @@ function Dashboard() {
                   {k.value}
                 </Text>
               </Col>
-              <Sparkline sm area data={k.data} success={k.good} danger={!k.good} style={{ maxWidth: "7rem" }} />
+              <Sparkline {...a} sm area data={k.data} success={k.good} danger={!k.good} style={{ maxWidth: "7rem" }} />
               <Badge success={k.good} danger={!k.good}>
                 {k.change}
               </Badge>
             </Row>
           ))}
         </Col>
+      </Card>
+      <Card>
+        <Head title="Visitors" note="Daily, the campaign shaded" />
+        <AreaChart {...a} data={D.visitors} x="date" referenceRanges={[{ x: D.campaign, label: "Campaign", color: "info" }]} />
+      </Card>
+      <Card>
+        <Head title="Signups" note="Against the monthly target" />
+        <ComboChart {...a} data={D.signups} x="month" lines={[{ key: "target", dashed: true, color: "tertiary" }]} />
+      </Card>
+      <Card>
+        <Head title="Plans" note="Price against churn, sized by customers" />
+        <ScatterChart
+          {...a}
+          data={D.plans}
+          x="price"
+          y="churn"
+          size="customers"
+          label="plan"
+          xFormat={{ style: "currency", currency: "USD", maximumFractionDigits: 0 }}
+          format={{ maximumFractionDigits: 1 }}
+        />
+      </Card>
+      <Card>
+        <Head title="Trial funnel" note="Last 30 days" />
+        <FunnelChart {...a} data={D.trialFunnel} />
+      </Card>
+      <Card>
+        <Head title="Usage by hour" note="Requests, last week" />
+        <Heatmap {...a} data={D.usage} y="day" columns={D.HOURS} sm />
+      </Card>
+      <Card>
+        <Head title="Storage" note="Of the plan's 2TB" />
+        <Row justifyCenter>
+          <Gauge {...a} value={1.42} max={2} aria-label="Storage used" format={{ style: "unit", unit: "terabyte", maximumFractionDigits: 2 }} lg />
+        </Row>
+      </Card>
+      <Card>
+        <Head title="API uptime" note="Last 90 days" right={<Badge success>99.96%</Badge>} />
+        <StatusTracker {...a} data={D.uptime} aria-label="API uptime, last 90 days" />
+      </Card>
+      <Card>
+        <Head title="Users" note="Log scale: each line is ten times the one below" />
+        <LineChart {...a} data={D.users} x="month" logScale dots />
+      </Card>
+      <Card>
+        <Head title="Seats by plan" note="The legend switches a series off" />
+        <BarChart {...a} data={D.seats} x="plan" legendToggle stacked referenceRanges={[{ y: [700, 900], label: "Target" }]} />
       </Card>
     </Grid3>
   );
@@ -164,14 +226,18 @@ function Props() {
 }
 
 export function App() {
+  const [run, setRun] = useState(0);
   return (
     <Section>
       <Container itemsStretch style={{ maxWidth: "1232px" }}>
         <Row justifyBetween>
           <PageTitle>@vaneui/charts</PageTitle>
-          <Button onClick={toggleTheme}>Light or dark</Button>
+          <Row>
+            <Button onClick={() => setRun((n) => n + 1)}>Animate</Button>
+            <Button onClick={toggleTheme}>Light or dark</Button>
+          </Row>
         </Row>
-        <Dashboard />
+        <Dashboard key={run} animate={run > 0} />
         <SectionTitle>Props</SectionTitle>
         <Props />
       </Container>

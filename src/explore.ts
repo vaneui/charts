@@ -21,6 +21,8 @@ export interface ExploreOptions {
   enabled: boolean;
   /** Arrow keys go round from the last point to the first (the parts of a donut) */
   wrap?: boolean;
+  /** The points are a grid this many columns wide, row by row (a heatmap): up and down move a row */
+  columns?: number;
   /** The hidden hint that names the keys */
   hint: string;
   /** Called with the active point on a click or tap, or on Enter or Space; `target` is the element clicked */
@@ -55,7 +57,7 @@ export function nearest(positions: readonly number[], pos: number): number {
  * Home and End jump to the ends, Escape hides the values, and a live region reads each point.
  */
 export function useExplore(options: ExploreOptions): Explore {
-  const { count, positions, axis = "x", locate, label, describe, enabled, wrap = false, hint, onSelect, selectHint } = options;
+  const { count, positions, axis = "x", locate, label, describe, enabled, wrap = false, columns, hint, onSelect, selectHint } = options;
   const [active, setActive] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const current = useRef<number | null>(null);
@@ -100,14 +102,20 @@ export function useExplore(options: ExploreOptions): Explore {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const from = current.current ?? last.current;
     let next: number | null | undefined;
+    // In a grid, up and down move a row; elsewhere every arrow moves one point.
+    const rowStep = columns && columns > 0 ? columns : 1;
     switch (e.key) {
       case "ArrowRight":
-      case "ArrowDown":
         next = current.current == null ? from : wrap ? (from + 1) % count : from + 1;
         break;
+      case "ArrowDown":
+        next = current.current == null ? from : wrap && rowStep === 1 ? (from + 1) % count : from + rowStep < count ? from + rowStep : from;
+        break;
       case "ArrowLeft":
-      case "ArrowUp":
         next = current.current == null ? from : wrap ? (from - 1 + count) % count : from - 1;
+        break;
+      case "ArrowUp":
+        next = current.current == null ? from : wrap && rowStep === 1 ? (from - 1 + count) % count : from - rowStep >= 0 ? from - rowStep : from;
         break;
       case "Home":
         next = 0;
@@ -173,4 +181,17 @@ export function useExplore(options: ExploreOptions): Explore {
     liveProps: { className: "vane-chart-sr", "aria-live": "polite", children: message },
     hintProps: { id: hintId, className: "vane-chart-sr", children: onSelect && selectHint ? `${hint} ${selectHint}` : hint },
   };
+}
+
+/** The series a toggling legend switched off, by key, and the switch. */
+export function useHidden(): [ReadonlySet<string>, (key: string) => void] {
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (key: string) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  return [hidden, toggle];
 }

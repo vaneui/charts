@@ -55,3 +55,52 @@ export const kpis = [
 
 export const sales = [32, 41, 38, 52, 47, 61, 58, 66].map((v, i) => ({ week: `W${i + 1}`, orders: v, returns: Math.round(v * 0.28) }));
 export const trend = [12, 14, 13, 17, 16, 19, 18, 22, 21, 25, 24, 28];
+
+// 63 days of visitors from October 1, 2026 (UTC); a campaign lifted the middle three weeks.
+export const visitors = Array.from({ length: 63 }, (_, i) => {
+  const date = new Date(Date.UTC(2026, 9, 1 + i));
+  const weekend = [0, 6].includes(date.getUTCDay());
+  return { date, visitors: Math.round(2400 + i * 18 + (i >= 21 && i < 42 ? 900 : 0) - (weekend ? 700 : 0) + ((i * 53) % 240)) };
+});
+export const campaign = [visitors[21].date, visitors[41].date] as const;
+
+export const signups = [310, 342, 298, 401, 388, 452, 470, 512, 498, 560, 604, 571].map((v, i) => ({ month: MONTHS[i], signups: v, target: 300 + i * 25 }));
+
+export const plans = [
+  { plan: "Starter", price: 19, churn: 4.8, customers: 610 },
+  { plan: "Growth", price: 49, churn: 3.1, customers: 420 },
+  { plan: "Business", price: 129, churn: 1.9, customers: 180 },
+  { plan: "Enterprise", price: 480, churn: 0.8, customers: 46 },
+  { plan: "Team", price: 79, churn: 2.6, customers: 260 },
+  { plan: "Nonprofit", price: 9, churn: 5.6, customers: 140 },
+];
+
+export const trialFunnel = [
+  { label: "Visited pricing", value: 18420 },
+  { label: "Started a trial", value: 2210 },
+  { label: "Invited a teammate", value: 1290 },
+  { label: "Connected data", value: 860 },
+  { label: "Paid", value: 312 },
+];
+
+export const HOURS = Array.from({ length: 12 }, (_, i) => ({ key: `h${i * 2}`, label: `${i * 2}:00` }));
+export const usage = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, d) => {
+  const row: Record<string, string | number> = { day };
+  HOURS.forEach(({ key }, i) => {
+    const h = i * 2;
+    const work = h >= 8 && h <= 18 ? 1 : h >= 6 && h <= 22 ? 0.45 : 0.1;
+    row[key] = Math.round((d < 5 ? 120 : 35) * work + ((d * 13 + h * 7) % 17));
+  });
+  return row;
+});
+
+export const uptime = Array.from({ length: 90 }, (_, i) => {
+  const date = new Date(Date.UTC(2026, 8, 13 + i));
+  const label = date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  if (i === 37) return { label, status: "danger" as const, note: "Outage, 42 minutes" };
+  if (i === 61 || i === 62) return { label, status: "warning" as const, note: "Slow responses" };
+  if (i < 3) return { label, status: "neutral" as const };
+  return { label, status: "success" as const };
+});
+
+export const users = [3, 12, 40, 150, 610, 2300, 9800, 41000, 98000].map((v, i) => ({ month: MONTHS[i], users: v }));

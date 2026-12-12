@@ -57,7 +57,7 @@ export const Sparkline = forwardRef<HTMLSpanElement, SparklineProps>(function Sp
     p["aria-label"] ?? (known.length ? fillIn(strings.values, { count: known.length, first: format(firstKnown), last: format(lastKnown) }) : strings.noData);
   const height = p.height ?? g.spark;
   const className = (extra: string) => ["vane-chart-spark", extra, p.className].filter(Boolean).join(" ");
-  const root = { ...domProps(p), ref, role: "img", "aria-label": label, "data-size": size, style: { height, ...p.style } };
+  const root = { ...domProps(p), ref, role: "img", "aria-label": label, "data-size": size, "data-animate": p.animate ? "" : undefined, style: { height, ...p.style } };
 
   if (p.bars) {
     const radius = shape === "pill" ? 999 : shape === "sharp" ? 0 : Math.max(1, g.radius - 1);
