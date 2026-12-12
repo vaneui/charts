@@ -1,0 +1,152 @@
+"use client";
+// The hover and keyboard layer: which point of a chart is active, from the pointer or the keys.
+import { useId, useRef, useState } from "react";
+import type { FocusEvent, HTMLAttributes, KeyboardEvent, PointerEvent } from "react";
+
+export interface ExploreOptions {
+  /** How many points the chart has */
+  count: number;
+  /** Each point's position along the axis, 0 to 100; the pointer picks the nearest. Without them
+   *  the marks set the active point themselves (`point`), as the parts of a donut do. */
+  positions?: readonly number[];
+  /** The axis the pointer moves along: `x`, or `y` for horizontal bars */
+  axis?: "x" | "y";
+  /** The chart's accessible name */
+  label: string;
+  /** What a screen reader hears for point `i` */
+  describe: (i: number) => string;
+  /** Off: the chart is a static picture (`noTooltip`) */
+  enabled: boolean;
+  /** Arrow keys go round from the last point to the first (the parts of a donut) */
+  wrap?: boolean;
+}
+
+export interface Explore {
+  /** The active point, or null */
+  active: number | null;
+  /** Shows point `i` (or none) from the pointer, as on hover */
+  point: (i: number | null) => void;
+  /** Props for the element that takes focus and the pointer */
+  plotProps: HTMLAttributes<HTMLDivElement>;
+  /** Props for the live region that reads the active point after a key press */
+  liveProps: HTMLAttributes<HTMLSpanElement>;
+  /** Props for the hidden hint that names the keys */
+  hintProps: HTMLAttributes<HTMLSpanElement>;
+}
+
+/** The point nearest to `pos` among `positions`. */
+export function nearest(positions: readonly number[], pos: number): number {
+  let best = 0;
+  for (let i = 1; i < positions.length; i++) if (Math.abs(positions[i] - pos) < Math.abs(positions[best] - pos)) best = i;
+  return best;
+}
+
+/**
+ * The active point of a chart. The pointer shows the nearest point; on a touch screen a tap shows
+ * it and it stays until focus leaves. The plot takes focus: the arrow keys move point by point,
+ * Home and End jump to the ends, Escape hides the values, and a live region reads each point.
+ */
+export function useExplore(options: ExploreOptions): Explore {
+  const { count, positions, axis = "x", label, describe, enabled, wrap = false } = options;
+  const [active, setActive] = useState<number | null>(null);
+  const [message, setMessage] = useState("");
+  const current = useRef<number | null>(null);
+  const last = useRef(0);
+  const hintId = `${useId()}-hint`;
+
+  const show = (i: number | null, announce: boolean) => {
+    if (i != null) {
+      i = Math.max(0, Math.min(count - 1, i));
+      last.current = i;
+    }
+    current.current = i;
+    setActive(i);
+    if (announce) setMessage(i == null ? "" : describe(i));
+  };
+
+  if (!enabled || count === 0) {
+    return {
+      active: null,
+      point: () => {},
+      plotProps: { role: "img", "aria-label": label },
+      liveProps: { hidden: true },
+      hintProps: { hidden: true },
+    };
+  }
+
+  // A stale active index (the data got shorter) shows nothing rather than a missing point.
+  const shown = active != null && active < count ? active : null;
+
+  const fromPointer = (e: PointerEvent<HTMLDivElement>) => {
+    if (!positions) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const size = axis === "x" ? rect.width : rect.height;
+    if (!size) return;
+    const pos = ((axis === "x" ? e.clientX - rect.left : e.clientY - rect.top) / size) * 100;
+    if (current.current !== nearest(positions, pos)) show(nearest(positions, pos), false);
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const from = current.current ?? last.current;
+    let next: number | null | undefined;
+    switch (e.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+        next = current.current == null ? from : wrap ? (from + 1) % count : from + 1;
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+        next = current.current == null ? from : wrap ? (from - 1 + count) % count : from - 1;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = count - 1;
+        break;
+      case "Escape":
+        if (current.current == null) return;
+        next = null;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    show(next, true);
+  };
+
+  const onFocus = (e: FocusEvent<HTMLDivElement>) => {
+    if (current.current != null) return;
+    // A click focuses the plot too; only keyboard focus shows a point by itself.
+    let keyboard = true;
+    try {
+      keyboard = e.currentTarget.matches(":focus-visible");
+    } catch {
+      // A browser without :focus-visible shows the point.
+    }
+    if (keyboard) show(last.current, true);
+  };
+
+  return {
+    active: shown,
+    point: (i) => show(i, false),
+    plotProps: {
+      role: "application",
+      "aria-label": label,
+      "aria-describedby": hintId,
+      tabIndex: 0,
+      onPointerMove: fromPointer,
+      onPointerDown: fromPointer,
+      onPointerLeave: (e) => {
+        if (e.pointerType !== "touch") show(null, false);
+      },
+      onKeyDown,
+      onFocus,
+      onBlur: (e: FocusEvent<HTMLDivElement>) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) show(null, false);
+      },
+    },
+    liveProps: { className: "vane-chart-sr", "aria-live": "polite", children: message },
+    hintProps: { id: hintId, className: "vane-chart-sr", children: "Arrow keys move between the points, Escape hides the values." },
+  };
+}

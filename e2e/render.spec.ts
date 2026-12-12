@@ -1,0 +1,252 @@
+import { box, chart, css, expect, test } from "./base";
+
+// Colours the palette promises: slot 1 in light and dark, and a seed that replaces it.
+const BLUE_LIGHT = "rgb(21, 93, 252)";
+const BLUE_DARK = "rgb(43, 127, 255)";
+
+test.describe("colours", () => {
+  test("the first series takes slot 1 in light", async ({ page, open }) => {
+    await open();
+    expect(await css(chart(page, "line").locator(".vane-chart-line"), "stroke")).toBe(BLUE_LIGHT);
+    expect(await css(chart(page, "bar").locator(".vane-chart-bar"), "background-color")).toBe(BLUE_LIGHT);
+  });
+
+  test("dark mode switches to the dark steps", async ({ page, open }) => {
+    await open("?theme=dark");
+    expect(await css(chart(page, "line").locator(".vane-chart-line"), "stroke")).toBe(BLUE_DARK);
+    expect(await css(chart(page, "bar").locator(".vane-chart-bar"), "background-color")).toBe(BLUE_DARK);
+  });
+
+  test("the second series takes slot 2", async ({ page, open }) => {
+    await open();
+    const lines = chart(page, "line").locator(".vane-chart-line");
+    expect(await lines.nth(1).evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(255, 105, 0)");
+  });
+
+  test("an appearance colours a one-series chart", async ({ page, open }) => {
+    await open();
+    const stroke = await css(chart(page, "line-lg").locator(".vane-chart-line"), "stroke");
+    expect(stroke).not.toBe(BLUE_LIGHT);
+    expect(stroke).toMatch(/^(rgb|oklch|color)\(/);
+  });
+
+  test("an accent seed replaces slot 1", async ({ page, open }) => {
+    await open("?seed=%237c3aed");
+    expect(await css(chart(page, "line").locator(".vane-chart-line"), "stroke")).toBe("rgb(124, 58, 237)");
+  });
+});
+
+test.describe("bars", () => {
+  test("heights follow the values from a zero baseline", async ({ page, open }) => {
+    await open();
+    const bars = chart(page, "bar").locator(".vane-chart-bar");
+    await expect(bars).toHaveCount(4);
+    const heights = await Promise.all([0, 1, 2, 3].map(async (i) => (await box(bars.nth(i))).height));
+    // 120, 180, 150, 210
+    expect(heights[3] / heights[0]).toBeCloseTo(210 / 120, 1);
+    expect(heights[1] / heights[0]).toBeCloseTo(180 / 120, 1);
+    const bottoms = await Promise.all([0, 1, 2, 3].map(async (i) => {
+      const b = await box(bars.nth(i));
+      return b.y + b.height;
+    }));
+    for (const bottom of bottoms) expect(bottom).toBeCloseTo(bottoms[0], 0);
+  });
+
+  test("a bar is at most 24px wide at md", async ({ page, open }) => {
+    await open();
+    const b = await box(chart(page, "bar").locator(".vane-chart-bar").first());
+    expect(b.width).toBeCloseTo(24, 0);
+  });
+
+  test("grouped bars keep a 2px gap", async ({ page, open }) => {
+    await open();
+    const bars = chart(page, "bar-grouped").locator(".vane-chart-bar");
+    await expect(bars).toHaveCount(12);
+    const a = await box(bars.nth(0));
+    const b = await box(bars.nth(1));
+    expect(b.x - (a.x + a.width)).toBeCloseTo(2, 0);
+    expect(a.width).toBeCloseTo(b.width, 1);
+  });
+
+  test("stacked parts keep a 2px gap and only the top part is round", async ({ page, open }) => {
+    await open();
+    const bars = chart(page, "bar-stacked-up").locator(".vane-chart-bar");
+    await expect(bars).toHaveCount(12);
+    const first = await box(bars.nth(0));
+    const second = await box(bars.nth(1));
+    // The second series sits on top of the first, 2px above it.
+    expect(first.y - (second.y + second.height)).toBeCloseTo(2, 0);
+    expect(first.x).toBeCloseTo(second.x, 1);
+    expect(await css(bars.nth(0), "border-top-left-radius")).toBe("0px");
+    expect(await css(bars.nth(1), "border-top-left-radius")).not.toBe("0px");
+  });
+
+  test("losses hang below the zero line", async ({ page, open }) => {
+    await open();
+    const bars = chart(page, "bar-stacked").locator(".vane-chart-bar");
+    const gain = await box(bars.nth(0));
+    const loss = await box(bars.nth(1));
+    expect(loss.y).toBeGreaterThanOrEqual(gain.y + gain.height - 0.5);
+  });
+
+  test("horizontal bars grow from the start edge", async ({ page, open }) => {
+    await open();
+    const bars = chart(page, "bar-horizontal").locator(".vane-chart-bar");
+    const a = await box(bars.nth(0));
+    const d = await box(bars.nth(3));
+    expect(a.x).toBeCloseTo(d.x, 0);
+    expect(d.width / a.width).toBeCloseTo(210 / 120, 1);
+    expect(a.height).toBeCloseTo(24, 0);
+  });
+
+  test("a reference line sits at its value with its label", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "bar");
+    await expect(c.getByText("Goal")).toBeVisible();
+    expect(await css(c.getByText("Goal"), "font-family")).toBe(await css(c.locator(".vane-chart-xlabel"), "font-family"));
+  });
+});
+
+test.describe("labels", () => {
+  test("label text is 12px at md and 14px at lg", async ({ page, open }) => {
+    await open();
+    expect(await css(chart(page, "line").locator(".vane-chart-xlabel"), "font-size")).toBe("12px");
+    expect(await css(chart(page, "line").locator(".vane-chart-tick"), "font-size")).toBe("12px");
+    expect(await css(chart(page, "line-lg").locator(".vane-chart-xlabel"), "font-size")).toBe("14px");
+  });
+
+  test("labels never overflow the chart", async ({ page, open }) => {
+    await open();
+    for (const id of ["line", "bar-grouped", "narrow"]) {
+      const c = chart(page, id);
+      const frame = await box(c);
+      const labels = c.locator(".vane-chart-xlabel:visible");
+      for (let i = 0; i < (await labels.count()); i++) {
+        const b = await box(labels.nth(i));
+        expect(b.x).toBeGreaterThanOrEqual(frame.x - 0.5);
+        expect(b.x + b.width).toBeLessThanOrEqual(frame.x + frame.width + 0.5);
+      }
+    }
+  });
+
+  test("a narrow chart thins its category labels", async ({ page, open }) => {
+    await open();
+    const labels = chart(page, "narrow").locator(".vane-chart-xlabel");
+    await expect(labels).toHaveCount(12);
+    await expect(labels.locator("visible=true")).not.toHaveCount(12);
+    await expect(labels.filter({ hasText: /^Jan$/ })).toBeVisible();
+    // Visible labels do not touch each other.
+    const visible = chart(page, "narrow").locator(".vane-chart-xlabel:visible");
+    const boxes = [];
+    for (let i = 0; i < (await visible.count()); i++) boxes.push(await box(visible.nth(i)));
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x + boxes[i - 1].width);
+    // A wide chart shows every label.
+    await expect(chart(page, "line").locator(".vane-chart-xlabel:visible")).toHaveCount(6);
+  });
+});
+
+test.describe("hover and keyboard", () => {
+  test("hovering the plot shows the values at the nearest point", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "line");
+    const plot = c.locator(".vane-chart-plot");
+    const b = await box(plot);
+    await page.mouse.move(b.x + 2, b.y + b.height / 2);
+    const tip = c.locator(".vane-chart-tooltip");
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText("Jan");
+    await expect(tip).toContainText("42,000");
+    await expect(c.locator(".vane-chart-crosshair")).toBeVisible();
+    await page.mouse.move(b.x + b.width - 2, b.y + b.height / 2);
+    await expect(tip).toContainText("Jun");
+    // The card opens away from the end edge, so it stays inside the chart.
+    const t = await box(tip);
+    const frame = await box(c);
+    expect(t.x).toBeGreaterThanOrEqual(frame.x);
+    expect(t.x + t.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+    await page.mouse.move(0, 0);
+    await expect(tip).toHaveCount(0);
+  });
+
+  test("hovering a bar shows its value over a band", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "bar");
+    const bar = c.locator(".vane-chart-bar").nth(3);
+    await bar.hover();
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("Thu");
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("210");
+    await expect(c.locator(".vane-chart-band")).toBeVisible();
+  });
+
+  test("hovering a donut segment shows its share", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "donut-plain");
+    // Just right of 12 o'clock, on the ring: the first part starts there and runs clockwise.
+    await c.scrollIntoViewIfNeeded();
+    const ring = await box(c.locator(".vane-chart-ring"));
+    await page.mouse.move(ring.x + ring.width / 2 + 15, ring.y + 12);
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("Europe");
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("48%");
+    await expect(c.locator(".vane-chart-segment[data-active]")).toHaveCount(1);
+    await expect(c.locator(".vane-chart-segment[data-dim]")).toHaveCount(2);
+  });
+
+  test("keyboard moves between the points and announces them", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "line");
+    const plot = c.locator(".vane-chart-plot");
+    // Keyboard focus shows the first point at once.
+    await plot.focus();
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("Jan");
+    await expect(c.locator("[aria-live]")).toHaveText(/Jan: This year 42,000, Last year 38,000/);
+    await page.keyboard.press("ArrowRight");
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("Feb");
+    await expect(c.locator("[aria-live]")).toHaveText(/Feb: This year 44,000, Last year 40,000/);
+    await page.keyboard.press("End");
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("Jun");
+    await page.keyboard.press("Escape");
+    await expect(c.locator(".vane-chart-tooltip")).toHaveCount(0);
+  });
+
+  test("the tooltip is a raised card in dark mode", async ({ page, open }) => {
+    await open("?theme=dark");
+    const c = chart(page, "line");
+    const b = await box(c.locator(".vane-chart-plot"));
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    const tip = c.locator(".vane-chart-tooltip");
+    await expect(tip).toBeVisible();
+    const bg = await css(tip, "background-color");
+    expect(bg).toBe(await css(page.locator('[data-fixture="line"]'), "background-color"));
+    expect(bg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(await css(tip, "position")).toBe("absolute");
+  });
+});
+
+test.describe("simple charts", () => {
+  test("donut parts follow the palette order", async ({ page, open }) => {
+    await open();
+    const segments = chart(page, "donut").locator(".vane-chart-segment");
+    await expect(segments).toHaveCount(3);
+    expect(await segments.first().evaluate((el) => getComputedStyle(el).stroke)).toBe(BLUE_LIGHT);
+    await expect(chart(page, "donut").getByText("100")).toBeVisible();
+  });
+
+  test("a sparkline is drawn without axes", async ({ page, open }) => {
+    await open();
+    const s = chart(page, "spark");
+    await expect(s.locator(".vane-chart-line")).toHaveCount(1);
+    await expect(s.locator(".vane-chart-xlabel")).toHaveCount(0);
+    const bars = chart(page, "spark-bars").locator(".vane-chart-spark-bar");
+    await expect(bars).toHaveCount(3);
+    const h = await Promise.all([0, 2].map(async (i) => (await box(bars.nth(i))).height));
+    expect(h[1] / h[0]).toBeCloseTo(4, 0);
+  });
+
+  test("bar list bars are relative to the largest value", async ({ page, open }) => {
+    await open();
+    const bars = chart(page, "bar-list").locator(".vane-chart-list-bar");
+    const a = await box(bars.nth(0));
+    const b = await box(bars.nth(1));
+    expect(b.width / a.width).toBeCloseTo(0.5, 1);
+  });
+});

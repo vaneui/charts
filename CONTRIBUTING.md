@@ -1,0 +1,47 @@
+# Contributing to @vaneui/charts
+
+## Setup
+
+Node 24 (`.nvmrc`). Then:
+
+```bash
+npm install
+npx playwright install chromium   # once, for the browser tests
+npm run playground                # a dashboard of every chart at http://localhost:5173
+```
+
+## How a chart is built
+
+- A chart is an SVG drawn on a 0 to 100 box (`preserveAspectRatio="none"`, strokes with
+  `vector-effect: non-scaling-stroke`), with bars, dots, labels and the tooltip in HTML positioned
+  in percent. Nothing is measured in script, so the server markup is the final layout, and the
+  chart resizes with its container. Container queries thin the category labels.
+- `src/core.ts` holds the props lists, the geometry per size, colours, number formats, ticks and
+  the line paths. `src/frame.tsx` holds the parts every chart shares: legend, tooltip, the hidden
+  data table, the frame of the x/y charts and the reference lines. `src/explore.ts` is the hover,
+  touch and keyboard layer.
+- The props follow `@vaneui/ui`: a category of boolean props (`xs`...`xl`, the appearances, the
+  shapes, the curves) resolves with `pick`, first truthy key in the list order, and no chart prop
+  reaches the DOM (`src/tests/props.test.tsx`).
+- Text uses `@vaneui/ui`'s `Text`, surfaces its `Card`, layout its `Row` and `Col`. The chart's own
+  elements carry only `vane-chart-*` classes, styled in `src/charts.css`; never add a Tailwind
+  class to them, because a consumer's Tailwind build does not scan this package.
+- Every colour is a token: a `--chart-*` variable or a `@vaneui/ui` `--color-*` token, so dark mode,
+  seeds and high contrast reach the charts without code.
+
+## Checks
+
+```bash
+npm test               # type-check + unit tests
+npm run build          # bundles, types, stylesheet, then scripts/check-dist.mjs
+npm run check:package  # publint + attw on the packed tarball (after a build)
+npm run test:e2e       # browser tests: prebuilt and Tailwind builds of @vaneui/ui
+npm run size           # gzip size per entry
+```
+
+Run all of them before a pull request. A change to the palette needs the colour-blind check run
+again on light and dark, and the e2e colour checks updated.
+
+## Changelog
+
+Record every change a consumer can notice in `CHANGELOG.md` under `Unreleased`.

@@ -1,0 +1,178 @@
+{
+  "name": "@vaneui/charts",
+  "version": "0.1.0",
+  "description": "Minimal React charts with the VaneUI boolean props API: line, area, bar, donut, sparkline and bar list, drawn in plain SVG and HTML.",
+  "author": "",
+  "license": "MIT",
+  "homepage": "https://vaneui.com/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vaneui/charts.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vaneui/charts/issues"
+  },
+  "keywords": [
+    "react",
+    "charts",
+    "chart",
+    "line-chart",
+    "bar-chart",
+    "donut-chart",
+    "sparkline",
+    "svg",
+    "dashboard",
+    "vaneui",
+    "typescript"
+  ],
+  "type": "module",
+  "main": "dist/cjs/index.cjs",
+  "module": "dist/esm/index.mjs",
+  "types": "dist/types/index.d.ts",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/types/index.d.mts",
+        "default": "./dist/esm/index.mjs"
+      },
+      "require": {
+        "types": "./dist/types/index.d.cts",
+        "default": "./dist/cjs/index.cjs"
+      }
+    },
+    "./line": {
+      "import": {
+        "types": "./dist/types/line.d.mts",
+        "default": "./dist/esm/line.mjs"
+      },
+      "require": {
+        "types": "./dist/types/line.d.cts",
+        "default": "./dist/cjs/line.cjs"
+      }
+    },
+    "./area": {
+      "import": {
+        "types": "./dist/types/area.d.mts",
+        "default": "./dist/esm/area.mjs"
+      },
+      "require": {
+        "types": "./dist/types/area.d.cts",
+        "default": "./dist/cjs/area.cjs"
+      }
+    },
+    "./bar": {
+      "import": {
+        "types": "./dist/types/bar.d.mts",
+        "default": "./dist/esm/bar.mjs"
+      },
+      "require": {
+        "types": "./dist/types/bar.d.cts",
+        "default": "./dist/cjs/bar.cjs"
+      }
+    },
+    "./donut": {
+      "import": {
+        "types": "./dist/types/donut.d.mts",
+        "default": "./dist/esm/donut.mjs"
+      },
+      "require": {
+        "types": "./dist/types/donut.d.cts",
+        "default": "./dist/cjs/donut.cjs"
+      }
+    },
+    "./sparkline": {
+      "import": {
+        "types": "./dist/types/sparkline.d.mts",
+        "default": "./dist/esm/sparkline.mjs"
+      },
+      "require": {
+        "types": "./dist/types/sparkline.d.cts",
+        "default": "./dist/cjs/sparkline.cjs"
+      }
+    },
+    "./bar-list": {
+      "import": {
+        "types": "./dist/types/bar-list.d.mts",
+        "default": "./dist/esm/bar-list.mjs"
+      },
+      "require": {
+        "types": "./dist/types/bar-list.d.cts",
+        "default": "./dist/cjs/bar-list.cjs"
+      }
+    },
+    "./css": {
+      "import": {
+        "types": "./dist/types/stylesheet.d.mts",
+        "default": "./dist/charts.css"
+      },
+      "require": {
+        "types": "./dist/types/stylesheet.d.cts",
+        "default": "./dist/charts.css"
+      },
+      "default": "./dist/charts.css"
+    }
+  },
+  "scripts": {
+    "clean": "rimraf dist",
+    "type-check": "tsc --noEmit",
+    "build:js": "rollup -c",
+    "build:types": "tsc --project tsconfig.build.json && node scripts/generate-dual-types.mjs",
+    "build:css": "node scripts/build-css.mjs",
+    "build": "npm run clean && npm run type-check && npm run build:js && npm run build:types && npm run build:css && node scripts/check-dist.mjs",
+    "test": "npm run type-check && node node_modules/jest/bin/jest.js",
+    "test:e2e": "playwright test",
+    "e2e:build": "node scripts/build-css.mjs && tailwindcss -i e2e/fixtures/tailwind-consumer.css -o e2e/fixtures/tailwind-output.css && vite build e2e/fixtures",
+    "e2e:serve": "npm run e2e:build && vite preview e2e/fixtures --port 4174 --strictPort",
+    "check:package": "publint run --strict && attw --pack .",
+    "size": "node scripts/size.mjs",
+    "playground": "vite playground"
+  },
+  "peerDependencies": {
+    "@vaneui/ui": "^1.10.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.63.0",
+    "@rollup/plugin-commonjs": "^28.0.9",
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "@tailwindcss/cli": "^4.3.5",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vaneui/ui": "^1.10.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "esbuild": "^0.28.2",
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^30.5.2",
+    "jsdom": "^26.1.0",
+    "magic-string": "^1.4.5",
+    "playwright-core": "1.63.0",
+    "publint": "0.3.25",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "rimraf": "^6.1.4",
+    "rollup": "^4.70.2",
+    "rollup-plugin-esbuild": "^6.2.1",
+    "tailwindcss": "^4.3.5",
+    "ts-jest": "^29.4.15",
+    "typescript": "^5.9.3",
+    "vite": "7.3.8"
+  }
+}
