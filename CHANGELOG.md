@@ -8,6 +8,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+## 0.1.0
+
+`2026-12-12`
+
 ### Added
 
 - `LineChart`, `AreaChart` (`stacked`, `noGradient`), `BarChart` (`stacked` with losses below
