@@ -8,6 +8,15 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+## 0.1.1
+
+`2026-12-12`
+
+### Fixed
+
+- The changelog in the package lists the 0.1.0 changes under their version; it showed them as
+  unreleased. No code changed.
+
 ## 0.1.0
 
 `2026-12-12`
