@@ -8,6 +8,12 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+### Changed
+
+- The package's `author` field names VaneUI with the contact address
+  [hello@vaneui.com](mailto:hello@vaneui.com) and https://vaneui.com, so npm and package tools show
+  where to write, and the README links it next to the docs. The `author` field was empty before.
+
 ## 0.1.1
 
 `2026-12-12`

@@ -15,7 +15,7 @@ Simple, minimal React charts in the [`@vaneui/ui`](https://vaneui.com) style: th
 
 `@vaneui/ui` is a peer dependency: the charts use its `Card`, `Row`, `Col` and `Text` and read its colour tokens.
 
-**[VaneUI docs](https://vaneui.com/docs)** · **[Installation](https://vaneui.com/docs/getting-started/installation)** · **[vaneui.com](https://vaneui.com)**
+**[VaneUI docs](https://vaneui.com/docs)** · **[Installation](https://vaneui.com/docs/getting-started/installation)** · **[vaneui.com](https://vaneui.com)** · **[hello@vaneui.com](mailto:hello@vaneui.com)**
 
 ## Installation
 
