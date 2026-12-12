@@ -6,7 +6,7 @@
 # @vaneui/charts
 
 [![npm version](https://img.shields.io/npm/v/%40vaneui/charts.svg?style=flat)](https://www.npmjs.com/package/@vaneui/charts)
-[![Test](https://github.com/vaneui/charts/actions/workflows/test.yml/badge.svg)](https://github.com/vaneui/charts/actions/workflows/test.yml)
+[![tests](https://img.shields.io/github/actions/workflow/status/vaneui/charts/npm-publish.yml?branch=main&label=tests&style=flat)](https://github.com/vaneui/charts/actions/workflows/npm-publish.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg?style=flat)](https://github.com/vaneui/charts/blob/main/LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg?style=flat)](https://www.typescriptlang.org/)
 [![VaneUI](https://img.shields.io/npm/v/%40vaneui/ui.svg?style=flat&label=%40vaneui%2Fui)](https://www.npmjs.com/package/@vaneui/ui)
