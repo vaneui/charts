@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+*.log
+.DS_Store
+
+# Playwright
+test-results/
+playwright-report/
+e2e/fixtures/dist/
+e2e/fixtures/tailwind-output.css
+e2e/fixtures/charts.css
+
+# Playground build output
+playground/dist/
+
+# Claude Code personal settings and worktrees (per machine, not shared)
+.claude/settings.local.json
+.claude/worktrees/

@@ -1,1 +1,239 @@
-# charts
+# @vaneui/charts
+
+Simple, minimal React charts in the [`@vaneui/ui`](https://vaneui.com) style: the same boolean props (`<BarChart lg success pill>`), the same tokens, light and dark mode, and no chart engine. Twelve charts cover most dashboards: `LineChart`, `AreaChart`, `BarChart`, `ComboChart` (bars and lines), `ScatterChart` (and bubbles), `DonutChart`, `FunnelChart`, `Heatmap`, `Gauge`, `StatusTracker`, `Sparkline` and `BarList`.
+
+`@vaneui/ui` is a peer dependency: the charts use its `Card`, `Row`, `Col` and `Text` and read its colour tokens.
+
+**[VaneUI docs](https://vaneui.com/docs)** · **[Installation](https://vaneui.com/docs/getting-started/installation)** · **[vaneui.com](https://vaneui.com)**
+
+## Installation
+
+```bash
+npm install @vaneui/charts @vaneui/ui
+```
+
+Import the charts stylesheet after the `@vaneui/ui` one:
+
+```tsx
+import "@vaneui/ui/css";
+import "@vaneui/charts/css";
+```
+
+With your own Tailwind v4 build of `@vaneui/ui`, keep its four lines and add the charts stylesheet. The charts need no `@source` line: their own rules are plain CSS.
+
+```css
+@import "tailwindcss";
+@import "@vaneui/ui/tokens";
+@import "@vaneui/ui/vars";
+@import "@vaneui/charts/css";
+@source "../node_modules/@vaneui/ui";
+```
+
+## Usage
+
+```tsx
+import { Text } from "@vaneui/ui";
+import { AreaChart, BarChart, DonutChart, LineChart } from "@vaneui/charts";
+
+const revenue = [
+  { month: "Jan", thisYear: 42000, lastYear: 38000 },
+  { month: "Feb", thisYear: 44000, lastYear: 40000 },
+  { month: "Mar", thisYear: 41000, lastYear: 37000 },
+];
+
+<LineChart
+  data={revenue}
+  x="month"
+  series={["thisYear", { key: "lastYear", dashed: true }]}
+  format={{ style: "currency", currency: "USD", notation: "compact" }}
+/>
+
+<AreaChart data={visits} x="day" success />
+<BarChart data={signups} x="week" stacked pill referenceLines={[{ y: 200, label: "Goal" }]} />
+<DonutChart data={[{ label: "Europe", value: 48 }, { label: "Asia", value: 16 }]}>
+  <Text lg fontSemibold>$128k</Text>
+</DonutChart>
+<ComboChart data={revenue} x="month" bars={["thisYear"]} lines={[{ key: "lastYear", dashed: true }]} />
+<ScatterChart data={cities} x="income" y="rent" group="region" label="city" />
+<FunnelChart data={[{ label: "Visited", value: 12400 }, { label: "Signed up", value: 3100 }, { label: "Paid", value: 420 }]} />
+<Heatmap data={week} y="day" />
+<Gauge value={72} aria-label="Storage used" format={{ style: "unit", unit: "percent" }} />
+<StatusTracker data={days} aria-label="API uptime, last 30 days" />
+```
+
+Each chart fills the width of its container and takes its height from the size, so put it in a `Card` or a grid cell. Every chart renders its full markup on the server, so the page shows the chart before any script runs. The charts are client components (`"use client"`), which a Server Component renders like any other. Pass `format` as `Intl.NumberFormat` options from a Server Component: a function cannot cross to the client.
+
+### Data
+
+- `LineChart`, `AreaChart` and `BarChart` take rows (`data`), the key of the label on the x axis (`x`) and the series to draw (`series`). By default every key with a number in the first row is a series, in order. A series is a key or `{ key, label, color, dashed }`. A missing value (`null`) leaves a gap in a line. An `x` of `Date` values makes a time axis (see below).
+- `ComboChart` takes the same rows, with `bars` and `lines` in place of `series`: by default the last number key is the line and the others are bars. Both share one value axis.
+- `ScatterChart` takes one row per point and the keys of its numbers: `x`, `y`, and `size` for a bubble chart (the area follows the value). `group` colours the points by a key and adds a legend; `label` names each point in its tooltip.
+- `Heatmap` takes one row per row of cells, the key of the row label (`y`) and the `columns`, left to right. By default every key with a number in the first row is a column, but JavaScript lists keys that read as numbers (`"0"`, `"10"`) first and in numeric order, so pass `columns` for hours or other number-like keys: `columns={[{ key: "0", label: "0:00" }, ...]}`. A missing value draws an empty cell.
+- `DonutChart`, `FunnelChart` and `BarList` take `{ label, value }` items (`color` on a donut part).
+- `StatusTracker` takes `{ label, status, note }` items, oldest first: `status` is `success`, `warning`, `danger` or `neutral` (no data), and `note` replaces the state's name in the tooltip ("Outage, 14 minutes").
+- `Gauge` takes one `value`, between `min` (0) and `max` (100).
+- `Sparkline` takes a list of numbers.
+
+### Props
+
+All charts take a size, an appearance and the `aria-label`, `format` and `locale` props.
+
+| Prop | Charts | What it does |
+| --- | --- | --- |
+| `xs` `sm` `md` `lg` `xl` | all | Plot height, line width, bar width, label size; `md` by default |
+| `primary` `accent` `secondary` `tertiary` `success` `danger` `warning` `info` | all but status tracker | The colour of a chart with one series; `accent` by default. Two or more series take the palette |
+| `curveSmooth` `curveLinear` `curveStep` | line, area, combo, sparkline | The line between the points; `curveSmooth` by default (it never overshoots the data) |
+| `rounded` `pill` `sharp` | bar, combo, funnel, heatmap, gauge, status tracker, sparkline, bar list | The corners of the bars and cells; `rounded` by default. On a gauge, `sharp` gives the arc square ends |
+| `stacked` | area, bar, combo | Series on top of each other, so the top is the total; bar losses go below zero |
+| `horizontal` | bar | Bars that run left to right |
+| `highlight` | bar, combo, sparkline | The index of the bar the story is about; the others take a lighter tint |
+| `dots` | line, combo | A dot on every point |
+| `area` `bars` | sparkline | A fill under the line, or bars instead of a line |
+| `noGradient` | area | A flat fill |
+| `logScale` | line, area, scatter | A log scale on the value axis, for data that grows by multiples; values at or below zero are left out |
+| `timeAxis` `timeZone` | line, area, bar, combo | Dates on the x axis (see below) |
+| `noGrid` | line, area, bar, combo, scatter | Hide the grid |
+| `noXAxis` `noYAxis` | line, area, bar, combo, scatter, heatmap; `noXAxis` on funnel and status tracker | Hide an axis's labels |
+| `noLabels` | gauge | No min and max under the ends of the arc |
+| `legend` `noLegend` | line, area, bar, combo, scatter, donut; `noLegend` on heatmap | The legend shows for two series or more; `legend` forces it, `noLegend` hides it (a heatmap's colour scale) |
+| `legendToggle` | line, area, bar, combo, scatter | Each legend name is a button that hides or shows its series; the value axis follows |
+| `noTooltip` | all but gauge, sparkline and bar list | No hover values; the chart is then a static image with its data table |
+| `renderTooltip` | all but gauge, sparkline and bar list | Your own content in the hover card (see below) |
+| `monochrome` | line, area, bar, combo, scatter, donut | Tints of the appearance instead of the palette |
+| `animate` | all | The marks grow or draw in when the chart first shows. CSS only, and off with reduced motion |
+| `format` | all but status tracker | `Intl.NumberFormat` options, or a function from number to text |
+| `locale` | all but status tracker | The locale of the numbers; `en-US` by default, so server and client agree |
+| `height` | all but donut, gauge and bar list | Plot height in px instead of the size's |
+| `referenceLines` | line, area, bar, combo, scatter | Dashed lines at a value: `[{ y: 160, label: "Target" }]` |
+| `referenceRanges` | line, area, bar, combo, scatter | Shaded bands between two values or two x values (see below) |
+| `min` `max` | line, area, bar, combo, scatter, heatmap, gauge, sparkline | The ends of the value axis (a heatmap's colour scale, a gauge's arc). The axis still reaches every value, so data is never cut off; a bar chart keeps zero |
+| `onValueClick` | all but gauge and sparkline | Makes the values pickable by click, tap, Enter or Space (see below) |
+| `strings` | all | The words the chart writes itself, for translation (see below) |
+
+### Time axis
+
+Put `Date` values in the `x` key and a line, area, bar or combo chart reads them as time. The ticks fall on round times (whole hours, days, Mondays, the first of a month, January 1 with its year) and the tooltip writes the full date. Lines and areas keep the real gaps between dates; bars stay one per row. ISO strings (`"2026-03-02"`) and millisecond numbers count as dates with `timeAxis`.
+
+```tsx
+const visits = [
+  { date: new Date("2026-03-02"), visits: 412 },
+  { date: new Date("2026-03-03"), visits: 455 },
+  // ...
+];
+
+<LineChart data={visits} x="date" />
+<BarChart data={rows} x="day" timeAxis timeZone="Europe/Berlin" />
+```
+
+Dates are written in UTC unless `timeZone` names another, so the server and the browser write the same labels. Labels follow `locale`.
+
+### Reference ranges
+
+`referenceRanges` shades a band behind the marks: between two values (`y`) for a target zone, or between two x values (`x`) for a weekend, a sale or an incident. A label sits in the band's corner, and `color` takes an appearance name, a palette slot or a CSS colour (a neutral tint by default). The value axis reaches the ends of a `y` band.
+
+```tsx
+<LineChart
+  data={visits}
+  x="date"
+  referenceRanges={[
+    { x: [new Date("2026-03-07"), new Date("2026-03-08")], label: "Weekend" },
+    { y: [500, 600], color: "success" },
+  ]}
+/>
+```
+
+### Custom tooltip
+
+`renderTooltip` replaces the content of the hover card. The card, its place, the keyboard moves and the live region stay. The function gets the row, its label and the values shown there, each with its formatted `text` and `color`:
+
+```tsx
+<BarChart
+  data={visits}
+  x="day"
+  renderTooltip={({ label, items }) => (
+    <Text sm>
+      {label}: {items[0]?.text} visits
+    </Text>
+  )}
+/>
+```
+
+### Clicks
+
+`onValueClick` gets the value under the pointer, or the active one when Enter or Space is pressed:
+
+```tsx
+<BarChart
+  data={signups}
+  x="week"
+  onValueClick={({ index, row, label, series }) => router.push(`/signups/${row.week}`)}
+/>
+```
+
+`index` is the row's position in `data`, `row` the row itself and `label` its text on the axis. `series` is the key of the bar that was clicked in a bar or combo chart and the column key of a heatmap cell, and missing elsewhere (a line or area click picks the whole point). A donut part, a funnel step, a status period, a scatter point and a bar list row give their item: on a bar list each row becomes a button. The keyboard hint gains "Enter selects the value." A chart with `noTooltip` has no active value and takes no clicks.
+
+### Text and translation
+
+A chart writes a few words of its own: the keyboard hint, "No data", table headings, the funnel's conversion, the status names and the sparkline's name. `strings` replaces any of them:
+
+```tsx
+<LineChart
+  data={revenue}
+  x="month"
+  aria-label="Umsatz nach Monat"
+  strings={{
+    hint: "Pfeiltasten wechseln den Punkt, Escape blendet die Werte aus.",
+    select: "Enter wählt den Wert.",
+    noData: "Keine Daten",
+  }}
+/>
+```
+
+| Key | Default |
+| --- | --- |
+| `hint` | `Arrow keys move between the points, Escape hides the values.` |
+| `select` | `Enter selects the value.` (added to the hint with `onValueClick`) |
+| `noData` | `No data` |
+| `part` `value` `share` | `Part`, `Value`, `Share`: the donut's and the funnel's table headings; `value` also names a gauge without an `aria-label` |
+| `series` | `Series`: the scatter chart's group heading |
+| `step` `conversion` | `Step`, `From the step before`: the funnel's table heading and tooltip row |
+| `period` `status` | `Period`, `Status`: the status tracker's table headings |
+| `success` `warning` `danger` `neutral` | `Operational`, `Degraded`, `Outage`, `No data`: the status tracker's state names |
+| `values` | `{count} values, from {first} to {last}`: the sparkline's name without an `aria-label` |
+
+The generated chart names join the series names in English ("This year and Last year by month"), so pass `aria-label` in other languages. Numbers follow `locale`.
+
+### Colours
+
+The series palette is eight CSS variables, `--chart-1` to `--chart-8`, declared on the charts with a light and a dark step each. The order was checked for colour-blind separation in both modes. Slot 1 follows `--seed-accent`, so an app that seeds its accent colour gets it as the first series colour. Set a series colour with an appearance name (`color: "danger"`), a slot (`color: 3`) or any CSS colour.
+
+A heatmap shades one colour from a light tint to the full colour, with the scale under the cells. A status tracker uses the status colours (`success`, `warning`, `danger`) and a gray for no data, and names each state in its tooltip and table, so colour is never the only cue.
+
+Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper switches every chart.
+
+## Accessibility
+
+- Every chart carries a visually hidden table of its data, with a caption, for screen readers.
+- An interactive chart is one tab stop (`role="application"`) with a name and a hint. The arrow keys move between the points (up and down move a row in a heatmap), Home and End jump to the ends, Escape hides the values, and a live region reads each point.
+- A gauge is a `meter` with its value, minimum and maximum; give it an `aria-label` that says what it measures.
+- A toggling legend is a group of buttons with `aria-pressed`, at least 24px tall.
+- Hover and keyboard show one card with every series at that point. A tap on a touch screen shows it until the chart loses focus.
+- With `onValueClick`, Enter and Space pick the active value, and a bar list's rows are buttons.
+- In Windows high contrast (`forced-colors`) the marks take the system text colour, and with reduced motion nothing animates, `animate` included.
+- Identity is never colour alone: two series or more get a legend, and a dashed series draws as a dashed line.
+
+## Development
+
+```bash
+npm install
+npm test            # type-check + unit tests
+npm run build       # ESM + CJS, dual types, the stylesheet, dist checks
+npm run test:e2e    # browser tests on the prebuilt and the Tailwind build of @vaneui/ui, and screenshots
+npm run playground  # a dashboard of every chart
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md).
+
+## License
+
+[MIT](./LICENSE)

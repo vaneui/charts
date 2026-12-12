@@ -1,0 +1,226 @@
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import "@fontsource-variable/inter";
+import "./fixtures.css";
+import { Card, Col, Text, ThemeProvider } from "@vaneui/ui";
+import {
+  AreaChart,
+  BarChart,
+  BarList,
+  ComboChart,
+  DonutChart,
+  FunnelChart,
+  Gauge,
+  Heatmap,
+  LineChart,
+  ScatterChart,
+  Sparkline,
+  StatusTracker,
+} from "@vaneui/charts";
+
+export const visits = [
+  { day: "Mon", visits: 120 },
+  { day: "Tue", visits: 180 },
+  { day: "Wed", visits: 150 },
+  { day: "Thu", visits: 210 },
+];
+export const revenue = [42, 44, 41, 47.5, 52, 55.5].map((v, i) => ({
+  month: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][i],
+  thisYear: v * 1000,
+  lastYear: (v - 4) * 1000,
+}));
+const year = Array.from({ length: 12 }, (_, i) => ({ month: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][i], value: 10 + i }));
+const profit = [
+  { quarter: "Q1", gain: 30, loss: -10 },
+  { quarter: "Q2", gain: 40, loss: -5 },
+];
+const parts = [
+  { label: "Europe", value: 48 },
+  { label: "Americas", value: 36 },
+  { label: "Asia", value: 16 },
+];
+// 28 days from Monday, March 2, 2026 (UTC), with a weekly rhythm.
+export const daily = Array.from({ length: 28 }, (_, i) => ({
+  date: new Date(Date.UTC(2026, 2, 2 + i)),
+  visits: 400 + ((i * 37) % 90) + (i % 7 >= 5 ? -150 : 0) + i * 6,
+}));
+const growth = [3, 12, 40, 150, 610, 2300, 9800, 41000].map((users, i) => ({ month: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"][i], users }));
+export const cities = [
+  { city: "Lisbon", income: 21, rent: 1100, people: 0.55, region: "Europe" },
+  { city: "Berlin", income: 34, rent: 1350, people: 3.7, region: "Europe" },
+  { city: "Paris", income: 38, rent: 1650, people: 2.1, region: "Europe" },
+  { city: "Austin", income: 52, rent: 1750, people: 0.97, region: "Americas" },
+  { city: "Toronto", income: 44, rent: 1900, people: 2.8, region: "Americas" },
+  { city: "Lima", income: 9, rent: 450, people: 10, region: "Americas" },
+  { city: "Osaka", income: 31, rent: 800, people: 2.7, region: "Asia" },
+  { city: "Seoul", income: 36, rent: 1000, people: 9.4, region: "Asia" },
+];
+export const steps = [
+  { label: "Visited", value: 12400 },
+  { label: "Signed up", value: 3100 },
+  { label: "Activated", value: 1850 },
+  { label: "Paid", value: 420 },
+];
+// Keys that read as numbers ("10") come first in a JavaScript object, so `columns` sets the order.
+export const hours = Array.from({ length: 12 }, (_, i) => ({ key: `${i * 2}`, label: `${i * 2}:00` }));
+export const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day, d) => {
+  const row: Record<string, string | number> = { day };
+  for (const { key } of hours) {
+    const h = Number(key);
+    row[key] = Math.round((d < 5 ? 40 : 12) * Math.max(0.05, Math.sin(((h - 6) / 24) * Math.PI * 2) + 0.4) + ((d * 7 + h) % 9));
+  }
+  return row;
+});
+export const uptime = Array.from({ length: 30 }, (_, i) => ({
+  label: `Nov ${i + 1}`,
+  status: (i === 11 ? "danger" : i === 20 || i === 21 ? "warning" : i === 4 ? "neutral" : "success") as "success" | "warning" | "danger" | "neutral",
+  ...(i === 11 && { note: "Outage, 14 minutes" }),
+}));
+
+/** A fixed-width card, so the geometry the specs measure does not depend on the viewport. */
+function Fixture({ id, width = 600, children }: { id: string; width?: number; children: ReactNode }) {
+  return (
+    <Card data-fixture={id} style={{ width }}>
+      <Text sm secondary>
+        {id}
+      </Text>
+      {children}
+    </Card>
+  );
+}
+
+function Fixtures() {
+  return (
+    <Col style={{ padding: 24 }}>
+      <Fixture id="line">
+        <LineChart data-testid="line" data={revenue} x="month" />
+      </Fixture>
+      <Fixture id="line-lg">
+        <LineChart data-testid="line-lg" data={visits} x="day" lg danger />
+      </Fixture>
+      <Fixture id="area-stacked">
+        <AreaChart data-testid="area-stacked" data={revenue} x="month" stacked />
+      </Fixture>
+      <Fixture id="bar">
+        <BarChart data-testid="bar" data={visits} x="day" referenceLines={[{ y: 200, label: "Goal" }]} />
+      </Fixture>
+      <Fixture id="bar-grouped">
+        <BarChart data-testid="bar-grouped" data={revenue} x="month" />
+      </Fixture>
+      <Fixture id="bar-stacked">
+        <BarChart data-testid="bar-stacked" data={profit} x="quarter" stacked pill />
+      </Fixture>
+      <Fixture id="bar-stacked-up">
+        <BarChart data-testid="bar-stacked-up" data={revenue} x="month" stacked />
+      </Fixture>
+      <Fixture id="bar-horizontal">
+        <BarChart data-testid="bar-horizontal" data={visits} x="day" horizontal />
+      </Fixture>
+      <Fixture id="narrow" width={360}>
+        <LineChart data-testid="narrow" data={year} x="month" />
+      </Fixture>
+      <Fixture id="donut">
+        <DonutChart data-testid="donut" data={parts}>
+          <Text lg fontSemibold>100</Text>
+        </DonutChart>
+      </Fixture>
+      <Fixture id="donut-plain">
+        <DonutChart data-testid="donut-plain" data={parts} noLegend />
+      </Fixture>
+      <Fixture id="spark" width={240}>
+        <Sparkline data-testid="spark" data={[3, 5, 4, 8]} area success />
+        <Sparkline data-testid="spark-bars" data={[2, 4, 8]} bars />
+      </Fixture>
+      <Fixture id="bar-list">
+        <BarList data-testid="bar-list" aria-label="Top pages" data={[{ label: "/pricing", value: 1840 }, { label: "/docs", value: 920 }]} />
+      </Fixture>
+      <Fixture id="time">
+        <LineChart
+          data-testid="time"
+          data={daily}
+          x="date"
+          referenceRanges={[{ x: [daily[5].date, daily[6].date], label: "Weekend" }, { y: [500, 600], color: "success" }]}
+        />
+      </Fixture>
+      <Fixture id="log">
+        <LineChart data-testid="log" data={growth} x="month" logScale dots />
+      </Fixture>
+      <Fixture id="toggle">
+        <LineChart data-testid="toggle" data={revenue} x="month" legendToggle />
+      </Fixture>
+      <Fixture id="combo">
+        <ComboChart data-testid="combo" data={revenue} x="month" bars={["thisYear"]} lines={[{ key: "lastYear", dashed: true }]} dots />
+      </Fixture>
+      <Fixture id="scatter">
+        <ScatterChart data-testid="scatter" data={cities} x="income" y="rent" group="region" label="city" xFormat={{ style: "currency", currency: "USD", maximumFractionDigits: 0 }} />
+      </Fixture>
+      <Fixture id="bubble">
+        <ScatterChart data-testid="bubble" data={cities} x="income" y="rent" size="people" label="city" />
+      </Fixture>
+      <Fixture id="funnel">
+        <FunnelChart data-testid="funnel" data={steps} />
+      </Fixture>
+      <Fixture id="heatmap">
+        <Heatmap data-testid="heatmap" data={week} y="day" columns={hours} />
+      </Fixture>
+      <Fixture id="gauge" width={280}>
+        <Gauge data-testid="gauge" value={72} aria-label="Storage used" format={{ style: "unit", unit: "percent" }} />
+      </Fixture>
+      <Fixture id="tracker">
+        <StatusTracker data-testid="tracker" data={uptime} aria-label="API uptime, last 30 days" />
+      </Fixture>
+      <Fixture id="custom-tooltip">
+        <BarChart
+          data-testid="custom-tooltip"
+          data={visits}
+          x="day"
+          animate
+          renderTooltip={({ label, items }) => (
+            <Text sm data-testid="custom-content">
+              {label}: {items[0]?.text} visits
+            </Text>
+          )}
+        />
+      </Fixture>
+      <Clicks />
+    </Col>
+  );
+}
+
+/** Charts with onValueClick; the last value picked shows in a line of text. */
+function Clicks() {
+  const [picked, setPicked] = useState("none");
+  const show = (v: { label: string; series?: string; index: number }) => setPicked(`${v.index} ${v.label}${v.series ? ` ${v.series}` : ""}`);
+  return (
+    <Fixture id="clicks">
+      <Text data-testid="picked">{picked}</Text>
+      <BarChart data-testid="click-bar" data={revenue} x="month" min={0} max={80000} onValueClick={show} />
+      <DonutChart data-testid="click-donut" data={parts} onValueClick={show} />
+      <BarList data-testid="click-list" data={parts} onValueClick={show} />
+      <Heatmap data-testid="click-heatmap" data={week.slice(0, 3)} y="day" columns={hours} onValueClick={show} />
+      <StatusTracker data-testid="click-tracker" data={uptime.slice(0, 10)} onValueClick={show} />
+    </Fixture>
+  );
+}
+
+export function mount() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+  if (params.get("seed")) document.documentElement.style.setProperty("--seed-accent", params.get("seed"));
+  const app = (
+    <ThemeProvider>
+      <Fixtures />
+    </ThemeProvider>
+  );
+  const root = document.getElementById("root") as HTMLElement;
+  if (params.has("hydrate")) {
+    // Server markup first, then hydration over it: any difference React reports is a bug.
+    root.innerHTML = renderToString(app);
+    document.documentElement.dataset.serverMarkup = "";
+    hydrateRoot(root, app, { onRecoverableError: (error) => console.error("recoverable:", error) });
+  } else {
+    createRoot(root).render(app);
+  }
+}

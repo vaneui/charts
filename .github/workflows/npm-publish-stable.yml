@@ -1,0 +1,171 @@
+name: Publish Stable Release to npm
+
+# Run on pushes to the prod branch
+on:
+  push:
+    branches:
+      - prod
+
+permissions:
+  contents: read
+
+# One stable publish at a time. A run in progress is never cancelled: stopping between
+# `npm publish` and the tag step would leave a version on npm with no tag.
+concurrency:
+  group: publish-stable
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # contents: write — required to push the version tag and create the GitHub release
+      contents: write
+      # id-token: write — npm trusted publishing (OIDC), no NPM_TOKEN needed
+      id-token: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Type Check
+        run: npm run type-check
+
+      - name: Run Tests
+        run: npm test
+        env:
+          CI: true
+
+      - name: Check Test Results
+        if: failure()
+        run: |
+          echo "❌ Tests failed! Cannot proceed with stable release publication."
+          echo "Please fix the failing tests before merging to prod branch."
+          exit 1
+
+      # Check if the version in package.json already exists on npm
+      - name: Check if Version is Already Published
+        id: check_version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          PACKAGE_NAME=$(node -p "require('./package.json').name")
+          # Ask for this exact version: comparing with `latest` misses a version that was
+          # published and then superseded.
+          PUBLISHED_VERSION=$(npm view "$PACKAGE_NAME@$VERSION" version 2>/dev/null || true)
+          echo "Local version: $VERSION"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "package=$PACKAGE_NAME" >> $GITHUB_OUTPUT
+          if [ "$VERSION" = "$PUBLISHED_VERSION" ]; then
+            echo "Version $VERSION is already published. Skipping the publish steps."
+            echo "should_publish=false" >> $GITHUB_OUTPUT
+          else
+            echo "Version $VERSION is new. Proceeding to publish."
+            echo "should_publish=true" >> $GITHUB_OUTPUT
+          fi
+
+      # Proceed only if the version is new
+      - name: Build Package
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npm run build
+
+      - name: Run Tests on Built Package
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npm test
+        env:
+          CI: true
+
+      - name: Check Build and Test Results
+        if: steps.check_version.outputs.should_publish == 'true' && failure()
+        run: |
+          echo "❌ Build or post-build tests failed!"
+          echo "Cannot proceed with stable release publication."
+          exit 1
+
+      # Verify what will be in the package before publishing
+      - name: Verify Package Contents
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npm pack --dry-run
+
+      # The exports map targets must exist (publint) and the shipped types must resolve
+      # under every TypeScript moduleResolution mode (attw). Both tools are pinned
+      # devDependencies: this job holds the npm publish token.
+      - name: Validate Package Exports and Types
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npm run check:package
+
+      - name: Install Playwright Chromium
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Browser Tests
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npm run test:e2e
+        env:
+          CI: true
+
+      - name: Publish Stable Package to npm
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: npm publish --access public
+
+      # Tag the published commit and create a GitHub release so every npm version maps
+      # to a commit. Both steps key on what is missing, not on whether this run
+      # published: if a publish succeeded and the tag step failed, the re-run finds the
+      # version on npm, skips the publish and still creates the tag and the release.
+      - name: Check Git Tag and GitHub Release
+        id: check_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=${{ steps.check_version.outputs.version }}
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "tag_exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "tag_exists=false" >> $GITHUB_OUTPUT
+          fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "release_exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "release_exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create Git Tag
+        if: steps.check_release.outputs.tag_exists == 'false'
+        run: |
+          VERSION=${{ steps.check_version.outputs.version }}
+          PACKAGE_NAME=${{ steps.check_version.outputs.package }}
+          # Tag the commit npm recorded for this version. That is this commit, unless a
+          # later push to prod left the version unchanged; right after a publish the
+          # registry may not answer yet, and then this commit is the published one.
+          TARGET=$(npm view "$PACKAGE_NAME@$VERSION" gitHead 2>/dev/null || true)
+          TARGET="${TARGET:-$GITHUB_SHA}"
+          if [ "$TARGET" != "$GITHUB_SHA" ]; then
+            git fetch --depth=1 origin "$TARGET"
+          fi
+          git tag "v$VERSION" "$TARGET"
+          git push origin "v$VERSION"
+
+      - name: Create GitHub Release
+        if: steps.check_release.outputs.release_exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=${{ steps.check_version.outputs.version }}
+          gh release create "v$VERSION" --title "v$VERSION" --generate-notes --verify-tag
+
+      - name: Report Success
+        if: steps.check_version.outputs.should_publish == 'true'
+        run: |
+          echo "✅ Stable release published successfully!"
+          echo "📦 Version: ${{ steps.check_version.outputs.version }}"
+          echo "🏷️  Tag: latest"
+          echo "📥 Install with: npm install @vaneui/charts@latest"

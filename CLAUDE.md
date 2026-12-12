@@ -1,0 +1,74 @@
+# CLAUDE.md — @vaneui/charts
+
+## What this is
+
+`@vaneui/charts` is a small React chart package in the `@vaneui/ui` style: `LineChart`, `AreaChart`, `BarChart`, `ComboChart`, `ScatterChart`, `DonutChart`, `FunnelChart`, `Heatmap`, `Gauge`, `StatusTracker`, `Sparkline` and `BarList`, configured with the same boolean props as the components (`<BarChart lg success pill stacked>`). It has no chart engine and no runtime dependencies: peers are `@vaneui/ui` (^1.10) and React 18 or 19. See [vaneui/vaneui's CLAUDE.md](https://github.com/vaneui/vaneui/blob/main/CLAUDE.md) for the props API, tokens and component defaults it builds on.
+
+## Commands
+
+Node 24 (`.nvmrc`).
+
+```bash
+npm test               # tsc --noEmit + jest (jsdom)
+npm run build          # rollup (ESM .mjs + CJS .cjs, preserveModules), types (.d.mts + .d.cts), the stylesheet, scripts/check-dist.mjs
+npm run check:package  # publint --strict + attw on the packed tarball; run after a build
+npm run test:e2e       # Playwright: builds e2e/fixtures and serves them on :4174
+npm run size           # min + gzip per entry (react and @vaneui/ui external)
+npm run playground     # vite dev server with a dashboard of every chart
+```
+
+Run `npm test`, `npm run build`, `npm run check:package` and `npm run test:e2e` before reporting work complete. `@playwright/test` and `playwright-core` are pinned to the same exact version (`@axe-core/playwright` brings its own `playwright-core` otherwise, and the `Page` types stop matching); bump them together.
+
+The e2e run is Chromium only unless `E2E_ALL_BROWSERS` is set (CI sets it and adds WebKit and Firefox; the cloud cannot download those browsers). `e2e/visual.spec.ts` compares each fixture with a Chromium screenshot in `e2e/visual.spec.ts-snapshots/`; the fixtures load a bundled font so the pictures match on any Linux machine. Update them with `npx playwright test e2e/visual.spec.ts --update-snapshots` only after looking at the new pictures. `?hydrate` on the fixtures page renders the server markup first and hydrates it (`e2e/hydration.spec.ts` fails on any hydration warning). CI runs the unit and Chromium tests again on React 18 (`react-18` job in `test.yml`).
+
+## Structure
+
+```
+src/
+├── core.ts        # props lists (SIZES, APPEARANCES, SHAPES, CURVES), GEOMETRY per size, colours, formats, linear/log scales, time axis, paths, CHART_PROP_KEYS
+├── frame.tsx      # Key, Legend (toggle buttons), Tooltip, DataTable, Frame (y labels | plot, x labels or an xAxis slot), GridLines, ReferenceLines, ReferenceRanges
+├── explore.ts     # useExplore: pointer, touch and keyboard values (a 2D grid with `columns`), live region, hint; useHidden for legend toggles ("use client")
+├── cartesian.tsx  # shared props and setup of the x/y charts (series, dates, labels, table, legend)
+├── lineArea.tsx   # LineChart and AreaChart renderer
+├── bar.tsx        # BarChart and useBars, which ComboChart builds on
+├── line.tsx, area.tsx, combo.tsx, scatter.tsx, donut.tsx, funnel.tsx, heatmap.tsx, gauge.tsx, status-tracker.tsx, sparkline.tsx, bar-list.tsx   # one entry per chart
+├── index.ts       # barrel
+├── charts.css     # tokens (--chart-1..8, status, grid) and all chart layout; built to dist/charts.css
+└── tests/         # jest: core, cartesian, simple charts, explore, props leaks, server render, package shape
+e2e/               # Playwright specs (render, charts, a11y, hydration, visual screenshots) + fixtures page (prebuilt and Tailwind builds of @vaneui/ui)
+playground/        # vite dashboard
+```
+
+## Rules
+
+- **VaneUI props, not Tailwind classes.** Use `Text`, `Row`, `Col`, `Card` with their boolean props. The chart's own elements carry only `vane-chart-*` classes styled in `src/charts.css`: a consumer's Tailwind build never scans this package, so a utility class here would not exist in their CSS (the e2e `tailwind` project checks this).
+- **Every colour is a token** (`--chart-*` or a `@vaneui/ui` `--color-*`). Declare chart tokens on `.vane-chart, .vane-chart-spark, .vane-chart-gauge` (every chart root), never on `:root`. The palette order is checked for colour-blind separation in light and dark; changing it means re-running that check and the e2e colour tests.
+- **No measuring.** Geometry is percentages on a 0..100 SVG box plus HTML positioned in percent, so the server markup is final and nothing reads layout in script except the pointer position in `explore.ts`.
+- **"use client".** The rollup plugin adds `"use client"` to every module that imports `react` at runtime: the chart entries, `lineArea` and `explore`. `index`, `core`, `frame` and `cartesian` import no `react` (only the JSX runtime) and stay server modules; keep hooks out of them. `scripts/check-dist.mjs` checks both lists in `dist`. `format` as `Intl.NumberFormat` options works from a Server Component; a function does not cross to the client.
+- **Props never leak to the DOM.** Every chart prop is in `CHART_PROP_KEYS` or consumed explicitly; `props.test.tsx` fails on a leak. A new prop goes in the matching interface in `core.ts` or the chart file, with JSDoc, in the README props table and in the CHANGELOG.
+- **Accessibility stays complete:** the hidden data table on every chart, a name and hint on the interactive plot, keyboard moves with a live region, `noTooltip` → `role="img"`, forced-colors and reduced-motion styles.
+- Record every change a consumer can notice in `CHANGELOG.md` under `Unreleased`.
+
+## Release policy
+
+- `git push origin main` runs the checks and publishes an alpha while the `package.json` version is not on npm. `git push origin main:prod` publishes the stable release, tags it and creates the GitHub release.
+- The first version of the package is published by hand (Trusted Publishing cannot create a package); until it exists on npm, the alpha workflow skips the publish. After that, add the Trusted Publisher entry on npmjs.com.
+- **Only a patch bump may be released without asking.** A minor or major needs the maintainer's yes, and the maintainer picks the number.
+
+## Third-party UI frameworks
+
+Do not name third-party UI frameworks, chart libraries or component libraries anywhere in this repository, and do not link to them. Describe the technical behavior generically instead.
+
+## Nothing private in GitHub content
+
+Nothing private goes into anything pushed to or posted on GitHub: code comments, committed files, commit messages, branch names, PR titles and descriptions, PR / issue / review comments, and releases and release notes.
+
+- No personal data: no real names, email addresses or phone numbers of the user or anyone else. GitHub `@handles` are fine.
+- PR attribution keeps only the `claude-projects-attribution` marker line. Drop the `_Requested by **<name>**_` line and its project thread link.
+- No claude.ai session, thread, project or artifact links; no links into private repos, dashboards or docs.
+- No local paths: no absolute drive or home-directory paths, temp or scratchpad dirs, or Claude project-file paths. Use repo-relative paths, or `../<repo>` for a sibling checkout.
+- Commit messages carry no `Claude-Session:` trailer.
+
+## Attribution
+
+- Never write "Generated with Claude Code" or "Generated by Claude Code" in PR descriptions, comments, commit messages, release notes or files.

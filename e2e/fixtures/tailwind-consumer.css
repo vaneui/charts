@@ -1,0 +1,6 @@
+/* A consumer's own Tailwind v4 build of @vaneui/ui. The charts need no @source line of their
+   own: they pass VaneUI props only, and their own classes live in charts.css. */
+@import "tailwindcss";
+@import "@vaneui/ui/tokens";
+@import "@vaneui/ui/vars";
+@source "../../node_modules/@vaneui/ui";

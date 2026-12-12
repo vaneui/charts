@@ -1,0 +1,676 @@
+/*
+ * @vaneui/charts: the chart tokens and the layout of the charts. Import it after the @vaneui/ui
+ * stylesheet. Every colour comes from a @vaneui/ui token or a --chart-* token below, so dark mode
+ * (data-theme="dark"), seed colours and high contrast reach the charts with no chart code.
+ */
+
+.vane-chart,
+.vane-chart-spark,
+.vane-chart-gauge {
+  /* The series palette: 8 hues in a fixed order, checked for colour-blind separation in light and
+     dark. Slot 1 follows the accent seed, so a re-seeded app keeps its brand colour first. */
+  --chart-1: var(--seed-accent, light-dark(#155dfc, #2b7fff));
+  --chart-2: light-dark(#ff6900, #f54900);
+  --chart-3: light-dark(#00bba7, #009689);
+  --chart-4: light-dark(#fe9a00, #e17100);
+  --chart-5: light-dark(#f6339a, #f6339a);
+  --chart-6: light-dark(#00a63e, #00a63e);
+  --chart-7: light-dark(#7f22fe, #8e51ff);
+  --chart-8: light-dark(#e7000b, #fb2c36);
+  /* Status marks follow the seed colours; one step lighter in dark, so a line clears 3:1 on a dark card. */
+  --chart-success: var(--seed-success, light-dark(oklch(59.6% 0.145 163.225), oklch(69.6% 0.17 162.48)));
+  --chart-danger: var(--seed-danger, light-dark(oklch(57.7% 0.245 27.325), oklch(63.7% 0.237 25.331)));
+  --chart-warning: var(--seed-warning, oklch(76.9% 0.188 70.08));
+  --chart-info: var(--seed-info, light-dark(oklch(60.9% 0.126 221.723), oklch(71.5% 0.143 215.221)));
+  --chart-grid: var(--color-border-primary);
+  --chart-baseline: color-mix(in oklab, var(--color-text-tertiary) 55%, transparent);
+  --chart-surface: var(--color-bg-raised, var(--color-bg-primary));
+  --vane-chart-list-radius: calc(6px * var(--br-scale, 1));
+  /* A heatmap cell with no value */
+  --vane-chart-empty: color-mix(in oklab, var(--color-text-primary) 5%, transparent);
+}
+
+.vane-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  position: relative;
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Frame: value labels | plot, then the category labels under the plot */
+.vane-chart-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 6px;
+}
+.vane-chart-body[data-y] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.vane-chart-y {
+  position: relative;
+}
+.vane-chart-sizer {
+  display: block;
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.vane-chart-tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  line-height: 1 !important;
+}
+.vane-chart-plot {
+  position: relative;
+  min-width: 0;
+  touch-action: pan-y;
+  outline: none;
+}
+.vane-chart-plot[role="application"] {
+  cursor: crosshair;
+}
+.vane-chart-plot:focus-visible,
+.vane-chart-ring:focus-visible {
+  outline: 2px solid var(--color-focus-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.vane-chart-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.vane-chart-x {
+  position: relative;
+  height: 12px;
+}
+.vane-chart[data-size="lg"] .vane-chart-x,
+.vane-chart[data-size="xl"] .vane-chart-x {
+  height: 14px;
+}
+.vane-chart-body[data-y] > .vane-chart-x {
+  grid-column: 2;
+}
+.vane-chart-xlabel {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  line-height: 1 !important;
+}
+.vane-chart-xlabel[data-edge="start"] {
+  transform: none;
+}
+.vane-chart-xlabel[data-edge="end"] {
+  transform: translateX(-100%);
+}
+/* Narrow charts thin the category labels; no script measures anything. */
+@container (max-width: 520px) {
+  .vane-chart-xlabel[data-thin="2"] {
+    display: none;
+  }
+}
+@container (max-width: 240px) {
+  .vane-chart-xlabel[data-thin] {
+    display: none;
+  }
+}
+
+/* Marks */
+.vane-chart-grid line {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.vane-chart-grid line[data-zero] {
+  stroke: var(--chart-baseline);
+}
+.vane-chart-bar {
+  position: absolute;
+}
+.vane-chart-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
+  border-radius: 4px;
+}
+.vane-chart-band[data-horizontal] {
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: auto;
+}
+.vane-chart-dot {
+  position: absolute;
+  width: var(--vane-chart-dot-size, 8px);
+  height: var(--vane-chart-dot-size, 8px);
+  border-radius: 999px;
+  background: var(--vane-chart-dot);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px var(--chart-surface);
+  z-index: 1;
+  pointer-events: none;
+}
+.vane-chart-crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--chart-baseline);
+  pointer-events: none;
+}
+.vane-chart-ref {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed var(--color-text-secondary);
+  z-index: 1;
+  pointer-events: none;
+}
+.vane-chart-ref[data-vertical] {
+  top: 0;
+  bottom: 0;
+  right: auto;
+  border-top: 0;
+  border-left: 1.5px dashed var(--color-text-secondary);
+}
+.vane-chart-ref-label {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  line-height: 1 !important;
+  background: var(--chart-surface);
+  padding: 1px 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.vane-chart-ref[data-vertical] .vane-chart-ref-label {
+  right: auto;
+  bottom: auto;
+  left: 4px;
+  top: -2px;
+}
+
+/* Shaded ranges: a band between two values or two x values, behind the marks */
+.vane-chart-range {
+  position: absolute;
+  pointer-events: none;
+}
+.vane-chart-range-label {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  line-height: 1 !important;
+  white-space: nowrap;
+}
+
+/* Scatter and bubble points: a 2px surface ring keeps overlapping points apart */
+.vane-chart-point {
+  position: absolute;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1.5px var(--chart-surface);
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.vane-chart-point[data-dim] {
+  opacity: 0.35;
+}
+.vane-chart-point[data-active] {
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--chart-surface), 0 0 0 3.5px var(--color-text-primary);
+}
+
+/* Funnel: each step's share of the first above its bar, and step names that wrap under it */
+.vane-chart-funnel-steps {
+  display: grid;
+  height: auto !important;
+}
+/* Padding, not a column gap, so each name stays centred under its bar. */
+.vane-chart-funnel-steps > * {
+  min-width: 0;
+  padding-inline: 2px;
+  overflow-wrap: anywhere;
+}
+.vane-chart-funnel-share {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 4px));
+  line-height: 1 !important;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Heatmap */
+.vane-chart-cell {
+  position: absolute;
+}
+.vane-chart-cell[data-active] {
+  z-index: 1;
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 1px;
+}
+.vane-chart-scale-bar {
+  display: inline-block;
+  width: 96px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+/* Tooltip: a VaneUI Card that opens beside the active point */
+.vane-chart-tooltip {
+  position: absolute !important;
+  z-index: 2;
+  pointer-events: none;
+  min-width: 9.5rem;
+  max-width: 16rem;
+  gap: 4px;
+  transform: translateX(12px);
+}
+.vane-chart-tooltip[data-flip] {
+  transform: translateX(calc(-100% - 12px));
+}
+.vane-chart-tooltip[data-middle] {
+  translate: 0 -50%;
+}
+.vane-chart-tooltip-title {
+  margin-bottom: 2px;
+}
+
+/* Keys in the legend and the tooltip */
+.vane-chart-key {
+  display: inline-block;
+  flex-shrink: 0;
+  background: var(--vane-chart-key);
+}
+.vane-chart-key[data-kind="line"] {
+  width: 12px;
+  height: 2px;
+  border-radius: 2px;
+}
+.vane-chart-key[data-kind="dash"] {
+  width: 12px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--vane-chart-key) 0 3px, transparent 3px 5px);
+}
+.vane-chart-key[data-kind="square"] {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* A toggling legend: each name is a button that hides or shows its series */
+.vane-chart-legend-button {
+  min-height: 24px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.vane-chart-legend-button:hover {
+  background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
+}
+.vane-chart-legend-button:focus-visible {
+  outline: 2px solid var(--color-focus-accent);
+  outline-offset: 1px;
+}
+.vane-chart-legend-button[data-hidden] .vane-chart-key {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--vane-chart-key);
+}
+.vane-chart-legend-button[data-hidden] .vane-chart-key[data-kind="line"],
+.vane-chart-legend-button[data-hidden] .vane-chart-key[data-kind="dash"] {
+  box-shadow: none;
+  background: var(--chart-baseline);
+}
+.vane-chart-legend-button[data-hidden] > span:last-child {
+  text-decoration: line-through;
+}
+
+/* Read by screen readers only */
+.vane-chart-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  pointer-events: none;
+}
+
+/* Donut */
+.vane-chart-ring {
+  position: relative;
+  flex-shrink: 0;
+  border-radius: 999px;
+}
+.vane-chart-ring svg {
+  display: block;
+  /* The active part draws 4px wider and must not be clipped at the box edge. */
+  overflow: visible;
+}
+.vane-chart-ring-track {
+  stroke: var(--chart-grid);
+}
+.vane-chart-segment {
+  transition: opacity 0.15s, stroke-width 0.15s;
+}
+.vane-chart-segment[data-dim] {
+  opacity: 0.35;
+}
+.vane-chart-ring-center {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  pointer-events: none;
+}
+.vane-chart-parts {
+  flex: 1 1 14rem;
+  min-width: min(100%, 14rem);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vane-chart-part {
+  transition: opacity 0.15s;
+}
+.vane-chart-part[data-dim] {
+  opacity: 0.45;
+}
+.vane-chart-share {
+  min-width: 2.25rem;
+  text-align: right;
+}
+
+/* Sparkline */
+.vane-chart-spark {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.vane-chart-spark svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.vane-chart-spark-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.vane-chart-spark-bar {
+  flex: 1;
+  min-width: 2px;
+}
+
+/* Bar list */
+.vane-chart-list-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 4px;
+}
+.vane-chart-list-row {
+  position: relative;
+  padding: 6px 10px;
+}
+.vane-chart-list[data-size="xs"] .vane-chart-list-row {
+  padding: 3px 6px;
+}
+.vane-chart-list[data-size="sm"] .vane-chart-list-row {
+  padding: 4px 8px;
+}
+.vane-chart-list[data-size="lg"] .vane-chart-list-row {
+  padding: 8px 12px;
+}
+.vane-chart-list[data-size="xl"] .vane-chart-list-row {
+  padding: 10px 14px;
+}
+.vane-chart-list-row > * {
+  position: relative;
+}
+.vane-chart-list-row > .vane-chart-list-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+.vane-chart-list-label {
+  min-width: 0;
+}
+/* A row with onValueClick: the button holds the text, and its ::before covers the whole row. */
+.vane-chart-list-row > .vane-chart-list-button {
+  position: static;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.vane-chart-list-button > * {
+  position: relative;
+}
+.vane-chart-list-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--vane-chart-list-radius);
+}
+.vane-chart-list-button:hover::before {
+  background: color-mix(in oklab, currentColor 5%, transparent);
+}
+.vane-chart-list-button:focus-visible::before {
+  outline: 2px solid var(--color-focus-accent);
+  outline-offset: 2px;
+}
+/* Gauge */
+.vane-chart-gauge {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.vane-chart-gauge-arc {
+  position: relative;
+}
+.vane-chart-gauge-arc svg {
+  display: block;
+  overflow: visible;
+}
+.vane-chart-gauge-track {
+  stroke: color-mix(in oklab, var(--color-text-primary) 9%, transparent);
+}
+.vane-chart-gauge-center {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+/* Status tracker */
+.vane-chart-tracker-blocks {
+  display: flex;
+  align-items: stretch;
+}
+.vane-chart-block {
+  flex: 1 1 0;
+  min-width: 1px;
+}
+.vane-chart-block[data-active] {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 1px;
+}
+.vane-chart-tracker-labels {
+  margin-top: -4px;
+}
+
+.vane-chart-plot[data-selectable],
+.vane-chart-ring[data-selectable],
+.vane-chart-part[data-selectable] {
+  cursor: pointer;
+}
+
+/* Entry animation (animate): the marks draw or grow in once, and stay still with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .vane-chart[data-animate] .vane-chart-marks,
+  .vane-chart-spark[data-animate] svg {
+    animation: vane-chart-wipe 0.8s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+  .vane-chart[data-animate] .vane-chart-dot:not([data-active]),
+  .vane-chart-spark[data-animate] .vane-chart-dot,
+  .vane-chart[data-animate] .vane-chart-funnel-share {
+    animation: vane-chart-fade 0.3s 0.5s ease-out backwards;
+  }
+  .vane-chart [data-grow] {
+    animation: vane-chart-grow-y 0.6s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+  .vane-chart [data-grow="up"],
+  .vane-chart-spark[data-animate] .vane-chart-spark-bar {
+    transform-origin: 50% 100%;
+  }
+  .vane-chart [data-grow="down"] {
+    transform-origin: 50% 0;
+  }
+  .vane-chart [data-grow="right"],
+  .vane-chart [data-grow="left"],
+  .vane-chart[data-animate] .vane-chart-list-bar {
+    animation-name: vane-chart-grow-x;
+    transform-origin: 0 50%;
+  }
+  .vane-chart [data-grow="left"] {
+    transform-origin: 100% 50%;
+  }
+  .vane-chart-spark[data-animate] .vane-chart-spark-bar {
+    animation: vane-chart-grow-y 0.6s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+  .vane-chart[data-animate] .vane-chart-list-bar {
+    animation-duration: 0.6s;
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+    animation-fill-mode: backwards;
+  }
+  .vane-chart[data-animate] .vane-chart-segment,
+  .vane-chart-gauge[data-animate] .vane-chart-gauge-value {
+    animation: vane-chart-draw 0.8s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+  .vane-chart[data-animate] .vane-chart-point {
+    animation: vane-chart-pop 0.45s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+  }
+  .vane-chart[data-animate] .vane-chart-cell,
+  .vane-chart[data-animate] .vane-chart-block {
+    animation: vane-chart-fade 0.5s ease-out backwards;
+  }
+}
+@keyframes vane-chart-wipe {
+  from {
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+  to {
+    clip-path: inset(-12px -12px -12px -12px);
+  }
+}
+@keyframes vane-chart-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vane-chart-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes vane-chart-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes vane-chart-draw {
+  from {
+    stroke-dasharray: 0 10000;
+  }
+}
+@keyframes vane-chart-pop {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vane-chart-segment,
+  .vane-chart-part,
+  .vane-chart-point {
+    transition: none;
+  }
+}
+
+/* Windows high contrast: marks take the system ink, so they stay visible on any system colours. */
+@media (forced-colors: active) {
+  .vane-chart-bar,
+  .vane-chart-key,
+  .vane-chart-dot,
+  .vane-chart-list-bar,
+  .vane-chart-spark-bar,
+  .vane-chart-crosshair,
+  .vane-chart-point {
+    background: CanvasText !important;
+    forced-color-adjust: none;
+  }
+  .vane-chart-funnel-ghost {
+    background: GrayText !important;
+  }
+  /* Shades and states carry the meaning here, so they keep their colours. */
+  .vane-chart-cell,
+  .vane-chart-block,
+  .vane-chart-range,
+  .vane-chart-scale-bar {
+    forced-color-adjust: none;
+  }
+  .vane-chart-line,
+  .vane-chart-segment,
+  .vane-chart-gauge-value {
+    stroke: CanvasText !important;
+  }
+  .vane-chart-gauge-track {
+    stroke: GrayText !important;
+  }
+  .vane-chart-plot:focus-visible,
+  .vane-chart-ring:focus-visible,
+  .vane-chart-list-button:focus-visible::before,
+  .vane-chart-legend-button:focus-visible,
+  .vane-chart-cell[data-active],
+  .vane-chart-block[data-active] {
+    outline-color: Highlight;
+  }
+}
