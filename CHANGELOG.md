@@ -8,6 +8,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+## 0.2.0
+
+`2026-12-14`
+
 ### Added
 
 - `SegmentedBar`: one total split into parts along a single bar, each part as long as its share,
