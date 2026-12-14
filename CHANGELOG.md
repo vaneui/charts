@@ -8,6 +8,16 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+### Added
+
+- `SegmentedBar`: one total split into parts along a single bar, each part as long as its share,
+  with a list of the parts and their values and shares under it (`inlineLegend` puts names and
+  shares on one wrapping line, `noLegend` drops the list and shows the values on hover). It takes
+  `{ label, value, color }` items like `DonutChart`, the size, appearance and shape props,
+  `monochrome`, `format`, `locale`, `noTooltip`, `renderTooltip`, `onValueClick`, `strings` and
+  `animate`, explores by pointer and arrow keys, and carries a hidden data table. Import it from
+  `@vaneui/charts` or `@vaneui/charts/segmented-bar`.
+
 ### Changed
 
 - The package's `author` field names VaneUI with the contact address

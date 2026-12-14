@@ -79,7 +79,8 @@
   cursor: crosshair;
 }
 .vane-chart-plot:focus-visible,
-.vane-chart-ring:focus-visible {
+.vane-chart-ring:focus-visible,
+.vane-chart-split-plot:focus-visible {
   outline: 2px solid var(--color-focus-accent);
   outline-offset: 4px;
   border-radius: 4px;
@@ -401,6 +402,58 @@
   text-align: right;
 }
 
+/* Segmented bar: one total along one bar, each part as long as its share */
+.vane-chart-split {
+  --vane-chart-split-height: 12px;
+}
+.vane-chart-split[data-size="xs"] {
+  --vane-chart-split-height: 6px;
+}
+.vane-chart-split[data-size="sm"] {
+  --vane-chart-split-height: 8px;
+}
+.vane-chart-split[data-size="lg"] {
+  --vane-chart-split-height: 16px;
+}
+.vane-chart-split[data-size="xl"] {
+  --vane-chart-split-height: 20px;
+}
+.vane-chart-split-plot {
+  position: relative;
+  border-radius: 4px;
+}
+.vane-chart-split-track {
+  display: flex;
+  gap: 2px;
+  height: var(--vane-chart-split-height);
+  overflow: hidden;
+  border-radius: calc(var(--vane-chart-split-height) / 3 * var(--br-scale, 1));
+}
+.vane-chart-split[data-shape="pill"] .vane-chart-split-track {
+  border-radius: 999px;
+}
+.vane-chart-split[data-shape="sharp"] .vane-chart-split-track {
+  border-radius: 0;
+}
+.vane-chart-split-track:empty {
+  background: var(--chart-grid);
+}
+.vane-chart-split-part {
+  flex-basis: 0;
+  flex-shrink: 1;
+  min-width: 2px;
+  transition: opacity 0.15s;
+}
+.vane-chart-split-part[data-dim] {
+  opacity: 0.35;
+}
+.vane-chart-split-parts,
+.vane-chart-split-keys {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 /* Sparkline */
 .vane-chart-spark {
   position: relative;
@@ -538,6 +591,7 @@
 
 .vane-chart-plot[data-selectable],
 .vane-chart-ring[data-selectable],
+.vane-chart-split-plot[data-selectable],
 .vane-chart-part[data-selectable] {
   cursor: pointer;
 }
@@ -565,7 +619,8 @@
   }
   .vane-chart [data-grow="right"],
   .vane-chart [data-grow="left"],
-  .vane-chart[data-animate] .vane-chart-list-bar {
+  .vane-chart[data-animate] .vane-chart-list-bar,
+  .vane-chart[data-animate] .vane-chart-split-track {
     animation-name: vane-chart-grow-x;
     transform-origin: 0 50%;
   }
@@ -575,7 +630,8 @@
   .vane-chart-spark[data-animate] .vane-chart-spark-bar {
     animation: vane-chart-grow-y 0.6s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
   }
-  .vane-chart[data-animate] .vane-chart-list-bar {
+  .vane-chart[data-animate] .vane-chart-list-bar,
+  .vane-chart[data-animate] .vane-chart-split-track {
     animation-duration: 0.6s;
     animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
     animation-fill-mode: backwards;
@@ -629,6 +685,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .vane-chart-segment,
+  .vane-chart-split-part,
   .vane-chart-part,
   .vane-chart-point {
     transition: none;
@@ -653,6 +710,7 @@
   /* Shades and states carry the meaning here, so they keep their colours. */
   .vane-chart-cell,
   .vane-chart-block,
+  .vane-chart-split-part,
   .vane-chart-range,
   .vane-chart-scale-bar {
     forced-color-adjust: none;
@@ -667,6 +725,7 @@
   }
   .vane-chart-plot:focus-visible,
   .vane-chart-ring:focus-visible,
+  .vane-chart-split-plot:focus-visible,
   .vane-chart-list-button:focus-visible::before,
   .vane-chart-legend-button:focus-visible,
   .vane-chart-cell[data-active],

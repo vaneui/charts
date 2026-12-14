@@ -2,7 +2,7 @@
 
 ## What this is
 
-`@vaneui/charts` is a small React chart package in the `@vaneui/ui` style: `LineChart`, `AreaChart`, `BarChart`, `ComboChart`, `ScatterChart`, `DonutChart`, `FunnelChart`, `Heatmap`, `Gauge`, `StatusTracker`, `Sparkline` and `BarList`, configured with the same boolean props as the components (`<BarChart lg success pill stacked>`). It has no chart engine and no runtime dependencies: peers are `@vaneui/ui` (^1.10) and React 18 or 19. See [vaneui/vaneui's CLAUDE.md](https://github.com/vaneui/vaneui/blob/main/CLAUDE.md) for the props API, tokens and component defaults it builds on.
+`@vaneui/charts` is a small React chart package in the `@vaneui/ui` style: `LineChart`, `AreaChart`, `BarChart`, `ComboChart`, `ScatterChart`, `DonutChart`, `SegmentedBar`, `FunnelChart`, `Heatmap`, `Gauge`, `StatusTracker`, `Sparkline` and `BarList`, configured with the same boolean props as the components (`<BarChart lg success pill stacked>`). It has no chart engine and no runtime dependencies: peers are `@vaneui/ui` (^1.10) and React 18 or 19. See [vaneui/vaneui's CLAUDE.md](https://github.com/vaneui/vaneui/blob/main/CLAUDE.md) for the props API, tokens and component defaults it builds on.
 
 ## Commands
 
@@ -31,7 +31,7 @@ src/
 ├── cartesian.tsx  # shared props and setup of the x/y charts (series, dates, labels, table, legend)
 ├── lineArea.tsx   # LineChart and AreaChart renderer
 ├── bar.tsx        # BarChart and useBars, which ComboChart builds on
-├── line.tsx, area.tsx, combo.tsx, scatter.tsx, donut.tsx, funnel.tsx, heatmap.tsx, gauge.tsx, status-tracker.tsx, sparkline.tsx, bar-list.tsx   # one entry per chart
+├── line.tsx, area.tsx, combo.tsx, scatter.tsx, donut.tsx, segmented-bar.tsx, funnel.tsx, heatmap.tsx, gauge.tsx, status-tracker.tsx, sparkline.tsx, bar-list.tsx   # one entry per chart
 ├── index.ts       # barrel
 ├── charts.css     # tokens (--chart-1..8, status, grid) and all chart layout; built to dist/charts.css
 └── tests/         # jest: core, cartesian, simple charts, explore, props leaks, server render, package shape

@@ -251,6 +251,7 @@ export const CHART_PROP_KEYS: ReadonlySet<string> = new Set<string>([
   "columns",
   "value",
   "noLabels",
+  "inlineLegend",
 ]);
 
 /** The props a chart passes on to its root element: everything that is not a chart prop. */
