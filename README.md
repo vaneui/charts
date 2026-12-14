@@ -11,7 +11,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg?style=flat)](https://www.typescriptlang.org/)
 [![VaneUI](https://img.shields.io/npm/v/%40vaneui/ui.svg?style=flat&label=%40vaneui%2Fui)](https://www.npmjs.com/package/@vaneui/ui)
 
-Simple, minimal React charts in the [`@vaneui/ui`](https://vaneui.com) style: the same boolean props (`<BarChart lg success pill>`), the same tokens, light and dark mode, and no chart engine. Twelve charts cover most dashboards: `LineChart`, `AreaChart`, `BarChart`, `ComboChart` (bars and lines), `ScatterChart` (and bubbles), `DonutChart`, `FunnelChart`, `Heatmap`, `Gauge`, `StatusTracker`, `Sparkline` and `BarList`.
+Simple, minimal React charts in the [`@vaneui/ui`](https://vaneui.com) style: the same boolean props (`<BarChart lg success pill>`), the same tokens, light and dark mode, and no chart engine. Thirteen charts cover most dashboards: `LineChart`, `AreaChart`, `BarChart`, `ComboChart` (bars and lines), `ScatterChart` (and bubbles), `DonutChart`, `SegmentedBar` (one total split along a bar), `FunnelChart`, `Heatmap`, `Gauge`, `StatusTracker`, `Sparkline` and `BarList`.
 
 `@vaneui/ui` is a peer dependency: the charts use its `Card`, `Row`, `Col` and `Text` and read its colour tokens.
 
@@ -64,6 +64,7 @@ const revenue = [
 <DonutChart data={[{ label: "Europe", value: 48 }, { label: "Asia", value: 16 }]}>
   <Text lg fontSemibold>$128k</Text>
 </DonutChart>
+<SegmentedBar data={[{ label: "Pro", value: 52100 }, { label: "Starter", value: 18400 }]} format={{ style: "currency", currency: "USD" }} />
 <ComboChart data={revenue} x="month" bars={["thisYear"]} lines={[{ key: "lastYear", dashed: true }]} />
 <ScatterChart data={cities} x="income" y="rent" group="region" label="city" />
 <FunnelChart data={[{ label: "Visited", value: 12400 }, { label: "Signed up", value: 3100 }, { label: "Paid", value: 420 }]} />
@@ -80,7 +81,7 @@ Each chart fills the width of its container and takes its height from the size, 
 - `ComboChart` takes the same rows, with `bars` and `lines` in place of `series`: by default the last number key is the line and the others are bars. Both share one value axis.
 - `ScatterChart` takes one row per point and the keys of its numbers: `x`, `y`, and `size` for a bubble chart (the area follows the value). `group` colours the points by a key and adds a legend; `label` names each point in its tooltip.
 - `Heatmap` takes one row per row of cells, the key of the row label (`y`) and the `columns`, left to right. By default every key with a number in the first row is a column, but JavaScript lists keys that read as numbers (`"0"`, `"10"`) first and in numeric order, so pass `columns` for hours or other number-like keys: `columns={[{ key: "0", label: "0:00" }, ...]}`. A missing value draws an empty cell.
-- `DonutChart`, `FunnelChart` and `BarList` take `{ label, value }` items (`color` on a donut part).
+- `DonutChart`, `SegmentedBar`, `FunnelChart` and `BarList` take `{ label, value }` items (`color` on a donut part or a segment). A segmented bar puts the parts along one bar from the start, each as long as its share of the total; a part at or below zero is left out.
 - `StatusTracker` takes `{ label, status, note }` items, oldest first: `status` is `success`, `warning`, `danger` or `neutral` (no data), and `note` replaces the state's name in the tooltip ("Outage, 14 minutes").
 - `Gauge` takes one `value`, between `min` (0) and `max` (100).
 - `Sparkline` takes a list of numbers.
@@ -94,7 +95,7 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `xs` `sm` `md` `lg` `xl` | all | Plot height, line width, bar width, label size; `md` by default |
 | `primary` `accent` `secondary` `tertiary` `success` `danger` `warning` `info` | all but status tracker | The colour of a chart with one series; `accent` by default. Two or more series take the palette |
 | `curveSmooth` `curveLinear` `curveStep` | line, area, combo, sparkline | The line between the points; `curveSmooth` by default (it never overshoots the data) |
-| `rounded` `pill` `sharp` | bar, combo, funnel, heatmap, gauge, status tracker, sparkline, bar list | The corners of the bars and cells; `rounded` by default. On a gauge, `sharp` gives the arc square ends |
+| `rounded` `pill` `sharp` | bar, combo, segmented bar, funnel, heatmap, gauge, status tracker, sparkline, bar list | The corners of the bars and cells; `rounded` by default. On a gauge, `sharp` gives the arc square ends |
 | `stacked` | area, bar, combo | Series on top of each other, so the top is the total; bar losses go below zero |
 | `horizontal` | bar | Bars that run left to right |
 | `highlight` | bar, combo, sparkline | The index of the bar the story is about; the others take a lighter tint |
@@ -106,15 +107,16 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `noGrid` | line, area, bar, combo, scatter | Hide the grid |
 | `noXAxis` `noYAxis` | line, area, bar, combo, scatter, heatmap; `noXAxis` on funnel and status tracker | Hide an axis's labels |
 | `noLabels` | gauge | No min and max under the ends of the arc |
-| `legend` `noLegend` | line, area, bar, combo, scatter, donut; `noLegend` on heatmap | The legend shows for two series or more; `legend` forces it, `noLegend` hides it (a heatmap's colour scale) |
+| `legend` `noLegend` | line, area, bar, combo, scatter, donut; `noLegend` on segmented bar and heatmap | The legend shows for two series or more; `legend` forces it, `noLegend` hides it (a heatmap's colour scale, the list of parts under a segmented bar, whose values then show on hover) |
+| `inlineLegend` | segmented bar | The parts as one wrapping line of names and shares, without the values |
 | `legendToggle` | line, area, bar, combo, scatter | Each legend name is a button that hides or shows its series; the value axis follows |
 | `noTooltip` | all but gauge, sparkline and bar list | No hover values; the chart is then a static image with its data table |
 | `renderTooltip` | all but gauge, sparkline and bar list | Your own content in the hover card (see below) |
-| `monochrome` | line, area, bar, combo, scatter, donut | Tints of the appearance instead of the palette |
+| `monochrome` | line, area, bar, combo, scatter, donut, segmented bar | Tints of the appearance instead of the palette |
 | `animate` | all | The marks grow or draw in when the chart first shows. CSS only, and off with reduced motion |
 | `format` | all but status tracker | `Intl.NumberFormat` options, or a function from number to text |
 | `locale` | all but status tracker | The locale of the numbers; `en-US` by default, so server and client agree |
-| `height` | all but donut, gauge and bar list | Plot height in px instead of the size's |
+| `height` | all but donut, segmented bar, gauge and bar list | Plot height in px instead of the size's |
 | `referenceLines` | line, area, bar, combo, scatter | Dashed lines at a value: `[{ y: 160, label: "Target" }]` |
 | `referenceRanges` | line, area, bar, combo, scatter | Shaded bands between two values or two x values (see below) |
 | `min` `max` | line, area, bar, combo, scatter, heatmap, gauge, sparkline | The ends of the value axis (a heatmap's colour scale, a gauge's arc). The axis still reaches every value, so data is never cut off; a bar chart keeps zero |
@@ -181,7 +183,7 @@ Dates are written in UTC unless `timeZone` names another, so the server and the 
 />
 ```
 
-`index` is the row's position in `data`, `row` the row itself and `label` its text on the axis. `series` is the key of the bar that was clicked in a bar or combo chart and the column key of a heatmap cell, and missing elsewhere (a line or area click picks the whole point). A donut part, a funnel step, a status period, a scatter point and a bar list row give their item: on a bar list each row becomes a button. The keyboard hint gains "Enter selects the value." A chart with `noTooltip` has no active value and takes no clicks.
+`index` is the row's position in `data`, `row` the row itself and `label` its text on the axis. `series` is the key of the bar that was clicked in a bar or combo chart and the column key of a heatmap cell, and missing elsewhere (a line or area click picks the whole point). A donut part, a segment, a funnel step, a status period, a scatter point and a bar list row give their item: on a bar list each row becomes a button. The keyboard hint gains "Enter selects the value." A chart with `noTooltip` has no active value and takes no clicks.
 
 ### Text and translation
 
@@ -205,7 +207,7 @@ A chart writes a few words of its own: the keyboard hint, "No data", table headi
 | `hint` | `Arrow keys move between the points, Escape hides the values.` |
 | `select` | `Enter selects the value.` (added to the hint with `onValueClick`) |
 | `noData` | `No data` |
-| `part` `value` `share` | `Part`, `Value`, `Share`: the donut's and the funnel's table headings; `value` also names a gauge without an `aria-label` |
+| `part` `value` `share` | `Part`, `Value`, `Share`: the donut's, the segmented bar's and the funnel's table headings; `value` also names a gauge without an `aria-label` |
 | `series` | `Series`: the scatter chart's group heading |
 | `step` `conversion` | `Step`, `From the step before`: the funnel's table heading and tooltip row |
 | `period` `status` | `Period`, `Status`: the status tracker's table headings |

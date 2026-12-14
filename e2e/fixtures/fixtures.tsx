@@ -16,6 +16,7 @@ import {
   Heatmap,
   LineChart,
   ScatterChart,
+  SegmentedBar,
   Sparkline,
   StatusTracker,
 } from "@vaneui/charts";
@@ -40,6 +41,12 @@ const parts = [
   { label: "Europe", value: 48 },
   { label: "Americas", value: 36 },
   { label: "Asia", value: 16 },
+];
+const plans = [
+  { label: "Enterprise", value: 48100 },
+  { label: "Business", value: 32400 },
+  { label: "Pro", value: 17800 },
+  { label: "Starter", value: 6100 },
 ];
 // 28 days from Monday, March 2, 2026 (UTC), with a weekly rhythm.
 export const daily = Array.from({ length: 28 }, (_, i) => ({
@@ -129,6 +136,13 @@ function Fixtures() {
       <Fixture id="donut-plain">
         <DonutChart data-testid="donut-plain" data={parts} noLegend />
       </Fixture>
+      <Fixture id="split">
+        <SegmentedBar data-testid="split" data={plans} format={{ style: "currency", currency: "USD", maximumFractionDigits: 0 }} />
+      </Fixture>
+      <Fixture id="split-inline" width={360}>
+        <SegmentedBar data-testid="split-inline" data={plans} inlineLegend pill sm />
+        <SegmentedBar data-testid="split-plain" data={parts} noLegend lg />
+      </Fixture>
       <Fixture id="spark" width={240}>
         <Sparkline data-testid="spark" data={[3, 5, 4, 8]} area success />
         <Sparkline data-testid="spark-bars" data={[2, 4, 8]} bars />
@@ -199,6 +213,7 @@ function Clicks() {
       <BarChart data-testid="click-bar" data={revenue} x="month" min={0} max={80000} onValueClick={show} />
       <DonutChart data-testid="click-donut" data={parts} onValueClick={show} />
       <BarList data-testid="click-list" data={parts} onValueClick={show} />
+      <SegmentedBar data-testid="click-split" data={parts} onValueClick={show} />
       <Heatmap data-testid="click-heatmap" data={week.slice(0, 3)} y="day" columns={hours} onValueClick={show} />
       <StatusTracker data-testid="click-tracker" data={uptime.slice(0, 10)} onValueClick={show} />
     </Fixture>

@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { renderToString } from "react-dom/server";
-import { AreaChart, BarChart, BarList, ComboChart, DonutChart, FunnelChart, Gauge, Heatmap, LineChart, ScatterChart, Sparkline, StatusTracker } from "../index";
+import { AreaChart, BarChart, BarList, ComboChart, DonutChart, FunnelChart, Gauge, Heatmap, LineChart, ScatterChart, SegmentedBar, Sparkline, StatusTracker } from "../index";
 import { pages, regions, revenue, visits } from "./data";
 
 // The server sends the finished chart: no measuring, so the markup has every mark.
@@ -24,13 +24,16 @@ describe("server rendering", () => {
     expect(renderToString(<BarList data={pages} />)).toContain("/pricing");
   });
 
-  it("renders the combo, scatter, funnel, heatmap, gauge and status tracker", () => {
+  it("renders the combo, scatter, funnel, heatmap, gauge, status tracker and segmented bar", () => {
     expect(renderToString(<ComboChart data={revenue} x="month" />)).toContain("vane-chart-line");
     expect(renderToString(<ScatterChart data={revenue} x="thisYear" y="lastYear" />).match(/vane-chart-point"/g)).toHaveLength(revenue.length);
     expect(renderToString(<FunnelChart data={pages} />)).toContain("vane-chart-funnel-share");
     expect(renderToString(<Heatmap data={revenue} y="month" />).match(/vane-chart-cell"/g)).toHaveLength(revenue.length * 2);
     expect(renderToString(<Gauge value={50} />)).toContain('role="meter"');
     expect(renderToString(<StatusTracker data={[{ label: "a", status: "success" }]} />)).toContain("vane-chart-block");
+    const split = renderToString(<SegmentedBar data={regions} />);
+    expect(split.match(/vane-chart-split-part"/g)).toHaveLength(regions.length);
+    expect(split).toContain("flex-grow:48");
   });
 
   it("writes the same markup on every render, so hydration matches", () => {

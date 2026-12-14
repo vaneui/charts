@@ -22,6 +22,8 @@ export { Gauge } from "./gauge";
 export type { GaugeProps, GaugeComponent } from "./gauge";
 export { StatusTracker } from "./status-tracker";
 export type { StatusTrackerProps, StatusTrackerItem, StatusTrackerStatus, StatusTrackerComponent } from "./status-tracker";
+export { SegmentedBar } from "./segmented-bar";
+export type { SegmentedBarProps, SegmentedBarPart, SegmentedBarComponent } from "./segmented-bar";
 export type { ChartSeries, CartesianToggles, DataKey } from "./cartesian";
 export type { ReferenceLine, ReferenceRange } from "./frame";
 export type {

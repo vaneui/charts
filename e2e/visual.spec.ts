@@ -2,7 +2,7 @@ import { expect, test } from "./base";
 
 // One screenshot per fixture card, in light and dark. The fixtures use a bundled font, so the
 // pictures match on every Linux machine; small anti-aliasing differences are allowed.
-const IDS = ["line", "line-lg", "area-stacked", "bar", "bar-grouped", "bar-stacked", "bar-stacked-up", "bar-horizontal", "narrow", "donut", "donut-plain", "spark", "bar-list",
+const IDS = ["line", "line-lg", "area-stacked", "bar", "bar-grouped", "bar-stacked", "bar-stacked-up", "bar-horizontal", "narrow", "donut", "donut-plain", "split", "split-inline", "spark", "bar-list",
   "time", "log", "toggle", "combo", "scatter", "bubble", "funnel", "heatmap", "gauge", "tracker", "custom-tooltip"];
 
 for (const theme of ["light", "dark"]) {

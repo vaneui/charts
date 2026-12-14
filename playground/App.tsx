@@ -12,6 +12,7 @@ import {
   Heatmap,
   LineChart,
   ScatterChart,
+  SegmentedBar,
   Sparkline,
   StatusTracker,
 } from "@vaneui/charts";
@@ -211,6 +212,8 @@ function Props() {
             ))}
           </Col>
         </Tile>
+        <Tile code="<SegmentedBar />"><SegmentedBar sm data={D.regions} format={usd} /></Tile>
+        <Tile code="<SegmentedBar inlineLegend pill />"><SegmentedBar sm inlineLegend pill data={D.regions} /></Tile>
         <Tile code="<BarList />"><BarList sm data={D.sources} /></Tile>
         <Tile code="<BarList success pill />"><BarList sm success pill data={D.sources} /></Tile>
         <Tile code="<Sparkline bars /> and curves">

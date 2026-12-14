@@ -113,6 +113,16 @@
         "default": "./dist/cjs/bar-list.cjs"
       }
     },
+    "./segmented-bar": {
+      "import": {
+        "types": "./dist/types/segmented-bar.d.mts",
+        "default": "./dist/esm/segmented-bar.mjs"
+      },
+      "require": {
+        "types": "./dist/types/segmented-bar.d.cts",
+        "default": "./dist/cjs/segmented-bar.cjs"
+      }
+    },
     "./combo": {
       "import": {
         "types": "./dist/types/combo.d.mts",

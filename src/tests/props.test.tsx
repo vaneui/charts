@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { AreaChart, BarChart, BarList, ComboChart, DonutChart, FunnelChart, Gauge, Heatmap, LineChart, ScatterChart, Sparkline, StatusTracker } from "../index";
+import { AreaChart, BarChart, BarList, ComboChart, DonutChart, FunnelChart, Gauge, Heatmap, LineChart, ScatterChart, SegmentedBar, Sparkline, StatusTracker } from "../index";
 import { CHART_PROP_KEYS } from "../core";
 import { pages, profit, regions, revenue } from "./data";
 
@@ -43,6 +43,8 @@ const charts: [string, ReactElement][] = [
   ["Heatmap", <Heatmap key="h" data={profit} y="quarter" columns={["gain", { key: "loss", label: "Loss" }]} {...ALL} {...range} strings={strings} onValueClick={click} renderTooltip={tip} />],
   ["Gauge", <Gauge key="g" value={40} {...ALL} {...range} strings={strings} />],
   ["StatusTracker", <StatusTracker key="st" data={days} {...ALL} strings={strings} onValueClick={click} renderTooltip={tip} />],
+  ["SegmentedBar", <SegmentedBar key="sb" data={regions} {...ALL} inlineLegend strings={strings} onValueClick={click} renderTooltip={tip} />],
+  ["SegmentedBar with its list", <SegmentedBar key="sb2" data={regions} sm accent pill format={{ style: "percent" }} locale="de-DE" onValueClick={click} />],
   ["LineChart with every value prop", <LineChart key="l2" data={profit} x="quarter" {...ALL} {...range} {...extra} strings={strings} onValueClick={click} />],
 ];
 

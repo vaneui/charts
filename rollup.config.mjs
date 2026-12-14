@@ -27,6 +27,7 @@ const input = {
   heatmap: "src/heatmap.tsx",
   gauge: "src/gauge.tsx",
   "status-tracker": "src/status-tracker.tsx",
+  "segmented-bar": "src/segmented-bar.tsx",
 };
 
 /*

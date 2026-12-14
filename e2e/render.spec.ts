@@ -192,6 +192,19 @@ test.describe("hover and keyboard", () => {
     await expect(c.locator(".vane-chart-segment[data-dim]")).toHaveCount(2);
   });
 
+  test("hovering a segmented bar shows the part under the pointer", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "split-plain");
+    const plot = c.locator(".vane-chart-split-plot");
+    const { width, height } = await box(plot);
+    // Europe takes the first 48% of the bar, Americas the next 36%.
+    await plot.hover({ position: { x: width * 0.6, y: height / 2 } });
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("Americas");
+    await expect(c.locator(".vane-chart-tooltip")).toContainText("36%");
+    await expect(c.locator(".vane-chart-split-part[data-active]")).toHaveCount(1);
+    await expect(c.locator(".vane-chart-split-part[data-dim]")).toHaveCount(2);
+  });
+
   test("keyboard moves between the points and announces them", async ({ page, open }) => {
     await open();
     const c = chart(page, "line");
@@ -230,6 +243,21 @@ test.describe("simple charts", () => {
     await expect(segments).toHaveCount(3);
     expect(await segments.first().evaluate((el) => getComputedStyle(el).stroke)).toBe(BLUE_LIGHT);
     await expect(chart(page, "donut").getByText("100")).toBeVisible();
+  });
+
+  test("a segmented bar splits its track by share, in palette order", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "split");
+    const parts = c.locator(".vane-chart-split-part");
+    await expect(parts).toHaveCount(4);
+    expect(await css(parts.first(), "background-color")).toBe(BLUE_LIGHT);
+    const track = await box(c.locator(".vane-chart-split-track"));
+    const first = await box(parts.first());
+    // Enterprise is 46% of the total; the 2px gaps between parts come off the widths.
+    expect(first.width / track.width).toBeGreaterThan(0.44);
+    expect(first.width / track.width).toBeLessThan(0.47);
+    await expect(c.locator(".vane-chart-split-parts")).toContainText("$48,100");
+    await expect(chart(page, "split-inline").locator(".vane-chart-split-keys")).toContainText("Starter6%");
   });
 
   test("a sparkline is drawn without axes", async ({ page, open }) => {
@@ -279,7 +307,7 @@ test.describe("clicks", () => {
     await expect(t.last()).toHaveText("0");
   });
 
-  test("a donut part and a bar list row can be picked", async ({ page, open }) => {
+  test("a donut part, a segment and a bar list row can be picked", async ({ page, open }) => {
     await open();
     const donut = chart(page, "click-donut");
     const ring = donut.locator(".vane-chart-ring");
@@ -291,6 +319,14 @@ test.describe("clicks", () => {
     // The hole picks nothing.
     await ring.click({ position: { x: width / 2, y: height / 2 } });
     await expect(page.getByTestId("picked")).toHaveText("1 Americas");
+
+    const split = chart(page, "click-split");
+    const track = split.locator(".vane-chart-split-plot");
+    const t = await box(track);
+    await track.click({ position: { x: t.width * 0.9, y: t.height / 2 } });
+    await expect(page.getByTestId("picked")).toHaveText("2 Asia");
+    await split.locator(".vane-chart-part").first().click();
+    await expect(page.getByTestId("picked")).toHaveText("0 Europe");
 
     const list = chart(page, "click-list");
     await list.getByRole("button", { name: /Asia/ }).click();
