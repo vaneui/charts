@@ -58,6 +58,25 @@ test.describe("axes and ranges", () => {
     expect((await box(ranges.nth(1))).height).toBeCloseTo(plot.height / 5, 0);
   });
 
+  test("a range label stays inside its band, however narrow, and shows its whole text", async ({ page, open }) => {
+    await open();
+    for (const id of ["ranges-narrow", "time"]) {
+      const labels = chart(page, id).locator(".vane-chart-range-label");
+      for (let i = 0; i < (await labels.count()); i++) {
+        const label = labels.nth(i);
+        const text = await label.textContent();
+        const band = await box(label.locator(".."));
+        const b = await box(label);
+        expect(b.x, `${id} ${text}`).toBeGreaterThanOrEqual(band.x - 0.5);
+        expect(b.x + b.width, `${id} ${text}`).toBeLessThanOrEqual(band.x + band.width + 0.5);
+        expect(b.y + b.height, `${id} ${text}`).toBeLessThanOrEqual(band.y + band.height + 0.5);
+        // Nothing cut off: the text fits the label's box.
+        const cut = await label.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+        expect(cut, `${id} ${text}`).toBe(false);
+      }
+    }
+  });
+
   test("a log scale spaces powers of ten evenly", async ({ page, open }) => {
     await open();
     const ticks = chart(page, "log").locator(".vane-chart-tick");

@@ -44,6 +44,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 - A scatter chart's x axis thins its value labels on a narrow chart: every 2nd hides below 400px
   and all but every 4th below 240px, like the category labels of the other charts. Before, every
   label stayed at any width, so on a phone "80%" and "100%" ran into each other.
+- A shaded range's label stays inside its band. It was written on one line from the band's start,
+  so in a narrow band ("Pricing test" over two months on a phone) it ran past the band over the
+  months after it. It now wraps to the band's width, and in a band narrower than 72px it runs up
+  the band.
 
 ## 0.2.0
 

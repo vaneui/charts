@@ -143,7 +143,7 @@ Dates are written in UTC unless `timeZone` names another, so the server and the 
 
 ### Reference ranges
 
-`referenceRanges` shades a band behind the marks: between two values (`y`) for a target zone, or between two x values (`x`) for a weekend, a sale or an incident. A label sits in the band's corner, and `color` takes an appearance name, a palette slot or a CSS colour (a neutral tint by default). The value axis reaches the ends of a `y` band.
+`referenceRanges` shades a band behind the marks: between two values (`y`) for a target zone, or between two x values (`x`) for a weekend, a sale or an incident. A label sits in the band's corner and wraps to its width; in a band narrower than 72px it runs up the band. `color` takes an appearance name, a palette slot or a CSS colour (a neutral tint by default). The value axis reaches the ends of a `y` band.
 
 ```tsx
 <LineChart

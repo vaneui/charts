@@ -166,6 +166,18 @@ function Fixtures() {
           referenceRanges={[{ x: [daily[5].date, daily[6].date], label: "Weekend" }, { y: [500, 600], color: "success" }]}
         />
       </Fixture>
+      <Fixture id="ranges-narrow" width={320}>
+        <LineChart
+          data-testid="ranges-narrow"
+          data={year}
+          x="month"
+          referenceRanges={[
+            { x: ["Sep", "Oct"], label: "Pricing test" },
+            { x: ["Feb", "Apr"], label: "Spring sale weeks" },
+            { y: [12, 14], color: "success", label: "Target" },
+          ]}
+        />
+      </Fixture>
       <Fixture id="log">
         <LineChart data-testid="log" data={growth} x="month" logScale dots />
       </Fixture>

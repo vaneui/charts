@@ -221,17 +221,34 @@
   top: -2px;
 }
 
-/* Shaded ranges: a band between two values or two x values, behind the marks */
+/* Shaded ranges: a band between two values or two x values, behind the marks. The label stays
+   inside its band: it wraps to the band's width, and in a band narrower than a short line of text
+   it runs up the band instead, ending in an ellipsis if the band is not tall enough. */
 .vane-chart-range {
   position: absolute;
   pointer-events: none;
+  container: vane-chart-range / inline-size;
 }
 .vane-chart-range-label {
   position: absolute;
   top: 3px;
   left: 4px;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1 !important;
-  white-space: nowrap;
+}
+@container vane-chart-range (max-width: 72px) {
+  .vane-chart-range-label {
+    top: 4px;
+    left: 50%;
+    max-width: none;
+    max-height: calc(100% - 8px);
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+    translate: -50% 0;
+    rotate: 180deg;
+  }
 }
 
 /* Scatter and bubble points: a 2px surface ring keeps overlapping points apart */
