@@ -76,7 +76,7 @@ export type ScatterChartProps<T extends object = Record<string, unknown>> = Char
     legendToggle?: boolean;
     /** No tooltip or keyboard exploring: a static picture */
     noTooltip?: boolean;
-    /** Tints of the chart's appearance instead of palette colours */
+    /** Steps of the chart's appearance instead of palette colours, strongest first, each at 3:1 or more on the card */
     monochrome?: boolean;
     /** The content of the hover card, in place of the point's values */
     renderTooltip?: ChartRenderTooltip<T>;

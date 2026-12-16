@@ -30,6 +30,42 @@ test.describe("colours", () => {
     expect(stroke).toMatch(/^(rgb|oklch|color)\(/);
   });
 
+  for (const theme of ["light", "dark"]) {
+    test(`dimmed bars, monochrome steps and their keys keep 3:1 on the card in ${theme}`, async ({ page, open }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await open(theme === "dark" ? "?theme=dark" : "");
+      const luminance = ([r, g, b]: number[]) => {
+        const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      };
+      const ratio = (a: number[], b: number[]) => {
+        const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+        return (x + 0.05) / (y + 0.05);
+      };
+      const card = page.locator('[data-fixture="tints"]');
+      await card.scrollIntoViewIfNeeded();
+      const frame = await box(card);
+      const shot = await pixels(page, frame);
+      const at = (x: number, y: number) => shot[Math.round(y - frame.y) * Math.round(frame.width) + Math.round(x - frame.x)];
+      const surface = at(frame.x + frame.width - 12, frame.y + 12);
+      const marks = [
+        ["dimmed bars", card.locator('[data-testid="tints-highlight"] .vane-chart-bar[data-dim]')],
+        ["monochrome bars", card.locator('[data-testid="tints-bars"] .vane-chart-bar')],
+        ["monochrome bar keys", card.locator('[data-testid="tints-bars"] .vane-chart-key')],
+        ["monochrome parts", card.locator(".vane-chart-split-part")],
+        ["monochrome part keys", card.locator(".vane-chart-split-keys .vane-chart-key")],
+      ] as const;
+      for (const [name, locator] of marks) {
+        expect(await locator.count(), name).toBeGreaterThan(1);
+        for (let i = 0; i < (await locator.count()); i++) {
+          const b = await box(locator.nth(i));
+          const color = at(b.x + b.width / 2, b.y + b.height / 2);
+          expect(ratio(color, surface), `${name} ${i}: rgb(${color}) on rgb(${surface})`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+  }
+
   test("an accent seed replaces slot 1", async ({ page, open }) => {
     await open("?seed=%237c3aed");
     expect(await css(chart(page, "line").locator(".vane-chart-line"), "stroke")).toBe("rgb(124, 58, 237)");

@@ -98,7 +98,7 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `rounded` `pill` `sharp` | bar, combo, segmented bar, funnel, heatmap, gauge, status tracker, sparkline, bar list | The corners of the bars and cells; `rounded` by default. On a gauge, `sharp` gives the arc square ends |
 | `stacked` | area, bar, combo | Series on top of each other, so the top is the total; bar losses go below zero |
 | `horizontal` | bar | Bars that run left to right |
-| `highlight` | bar, combo, sparkline | The index of the bar the story is about; the others take a lighter tint |
+| `highlight` | bar, combo, sparkline | The index of the bar the story is about; the others take a muted step of the colour, still 3:1 on the card |
 | `dots` | line, combo | A dot on every point |
 | `area` `bars` | sparkline | A fill under the line, or bars instead of a line |
 | `noGradient` | area | A flat fill |
@@ -112,7 +112,7 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `legendToggle` | line, area, bar, combo, scatter | Each legend name is a button that hides or shows its series; the value axis follows |
 | `noTooltip` | all but gauge, sparkline and bar list | No hover values; the chart is then a static image with its data table |
 | `renderTooltip` | all but gauge, sparkline and bar list | Your own content in the hover card (see below) |
-| `monochrome` | line, area, bar, combo, scatter, donut, segmented bar | Tints of the appearance instead of the palette |
+| `monochrome` | line, area, bar, combo, scatter, donut, segmented bar | Steps of the appearance instead of the palette, strongest first, each at 3:1 or more on the card |
 | `animate` | all | The marks grow or draw in when the chart first shows. CSS only, and off with reduced motion |
 | `format` | all but status tracker | `Intl.NumberFormat` options, or a function from number to text |
 | `xFormat` `sizeFormat` | scatter | How the x values and the `size` values are written, like `format`, which writes the y values. Sizes are plain numbers by default |
@@ -220,6 +220,8 @@ The generated chart names join the series names in English ("This year and Last 
 ### Colours
 
 The series palette is eight CSS variables, `--chart-1` to `--chart-8`, declared on the charts with a light and a dark step each. The order was checked for colour-blind separation in both modes. Slot 1 follows `--seed-accent`, so an app that seeds its accent colour gets it as the first series colour. Set a series colour with an appearance name (`color: "danger"`), a slot (`color: 3`) or any CSS colour.
+
+`monochrome` steps run from the appearance towards the text colour down to a muted step, and `highlight` mutes the other bars. Both mix the colour with `--chart-muted`, a gray at 3:1 on the card in light and dark, so every step, every dimmed bar and their keys keep the 3:1 that marks carrying data need. Set `--chart-muted` on a chart or a wrapper to change it.
 
 A heatmap shades one colour from a light tint to the full colour, with the scale under the cells. A status tracker uses the status colours (`success`, `warning`, `danger`) and a gray for no data, and names each state in its tooltip and table, so colour is never the only cue.
 

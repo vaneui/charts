@@ -38,7 +38,7 @@ export interface CartesianToggles {
   legendToggle?: boolean;
   /** No tooltip, crosshair or keyboard exploring: a static picture */
   noTooltip?: boolean;
-  /** Tints of the chart's appearance instead of palette colours, darkest first */
+  /** Steps of the chart's appearance instead of palette colours, strongest first, each at 3:1 or more on the card */
   monochrome?: boolean;
   /** Read ISO date strings and millisecond numbers in `x` as dates. `Date` values make a time axis without it. */
   timeAxis?: boolean;

@@ -155,6 +155,11 @@ function Fixtures() {
         <Sparkline data-testid="spark" data={[3, 5, 4, 8]} area success />
         <Sparkline data-testid="spark-bars" data={[2, 4, 8]} bars />
       </Fixture>
+      <Fixture id="tints" width={420}>
+        <BarChart data-testid="tints-highlight" data={visits} x="day" highlight={2} />
+        <BarChart data-testid="tints-bars" data={revenue} x="month" monochrome danger />
+        <SegmentedBar data-testid="tints-split" data={plans} monochrome inlineLegend />
+      </Fixture>
       <Fixture id="bar-list">
         <BarList data-testid="bar-list" aria-label="Top pages" data={[{ label: "/pricing", value: 1840 }, { label: "/docs", value: 920 }]} />
       </Fixture>

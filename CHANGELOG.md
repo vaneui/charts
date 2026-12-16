@@ -16,6 +16,8 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   name the values in the tooltip, the screen reader text, the data table headings and the chart's
   accessible name. Before, the names were always the keys in words, so a `mrr` key read "Mrr".
   The new `ScatterChartKey` type describes them.
+- The `--chart-muted` token: the gray that dimmed bars and monochrome steps mix with, 3:1 on the
+  card in light and dark. Set it on a chart or a wrapper to change it.
 
 ### Fixed
 
@@ -48,6 +50,13 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   so in a narrow band ("Pricing test" over two months on a phone) it ran past the band over the
   months after it. It now wraps to the band's width, and in a band narrower than 72px it runs up
   the band.
+- The bars `highlight` dims and the steps of `monochrome` keep 3:1 against the card, with their
+  legend keys. They were tints of the colour over transparent, which faded towards the card: the
+  dimmed bars of a bar chart or sparkline were 1.5 to 1.6:1, and the lightest monochrome part 1.7
+  to 1.9:1, in light and dark. Both now mix the colour with a new `--chart-muted` token, a gray at
+  3:1 on the card. Monochrome runs from the colour towards the text colour (darker in light,
+  lighter in dark) down to that muted step, so its first series is no longer the plain appearance
+  colour.
 
 ## 0.2.0
 

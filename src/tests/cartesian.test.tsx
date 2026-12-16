@@ -204,7 +204,9 @@ describe("BarChart", () => {
     const { container } = render(<BarChart data={visits} x="day" highlight={2} />);
     const dimmed = bars(container).map((b) => b.hasAttribute("data-dim"));
     expect(dimmed).toEqual([true, true, false, true]);
-    expect(bars(container)[0].style.background).toContain("32%");
+    // A muted step that keeps 3:1 on the card, not a tint that fades into it.
+    expect(bars(container)[0].style.background).toContain("var(--chart-muted)");
+    expect(bars(container)[0].style.background).not.toContain("transparent");
   });
 
   it("runs bars left to right with horizontal, categories down the side", () => {

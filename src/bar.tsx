@@ -2,7 +2,7 @@
 import { forwardRef } from "react";
 import type { CSSProperties, ReactElement, Ref, RefAttributes } from "react";
 import type { ChartCurveProps, ChartShapeProps, XValue } from "./core";
-import { CURVES, SHAPES, domProps, linePath, linearScale, patternOf, pick, runs, tickFormatter, tint, valueRange } from "./core";
+import { CURVES, SHAPES, domProps, linePath, linearScale, muted, patternOf, pick, runs, tickFormatter, valueRange } from "./core";
 import type { CartesianProps } from "./cartesian";
 import { cartesianBase, categoryLabels } from "./cartesian";
 import { Frame, GridLines, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
@@ -14,7 +14,7 @@ export type BarChartProps<T extends object = Record<string, unknown>> = Cartesia
     stacked?: boolean;
     /** Bars that run left to right, with the categories down the side */
     horizontal?: boolean;
-    /** The index of the one bar the story is about; the others take a lighter tint */
+    /** The index of the one bar the story is about; the others take a muted step of the colour, still 3:1 on the card */
     highlight?: number;
   };
 
@@ -120,7 +120,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
             left: gapped && positive ? `calc(${start}% + ${GAP}px)` : `${start}%`,
             width: gapped ? `max(0px, calc(${length}% - ${GAP}px))` : `${length}%`,
             borderRadius: positive ? `0 ${end}px ${end}px 0` : `${end}px 0 0 ${end}px`,
-            background: dim ? tint(s.color, 32) : s.color,
+            background: dim ? muted(s.color, 30) : s.color,
           }
         : {
             left: cross,
@@ -128,7 +128,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
             top: gapped && !positive ? `calc(${start}% + ${GAP}px)` : `${start}%`,
             height: gapped ? `max(0px, calc(${length}% - ${GAP}px))` : `${length}%`,
             borderRadius: positive ? `${end}px ${end}px 0 0` : `0 0 ${end}px ${end}px`,
-            background: dim ? tint(s.color, 32) : s.color,
+            background: dim ? muted(s.color, 30) : s.color,
           };
       // The way a bar grows when the chart animates in: away from the zero line.
       const grow = p.animate ? (horizontal ? (positive ? "right" : "left") : positive ? "up" : "down") : undefined;

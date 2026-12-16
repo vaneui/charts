@@ -2,7 +2,7 @@
 import { forwardRef, useId } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, RefAttributes } from "react";
 import type { ChartBaseProps, ChartCurveProps, ChartRangeProps, ChartShapeProps } from "./core";
-import { APPEARANCES, CURVES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, cssId, domProps, fillIn, formatter, linePath, pick, pt, runs, tint, toNumber, valueRange } from "./core";
+import { APPEARANCES, CURVES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, cssId, domProps, fillIn, formatter, linePath, muted, pick, pt, runs, toNumber, valueRange } from "./core";
 
 export type SparklineProps = ChartBaseProps &
   ChartRangeProps &
@@ -16,7 +16,7 @@ export type SparklineProps = ChartBaseProps &
     bars?: boolean;
     /** Height in px; by default it follows the size (20 to 52px) */
     height?: number;
-    /** Bars: the index of the bar in full colour, by default the last; the others take a tint */
+    /** Bars: the index of the bar in full colour, by default the last; the others take a muted step of it, still 3:1 on the card */
     highlight?: number;
     className?: string;
     style?: CSSProperties;
@@ -71,7 +71,7 @@ export const Sparkline = forwardRef<HTMLSpanElement, SparklineProps>(function Sp
             style={{
               height: v == null ? 0 : `${Math.max(4, ((v - lo) / range) * 100)}%`,
               borderRadius: `${radius}px ${radius}px 0 0`,
-              background: i === highlight ? color : tint(color, 30),
+              background: i === highlight ? color : muted(color, 30),
             }}
           />
         ))}

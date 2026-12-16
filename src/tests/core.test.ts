@@ -52,9 +52,13 @@ describe("colours", () => {
     expect(seriesColor("tertiary", 0, 3, "accent", false)).toBe("var(--color-text-tertiary)");
     expect(seriesColor("#123456", 0, 3, "accent", false)).toBe("#123456");
   });
-  it("makes monochrome tints, darkest first", () => {
-    expect(seriesColor(undefined, 0, 3, "accent", true)).toBe("color-mix(in oklab, var(--chart-1) 100%, transparent)");
-    expect(seriesColor(undefined, 2, 3, "accent", true)).toBe("color-mix(in oklab, var(--chart-1) 40%, transparent)");
+  it("makes monochrome steps, strongest first, from the colour towards the text to a muted step, never towards transparent", () => {
+    const strong = "color-mix(in oklab, var(--chart-1) 60%, var(--color-text-primary))";
+    const faint = "color-mix(in oklab, var(--chart-1) 35%, var(--chart-muted))";
+    expect(seriesColor(undefined, 0, 3, "accent", true)).toBe(`color-mix(in oklab, ${strong} 100%, ${faint})`);
+    expect(seriesColor(undefined, 1, 3, "accent", true)).toBe(`color-mix(in oklab, ${strong} 50%, ${faint})`);
+    expect(seriesColor(undefined, 2, 3, "accent", true)).toBe(`color-mix(in oklab, ${strong} 0%, ${faint})`);
+    for (let i = 0; i < 5; i++) expect(seriesColor(undefined, i, 5, "danger", true)).not.toContain("transparent");
   });
 });
 

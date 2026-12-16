@@ -25,7 +25,7 @@ export type DonutChartProps = ChartBaseProps & {
   noLegend?: boolean;
   /** No tooltip, highlight or keyboard exploring: a static picture */
   noTooltip?: boolean;
-  /** Tints of the chart's appearance instead of palette colours, darkest first */
+  /** Steps of the chart's appearance instead of palette colours, strongest first, each at 3:1 or more on the card */
   monochrome?: boolean;
   /** Called with the part under the pointer on a click or tap, or the active part on Enter (not with `noTooltip`, which makes the chart a static picture) */
   onValueClick?: (value: ChartValue<DonutChartPart>) => void;

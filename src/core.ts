@@ -319,15 +319,27 @@ const isAppearance = (value: string): value is ChartAppearance => (APPEARANCES a
 export const tint = (color: string, percent: number) => `color-mix(in oklab, ${color} ${percent}%, transparent)`;
 
 /**
+ * A muted step of a colour for a mark that carries data: `percent` of it mixed with
+ * `--chart-muted`, a gray at 3:1 on the card, so the step keeps 3:1 as well. A tint over
+ * transparent fades towards the card and fell to 1.5:1.
+ */
+export const muted = (color: string, percent: number) => `color-mix(in oklab, ${color} ${percent}%, var(--chart-muted))`;
+
+/**
  * The colour of series `index` of `count`. A set colour wins. One series takes the chart's
- * appearance. More series take palette slots in a fixed order, or with `monochrome` tints of the
- * appearance, darkest first.
+ * appearance. More series take palette slots in a fixed order, or with `monochrome` steps of the
+ * appearance, strongest first: from the appearance towards the text colour to a muted step, each
+ * at 3:1 or more on the card.
  */
 export function seriesColor(color: ChartColor | undefined, index: number, count: number, base: ChartAppearance, monochrome: boolean): string {
   if (typeof color === "number") return `var(--chart-${color})`;
   if (color) return isAppearance(color) ? appearanceColor(color) : color;
   if (count === 1) return appearanceColor(base);
-  if (monochrome) return tint(appearanceColor(base), Math.round(100 - (index * 60) / Math.max(1, count - 1)));
+  if (monochrome) {
+    const color = appearanceColor(base);
+    const strong = `color-mix(in oklab, ${color} 60%, var(--color-text-primary))`;
+    return `color-mix(in oklab, ${strong} ${Math.round(100 - (index * 100) / Math.max(1, count - 1))}%, ${muted(color, 35)})`;
+  }
   return `var(--chart-${(index % 8) + 1})`;
 }
 

@@ -25,6 +25,9 @@
   --chart-grid: var(--color-border-primary);
   --chart-baseline: color-mix(in oklab, var(--color-text-tertiary) 55%, transparent);
   --chart-surface: var(--color-bg-raised, var(--color-bg-primary));
+  /* The gray that dimmed bars and monochrome steps mix with: 3:1 on the card in light and dark,
+     so a mark that carries data never fades below it. */
+  --chart-muted: light-dark(oklch(66% 0 0), oklch(52% 0 0));
   --vane-chart-list-radius: calc(6px * var(--br-scale, 1));
   /* A heatmap cell with no value */
   --vane-chart-empty: color-mix(in oklab, var(--color-text-primary) 5%, transparent);
