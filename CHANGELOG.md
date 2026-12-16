@@ -17,6 +17,11 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   In a chart narrower than 420px the card of a scatter point, heatmap cell, horizontal bar or donut
   part sits above or below the point instead of over it, and a donut's card opens beside the ring
   instead of on top of it.
+- A reference line's label no longer hides the marks under it. It sat above the bars and lines in
+  an opaque box of the card colour, so an "Average" label at the end of the line cut a band out of
+  the bars and line ends under it. It now has no box: a thin halo in the card colour keeps the
+  text readable and the marks show between the letters. In forced colours, where browsers draw no
+  text shadows, it keeps its box.
 
 ## 0.2.0
 

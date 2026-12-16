@@ -64,6 +64,7 @@ export const cities = [
   { city: "Osaka", income: 31, rent: 800, people: 2.7, region: "Asia" },
   { city: "Seoul", income: 36, rent: 1000, people: 9.4, region: "Asia" },
 ];
+const sales = [9100, 10200, 9700, 10900, 12400, 9600].map((sales, i) => ({ month: ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][i], sales }));
 export const steps = [
   { label: "Visited", value: 12400 },
   { label: "Signed up", value: 3100 },
@@ -197,6 +198,9 @@ function Fixtures() {
             </Text>
           )}
         />
+      </Fixture>
+      <Fixture id="ref-over" width={360}>
+        <BarChart data-testid="ref-over" data={sales} x="month" referenceLines={[{ y: 8900, label: "Average" }]} />
       </Fixture>
       <Phone />
       <Clicks />

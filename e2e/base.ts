@@ -26,3 +26,31 @@ export async function box(locator: Locator) {
   if (!b) throw new Error("element has no box");
   return b;
 }
+
+/** The colours of a page area, one [r, g, b] per pixel, read from a screenshot of it. */
+export async function pixels(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<number[][]> {
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, img.width, img.height).data;
+    const out: number[][] = [];
+    for (let i = 0; i < d.length; i += 4) out.push([d[i], d[i + 1], d[i + 2]]);
+    return out;
+  }, png.toString("base64"));
+}
+
+/** A CSS colour as [r, g, b], resolved by the browser. */
+export const rgbOf = (page: Page, color: string): Promise<number[]> =>
+  page.evaluate((c) => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.fillStyle = c;
+    ctx.fillRect(0, 0, 1, 1);
+    return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, color);

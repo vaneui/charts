@@ -1,4 +1,4 @@
-import { box, chart, css, expect, test } from "./base";
+import { box, chart, css, expect, pixels, rgbOf, test } from "./base";
 
 // Colours the palette promises: slot 1 in light and dark, and a seed that replaces it.
 const BLUE_LIGHT = "rgb(21, 93, 252)";
@@ -104,6 +104,30 @@ test.describe("bars", () => {
     const c = chart(page, "bar");
     await expect(c.getByText("Goal")).toBeVisible();
     expect(await css(c.getByText("Goal"), "font-family")).toBe(await css(c.locator(".vane-chart-xlabel"), "font-family"));
+  });
+
+  test("a reference line label leaves the bars under it in sight", async ({ page, open }) => {
+    await open();
+    const c = chart(page, "ref-over");
+    await c.scrollIntoViewIfNeeded();
+    const label = await box(c.locator(".vane-chart-ref-label"));
+    const bars = c.locator(".vane-chart-bar");
+    const color = await rgbOf(page, await css(bars.first(), "background-color"));
+    // The largest part of the label's box that a bar runs under (the tall Nov bar).
+    let area = { x: 0, y: 0, width: 0, height: 0 };
+    for (let i = 0; i < (await bars.count()); i++) {
+      const b = await box(bars.nth(i));
+      const x = Math.max(b.x, label.x);
+      const y = Math.max(b.y, label.y);
+      const width = Math.min(b.x + b.width, label.x + label.width) - x;
+      const height = Math.min(b.y + b.height, label.y + label.height) - y;
+      if (width > 0 && height > 0 && width * height > area.width * area.height) area = { x, y, width, height };
+    }
+    expect(area.width * area.height, "a bar runs under the label").toBeGreaterThan(100);
+    // The bar shows between the letters: an opaque label box would leave none of its colour.
+    const px = await pixels(page, area);
+    const bar = px.filter((p) => Math.hypot(p[0] - color[0], p[1] - color[1], p[2] - color[2]) < 48).length;
+    expect(bar / px.length).toBeGreaterThan(0.25);
   });
 });
 

@@ -187,15 +187,26 @@
   border-top: 0;
   border-left: 1.5px dashed var(--color-text-secondary);
 }
+/* The label sits over the marks, so it has no box that would hide them: a halo in the surface
+   colour keeps the text readable where a line or a bar runs under it, and the marks show between
+   the letters. */
 .vane-chart-ref-label {
   position: absolute;
   right: 0;
   bottom: 3px;
   line-height: 1 !important;
-  background: var(--chart-surface);
   padding: 1px 4px;
-  border-radius: 4px;
   white-space: nowrap;
+  --vane-chart-halo: var(--chart-surface);
+  text-shadow:
+    -1px -1px 0 var(--vane-chart-halo),
+    0 -1px 0 var(--vane-chart-halo),
+    1px -1px 0 var(--vane-chart-halo),
+    -1px 0 0 var(--vane-chart-halo),
+    1px 0 0 var(--vane-chart-halo),
+    -1px 1px 0 var(--vane-chart-halo),
+    0 1px 0 var(--vane-chart-halo),
+    1px 1px 0 var(--vane-chart-halo);
 }
 .vane-chart-ref[data-vertical] .vane-chart-ref-label {
   right: auto;
@@ -764,6 +775,11 @@
   }
   .vane-chart-gauge-track {
     stroke: GrayText !important;
+  }
+  /* No text shadows here, so the label takes a box again to stay readable over the marks. */
+  .vane-chart-ref-label {
+    background: Canvas;
+    border-radius: 4px;
   }
   .vane-chart-plot:focus-visible,
   .vane-chart-ring:focus-visible,
