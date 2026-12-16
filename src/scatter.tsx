@@ -25,16 +25,26 @@ import type { ReferenceLine, ReferenceRange, TooltipRow } from "./frame";
 import { DataTable, Frame, GridLines, Legend, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
 import { useExplore, useHidden } from "./explore";
 
+/** A number to read from each row: a data key, or a key with its own name. */
+export type ScatterChartKey<T = Record<string, unknown>> =
+  | DataKey<T>
+  | {
+      /** The data key */
+      key: DataKey<T>;
+      /** The name in the tooltip, the data table and the chart's accessible name; by default the key in words */
+      label?: string;
+    };
+
 export type ScatterChartProps<T extends object = Record<string, unknown>> = ChartBaseProps &
   ChartRangeProps & {
     /** One row per point */
     data: readonly T[];
-    /** The key of each point's value along the x axis (a number) */
-    x: DataKey<T>;
-    /** The key of each point's value up the y axis (a number) */
-    y: DataKey<T>;
-    /** The key of a third number that sizes each point: a bubble chart */
-    size?: DataKey<T>;
+    /** The key of each point's value along the x axis (a number), or `{ key, label }` to name it */
+    x: ScatterChartKey<T>;
+    /** The key of each point's value up the y axis (a number), or `{ key, label }` to name it */
+    y: ScatterChartKey<T>;
+    /** The key of a third number that sizes each point: a bubble chart. `{ key, label }` names it */
+    size?: ScatterChartKey<T>;
     /** The key of each point's group; every group is a series with its own colour */
     group?: DataKey<T>;
     /** The key of each point's name, the title of its tooltip */
@@ -81,6 +91,9 @@ export type ScatterChartComponent = (<T extends object>(props: ScatterChartProps
 
 type Row = Record<string, unknown>;
 
+const keyOf = (k: ScatterChartKey<Row>): string => (typeof k === "string" ? k : k.key);
+const nameOf = (k: ScatterChartKey<Row>): string | undefined => (typeof k === "string" ? undefined : k.label);
+
 /**
  * Points on two value axes: how two measures relate. A `size` key makes it a bubble chart, a
  * `group` key colours the points by group.
@@ -103,20 +116,23 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
   const rows = p.data as readonly Row[];
 
   // Every point with both values, with its group; the groups in the order they first appear.
+  const xKey = keyOf(p.x);
+  const yKey = keyOf(p.y);
+  const sizeKey = p.size ? keyOf(p.size) : "";
   const all = rows.flatMap((row, index) => {
-    const x = toNumber(row[p.x]);
-    const y = toNumber(row[p.y]);
+    const x = toNumber(row[xKey]);
+    const y = toNumber(row[yKey]);
     if (x == null || y == null || (log && y <= 0)) return [];
-    return [{ index, x, y, s: p.size ? toNumber(row[p.size]) : null, group: p.group ? String(row[p.group] ?? "") : "" }];
+    return [{ index, x, y, s: p.size ? toNumber(row[sizeKey]) : null, group: p.group ? String(row[p.group] ?? "") : "" }];
   });
   const groupNames = p.group ? [...new Set(all.map((d) => d.group))] : [""];
   const colorOf = new Map(groupNames.map((name, i) => [name, seriesColor(undefined, i, groupNames.length, base, !!p.monochrome)]));
   const patternOfGroup = new Map(groupNames.map((name, i) => [name, patternOf(i)]));
   const points = all.filter((d) => !hidden.has(d.group)).sort((a, b) => a.x - b.x || a.y - b.y);
 
-  const yName = humanize(p.y);
-  const xName = humanize(p.x);
-  const sizeName = p.size ? humanize(p.size) : "";
+  const yName = nameOf(p.y) ?? humanize(yKey);
+  const xName = nameOf(p.x) ?? humanize(xKey);
+  const sizeName = p.size ? (nameOf(p.size) ?? humanize(sizeKey)) : "";
   const titleOf = (d: { index: number; group: string }) => (p.label ? String(rows[d.index][p.label] ?? "") : d.group || yName);
 
   // The axes: room of 5% around the points, unless `min` or `max` is set on y.
@@ -153,7 +169,8 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
     if (p.size && d.s != null) out.push({ label: sizeName, value: sizeFormat(d.s), color, kind: "point", pattern });
     return out;
   };
-  const label = p["aria-label"] ?? (all.length ? `${yName} by ${xName.toLowerCase()}` : strings.noData);
+  // A name of the chart's own stays as written ("MRR by usage"); a key in words is lower-cased after "by".
+  const label = p["aria-label"] ?? (all.length ? `${yName} by ${nameOf(p.x) ?? xName.toLowerCase()}` : strings.noData);
 
   const explore = useExplore({
     count: points.length,
@@ -231,9 +248,9 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
                   row: p.data[active.index],
                   label: titleOf(active),
                   items: [
-                    { key: p.x, label: xName, value: active.x, text: xFormat(active.x), color: colorOf.get(active.group) ?? "" },
-                    { key: p.y, label: yName, value: active.y, text: format(active.y), color: colorOf.get(active.group) ?? "" },
-                    ...(p.size && active.s != null ? [{ key: p.size, label: sizeName, value: active.s, text: sizeFormat(active.s), color: colorOf.get(active.group) ?? "" }] : []),
+                    { key: xKey, label: xName, value: active.x, text: xFormat(active.x), color: colorOf.get(active.group) ?? "" },
+                    { key: yKey, label: yName, value: active.y, text: format(active.y), color: colorOf.get(active.group) ?? "" },
+                    ...(p.size && active.s != null ? [{ key: sizeKey, label: sizeName, value: active.s, text: sizeFormat(active.s), color: colorOf.get(active.group) ?? "" }] : []),
                   ],
                 })
               : undefined

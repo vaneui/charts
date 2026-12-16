@@ -13,7 +13,7 @@ export type { BarListProps, BarListItem, BarListComponent } from "./bar-list";
 export { ComboChart } from "./combo";
 export type { ComboChartProps, ComboChartComponent } from "./combo";
 export { ScatterChart } from "./scatter";
-export type { ScatterChartProps, ScatterChartComponent } from "./scatter";
+export type { ScatterChartProps, ScatterChartKey, ScatterChartComponent } from "./scatter";
 export { FunnelChart } from "./funnel";
 export type { FunnelChartProps, FunnelChartStep, FunnelChartComponent } from "./funnel";
 export { Heatmap } from "./heatmap";

@@ -12,6 +12,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 - `sizeFormat` on `ScatterChart`: how the `size` values of a bubble chart are written, as
   `Intl.NumberFormat` options or a function, like `format` and `xFormat`.
+- `ScatterChart`'s `x`, `y` and `size` take `{ key, label }` as well as a key, like a series, to
+  name the values in the tooltip, the screen reader text, the data table headings and the chart's
+  accessible name. Before, the names were always the keys in words, so a `mrr` key read "Mrr".
+  The new `ScatterChartKey` type describes them.
 
 ### Fixed
 

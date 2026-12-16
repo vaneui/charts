@@ -149,6 +149,27 @@ describe("ScatterChart", () => {
     expect(screen.getAllByRole("row")[1]).toHaveTextContent("Lisbon21$1,1000.55M");
   });
 
+  it("names x, y and size with { key, label }, in the tooltip, live region, table and accessible name", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ScatterChart
+        data={cities}
+        x={{ key: "income", label: "Median income (k)" }}
+        y={{ key: "rent", label: "MRR" }}
+        size={{ key: "people", label: "Weekly active seats" }}
+        label="city"
+      />,
+    );
+    expect(plotOf(container)).toHaveAccessibleName("MRR by Median income (k)");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["City", "Median income (k)", "MRR", "Weekly active seats"]);
+    await user.tab();
+    expect(live(container)).toHaveTextContent("Lima: Median income (k) 9, MRR 450, Weekly active seats 10");
+    expect(tooltip(container)).toHaveTextContent("Median income (k)9MRR450Weekly active seats10");
+    // A key in words keeps its lower-cased form after "by"; a key and a label mix freely.
+    const { container: mixed } = render(<ScatterChart data={cities} x="income" y={{ key: "rent", label: "MRR" }} />);
+    expect(plotOf(mixed)).toHaveAccessibleName("MRR by income");
+  });
+
   it("hides a group with the toggling legend and leaves out non-positive values on a log scale", async () => {
     const user = userEvent.setup();
     const { container, rerender } = render(<ScatterChart data={cities} x="income" y="rent" group="region" legendToggle />);
