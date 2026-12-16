@@ -233,8 +233,10 @@ export interface AxisLabel {
   text: string;
   /** Position along the axis, 0 to 100 */
   pos: number;
-  /** Hidden on a narrow chart: 2 below 520px, 4 below 240px */
+  /** Hidden on a narrow chart: 2 below 520px (400px for `value` labels), 4 below 240px */
   thin?: 2 | 4;
+  /** A value label: few and far apart, so thinned from a narrower width than category labels */
+  value?: boolean;
 }
 
 export interface FrameProps {
@@ -316,6 +318,7 @@ export function Frame(props: FrameProps) {
                 className="vane-chart-xlabel"
                 data-edge={label.pos <= 0 ? "start" : label.pos >= 100 ? "end" : undefined}
                 data-thin={label.thin}
+                data-value={label.value && label.thin ? "" : undefined}
                 style={{ left: `${label.pos}%` }}
               >
                 {label.text}

@@ -21,6 +21,7 @@ import {
   valueRange,
 } from "./core";
 import type { DataKey } from "./cartesian";
+import { valueLabels } from "./cartesian";
 import type { ReferenceLine, ReferenceRange, TooltipRow } from "./frame";
 import { DataTable, Frame, GridLines, Legend, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
 import { useExplore, useHidden } from "./explore";
@@ -287,7 +288,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
       animate={p.animate}
       height={p.height ?? g.height}
       yLabels={yScale.ticks.map((t) => ({ text: yTickText(t), pos: yPos(t) }))}
-      xLabels={xTicks.map((t) => ({ text: xTickText(t), pos: xPos(t) }))}
+      xLabels={valueLabels(xTicks, xTickText, xPos)}
       showY={!p.noYAxis}
       showX={!p.noXAxis}
       grid={

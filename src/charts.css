@@ -116,9 +116,15 @@
 .vane-chart-xlabel[data-edge="end"] {
   transform: translateX(-100%);
 }
-/* Narrow charts thin the category labels; no script measures anything. */
+/* Narrow charts thin the labels; no script measures anything. Value labels are fewer, so they
+   keep every one down to 400px. */
 @container (max-width: 520px) {
-  .vane-chart-xlabel[data-thin="2"] {
+  .vane-chart-xlabel[data-thin="2"]:not([data-value]) {
+    display: none;
+  }
+}
+@container (max-width: 400px) {
+  .vane-chart-xlabel[data-thin="2"][data-value] {
     display: none;
   }
 }

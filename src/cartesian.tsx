@@ -101,6 +101,14 @@ export function normalizeSeries(data: readonly Row[], x: string, series: readonl
 /** Which of every 2nd or 4th label a narrow chart hides: 2 below 520px, 4 below 240px. */
 export const thinOf = (i: number, n: number): 2 | 4 | undefined => (n > 6 && i % 4 !== 0 ? (i % 2 !== 0 ? 2 : 4) : undefined);
 
+/**
+ * Value labels along x (a scatter chart's), from the left: every 2nd hidden below 400px and all
+ * but every 4th below 240px, whatever their count, so wide labels never run into each other.
+ */
+export function valueLabels(ticks: readonly number[], text: (v: number) => string, pos: (v: number) => number): AxisLabel[] {
+  return ticks.map((t, i) => ({ text: text(t), pos: pos(t), thin: i % 4 !== 0 ? (i % 2 !== 0 ? 2 : 4) : undefined, value: true }));
+}
+
 /** The category labels, every 2nd hidden below 520px and all but every 4th below 240px. */
 export function categoryLabels(n: number, text: (i: number) => string, pos: (i: number) => number): AxisLabel[] {
   return Array.from({ length: n }, (_, i) => ({ text: text(i), pos: pos(i), thin: thinOf(i, n) }));

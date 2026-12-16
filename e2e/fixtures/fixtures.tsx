@@ -54,6 +54,13 @@ export const daily = Array.from({ length: 28 }, (_, i) => ({
   visits: 400 + ((i * 37) % 90) + (i % 7 >= 5 ? -150 : 0) + i * 6,
 }));
 const growth = [3, 12, 40, 150, 610, 2300, 9800, 41000].map((users, i) => ({ month: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"][i], users }));
+const accounts = [
+  { name: "Halcyon", usage: 0.92, mrr: 4200, seats: 100 },
+  { name: "Northwind", usage: 0.71, mrr: 2400, seats: 60 },
+  { name: "Acme", usage: 0.48, mrr: 900, seats: 25 },
+  { name: "Globex", usage: 0.31, mrr: 1500, seats: 40 },
+  { name: "Initech", usage: 0.15, mrr: 400, seats: 12 },
+];
 export const cities = [
   { city: "Lisbon", income: 21, rent: 1100, people: 0.55, region: "Europe" },
   { city: "Berlin", income: 34, rent: 1350, people: 3.7, region: "Europe" },
@@ -173,6 +180,18 @@ function Fixtures() {
       </Fixture>
       <Fixture id="bubble">
         <ScatterChart data-testid="bubble" data={cities} x="income" y="rent" size="people" label="city" />
+      </Fixture>
+      <Fixture id="accounts" width={320}>
+        <ScatterChart
+          data-testid="accounts"
+          data={accounts}
+          x={{ key: "usage", label: "Weekly active seats" }}
+          y={{ key: "mrr", label: "MRR" }}
+          size={{ key: "seats", label: "Seats" }}
+          label="name"
+          format={{ style: "currency", currency: "USD", maximumFractionDigits: 0 }}
+          xFormat={{ style: "percent" }}
+        />
       </Fixture>
       <Fixture id="funnel">
         <FunnelChart data-testid="funnel" data={steps} />

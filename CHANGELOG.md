@@ -41,6 +41,9 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 - A bubble chart writes its sizes as plain numbers. The tooltip, the screen reader text and the
   data table wrote them with the y axis's `format`, so a seat count read "Seats $25" next to a
   revenue axis. `sizeFormat` sets their format.
+- A scatter chart's x axis thins its value labels on a narrow chart: every 2nd hides below 400px
+  and all but every 4th below 240px, like the category labels of the other charts. Before, every
+  label stayed at any width, so on a phone "80%" and "100%" ran into each other.
 
 ## 0.2.0
 

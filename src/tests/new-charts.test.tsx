@@ -101,6 +101,14 @@ describe("ScatterChart", () => {
     for (const label of xLabels(container)) expect(label).not.toMatch(/^-/);
   });
 
+  it("marks every 2nd value label from the left to hide on a narrow chart, whatever their count", () => {
+    const { container } = render(<ScatterChart data={cities} x="income" y="rent" />);
+    const labels = Array.from(container.querySelectorAll<HTMLElement>(".vane-chart-xlabel"));
+    expect(labels.length).toBeGreaterThan(2);
+    expect(labels.map((l) => l.dataset.thin ?? "")).toEqual(["", "2", "4", "2", "", "2", "4", "2", ""].slice(0, labels.length));
+    expect(labels.filter((l) => l.dataset.thin).every((l) => l.hasAttribute("data-value"))).toBe(true);
+  });
+
   it("sizes bubbles by area, up to five dots wide", () => {
     const { container } = render(<ScatterChart data={cities} x="income" y="rent" size="people" />);
     const widths = Array.from(container.querySelectorAll<HTMLElement>(".vane-chart-point")).map((p) => parseFloat(p.style.width));

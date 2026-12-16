@@ -167,6 +167,23 @@ test.describe("labels", () => {
     // A wide chart shows every label.
     await expect(chart(page, "line").locator(".vane-chart-xlabel:visible")).toHaveCount(6);
   });
+
+  test("a narrow scatter chart thins its value labels, so they keep a gap", async ({ page, open }) => {
+    await open();
+    for (const id of ["accounts", "phone-scatter"]) {
+      const labels = chart(page, id).locator(".vane-chart-xlabel");
+      const visible = chart(page, id).locator(".vane-chart-xlabel:visible");
+      expect(await visible.count(), id).toBeLessThan(await labels.count());
+      await expect(labels.first(), id).toBeVisible();
+      const boxes = [];
+      for (let i = 0; i < (await visible.count()); i++) boxes.push(await box(visible.nth(i)));
+      boxes.sort((a, b) => a.x - b.x);
+      for (let i = 1; i < boxes.length; i++) expect(boxes[i].x - (boxes[i - 1].x + boxes[i - 1].width), id).toBeGreaterThanOrEqual(8);
+    }
+    // A wide one shows every value label.
+    const wide = chart(page, "scatter").locator(".vane-chart-xlabel");
+    await expect(wide.locator("visible=true")).toHaveCount(await wide.count());
+  });
 });
 
 test.describe("hover and keyboard", () => {
