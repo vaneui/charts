@@ -45,7 +45,9 @@ test.describe("colours", () => {
       const card = page.locator('[data-fixture="tints"]');
       const shot = await elementPixels(card);
       const frame = await box(card);
-      const at = (x: number, y: number) => shot.data[Math.round(y - frame.y) * shot.width + Math.round(x - frame.x)];
+      // the image has the page's device pixels (2 per CSS pixel in the WebKit project)
+      const scale = shot.width / frame.width;
+      const at = (x: number, y: number) => shot.data[Math.round((y - frame.y) * scale) * shot.width + Math.round((x - frame.x) * scale)];
       const surface = at(frame.x + frame.width - 12, frame.y + 12);
       const marks = [
         ["dimmed bars", card.locator('[data-testid="tints-highlight"] .vane-chart-bar[data-dim]')],
@@ -324,8 +326,10 @@ test.describe("hover and keyboard", () => {
     const plot = c.locator(".vane-chart-plot");
     await plot.scrollIntoViewIfNeeded();
     const b = await box(plot);
-    for (let f = 0; f <= 1; f += 0.05) {
-      await page.mouse.move(b.x + b.width * f, b.y + b.height / 2);
+    // from 1px inside the start edge to 1px inside the end edge: Firefox can leave a pointer on the
+    // edge itself outside the plot
+    for (let f = 0; f <= 1.001; f += 0.05) {
+      await page.mouse.move(b.x + 1 + (b.width - 2) * f, b.y + b.height / 2);
       await expect(c.locator(".vane-chart-tooltip")).toBeVisible();
       await inside("phone-line");
     }
