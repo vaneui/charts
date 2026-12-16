@@ -248,6 +248,7 @@ export const CHART_PROP_KEYS: ReadonlySet<string> = new Set<string>([
   "group",
   "label",
   "xFormat",
+  "sizeFormat",
   "columns",
   "value",
   "noLabels",

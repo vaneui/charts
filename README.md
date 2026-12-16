@@ -115,6 +115,7 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `monochrome` | line, area, bar, combo, scatter, donut, segmented bar | Tints of the appearance instead of the palette |
 | `animate` | all | The marks grow or draw in when the chart first shows. CSS only, and off with reduced motion |
 | `format` | all but status tracker | `Intl.NumberFormat` options, or a function from number to text |
+| `xFormat` `sizeFormat` | scatter | How the x values and the `size` values are written, like `format`, which writes the y values. Sizes are plain numbers by default |
 | `locale` | all but status tracker | The locale of the numbers; `en-US` by default, so server and client agree |
 | `height` | all but donut, segmented bar, gauge and bar list | Plot height in px instead of the size's |
 | `referenceLines` | line, area, bar, combo, scatter | Dashed lines at a value: `[{ y: 160, label: "Target" }]` |

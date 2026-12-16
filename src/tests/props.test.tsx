@@ -38,7 +38,7 @@ const charts: [string, ReactElement][] = [
   ["Sparkline", <Sparkline key="s" data={[1, 3, 2]} {...ALL} {...range} strings={strings} />],
   ["BarList", <BarList key="bl" data={pages} {...ALL} strings={strings} onValueClick={click} />],
   ["ComboChart", <ComboChart key="c" data={revenue} x="month" {...ALL} bars={undefined} {...range} {...extra} strings={strings} onValueClick={click} lines={["lastYear"]} />],
-  ["ScatterChart", <ScatterChart key="sc" data={cities} x="income" y="rent" size="people" group="region" label="city" xFormat={{ style: "percent" }} {...ALL} {...range} {...extra} strings={strings} onValueClick={click} />],
+  ["ScatterChart", <ScatterChart key="sc" data={cities} x="income" y="rent" size="people" group="region" label="city" xFormat={{ style: "percent" }} sizeFormat={{ style: "percent" }} {...ALL} {...range} {...extra} strings={strings} onValueClick={click} />],
   ["FunnelChart", <FunnelChart key="f" data={pages} {...ALL} strings={strings} onValueClick={click} renderTooltip={tip} />],
   ["Heatmap", <Heatmap key="h" data={profit} y="quarter" columns={["gain", { key: "loss", label: "Loss" }]} {...ALL} {...range} strings={strings} onValueClick={click} renderTooltip={tip} />],
   ["Gauge", <Gauge key="g" value={40} {...ALL} {...range} strings={strings} />],

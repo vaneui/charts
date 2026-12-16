@@ -41,6 +41,8 @@ export type ScatterChartProps<T extends object = Record<string, unknown>> = Char
     label?: DataKey<T>;
     /** How x values are written; `format` writes the y values */
     xFormat?: ChartFormat;
+    /** How the `size` values are written; plain numbers by default, never the y format */
+    sizeFormat?: ChartFormat;
     /** A log scale on the y axis; values at or below zero are left out */
     logScale?: boolean;
     /** Plot height in px; by default it follows the size */
@@ -94,6 +96,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
   const g = GEOMETRY[size];
   const format = formatter(p.format, p.locale);
   const xFormat = formatter(p.xFormat, p.locale);
+  const sizeFormat = formatter(p.sizeFormat, p.locale);
   const strings = chartStrings(p.strings);
   const log = !!p.logScale;
   const [hidden, toggle] = useHidden();
@@ -147,7 +150,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
       { label: xName, value: xFormat(d.x), color, kind: "point", pattern },
       { label: yName, value: format(d.y), color, kind: "point", pattern },
     ];
-    if (p.size && d.s != null) out.push({ label: sizeName, value: format(d.s), color, kind: "point", pattern });
+    if (p.size && d.s != null) out.push({ label: sizeName, value: sizeFormat(d.s), color, kind: "point", pattern });
     return out;
   };
   const label = p["aria-label"] ?? (all.length ? `${yName} by ${xName.toLowerCase()}` : strings.noData);
@@ -230,7 +233,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
                   items: [
                     { key: p.x, label: xName, value: active.x, text: xFormat(active.x), color: colorOf.get(active.group) ?? "" },
                     { key: p.y, label: yName, value: active.y, text: format(active.y), color: colorOf.get(active.group) ?? "" },
-                    ...(p.size && active.s != null ? [{ key: p.size, label: sizeName, value: active.s, text: format(active.s), color: colorOf.get(active.group) ?? "" }] : []),
+                    ...(p.size && active.s != null ? [{ key: p.size, label: sizeName, value: active.s, text: sizeFormat(active.s), color: colorOf.get(active.group) ?? "" }] : []),
                   ],
                 })
               : undefined
@@ -252,7 +255,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
         ...(p.group ? [d.group] : []),
         xFormat(d.x),
         format(d.y),
-        ...(p.size ? [d.s == null ? strings.noData : format(d.s)] : []),
+        ...(p.size ? [d.s == null ? strings.noData : sizeFormat(d.s)] : []),
       ])}
     />
   );

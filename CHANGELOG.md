@@ -8,6 +8,11 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+### Added
+
+- `sizeFormat` on `ScatterChart`: how the `size` values of a bubble chart are written, as
+  `Intl.NumberFormat` options or a function, like `format` and `xFormat`.
+
 ### Fixed
 
 - The hover card stays inside the chart at any width, from the pointer, a tap or the arrow keys.
@@ -29,6 +34,9 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   now keeps a pattern by its place in the chart: a dash pattern for lines (a `dashed` series keeps
   its dashes), a hatch for bars, segmented-bar parts and donut segments, and a shape for scatter
   points (circle, square, diamond, filled, hollow or hatched). The keys draw the same pattern.
+- A bubble chart writes its sizes as plain numbers. The tooltip, the screen reader text and the
+  data table wrote them with the y axis's `format`, so a seat count read "Seats $25" next to a
+  revenue axis. `sizeFormat` sets their format.
 
 ## 0.2.0
 

@@ -134,6 +134,21 @@ describe("ScatterChart", () => {
     expect(live(container)).toHaveTextContent("Lisbon");
   });
 
+  it("writes bubble sizes as plain numbers, or with sizeFormat, never with the y format", async () => {
+    const user = userEvent.setup();
+    const usd = { style: "currency", currency: "USD", maximumFractionDigits: 0 } as const;
+    const { container, rerender } = render(<ScatterChart data={cities} x="income" y="rent" size="people" label="city" format={usd} />);
+    await user.tab();
+    expect(live(container)).toHaveTextContent("Lima: Income 9, Rent $450, People 10");
+    expect(tooltip(container)).toHaveTextContent("People10");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Lisbon21$1,1000.55");
+    rerender(<ScatterChart data={cities} x="income" y="rent" size="people" label="city" format={usd} sizeFormat={(v) => `${v}M`} />);
+    await user.keyboard("{ArrowRight}");
+    expect(live(container)).toHaveTextContent("Lisbon: Income 21, Rent $1,100, People 0.55M");
+    expect(tooltip(container)).toHaveTextContent("People0.55M");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Lisbon21$1,1000.55M");
+  });
+
   it("hides a group with the toggling legend and leaves out non-positive values on a log scale", async () => {
     const user = userEvent.setup();
     const { container, rerender } = render(<ScatterChart data={cities} x="income" y="rent" group="region" legendToggle />);
