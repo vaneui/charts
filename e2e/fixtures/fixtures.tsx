@@ -198,8 +198,27 @@ function Fixtures() {
           )}
         />
       </Fixture>
+      <Phone />
       <Clicks />
     </Col>
+  );
+}
+
+/** Charts in a card as narrow as a phone's: their tooltips must stay inside the plot. */
+function Phone() {
+  const usd = { style: "currency", currency: "USD", notation: "compact" } as const;
+  return (
+    <Fixture id="phone" width={280}>
+      <LineChart data-testid="phone-line" data={year} x="month" format={usd} />
+      <BarChart data-testid="phone-bar" data={revenue} x="month" format={usd} />
+      <BarChart data-testid="phone-horizontal" data={visits} x="day" horizontal />
+      <ScatterChart data-testid="phone-scatter" data={cities} x="income" y="rent" label="city" />
+      <FunnelChart data-testid="phone-funnel" data={steps} />
+      <Heatmap data-testid="phone-heatmap" data={week.slice(0, 3)} y="day" columns={hours.slice(0, 8)} />
+      <StatusTracker data-testid="phone-tracker" data={uptime} />
+      <DonutChart data-testid="phone-donut" data={parts} noLegend sm />
+      <SegmentedBar data-testid="phone-split" data={plans} noLegend />
+    </Fixture>
   );
 }
 

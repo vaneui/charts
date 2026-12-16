@@ -136,6 +136,7 @@ export const Heatmap = forwardRef<HTMLElement, HeatmapProps>(function Heatmap(p,
           x={colPos(ac)}
           y={rowPos(ar)}
           middle
+          gap={`${Math.round(height / Math.max(1, R) / 2) + 4}px`}
           title={rowLabel(ar)}
           rows={[{ label: columns[ac].label, value: text(values[ar][ac]), color: fill(values[ar][ac]), kind: "square" }]}
           content={

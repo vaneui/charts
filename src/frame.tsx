@@ -73,7 +73,11 @@ export interface TooltipRow {
 
 /**
  * One card with every series at the active point, at `x`/`y` percent of the plot. It opens
- * away from the nearer side edge; `middle` centres it on `y` instead of hanging below it.
+ * towards the wider side of the point and never past the plot's edges: a full-width row holds a
+ * spacer as wide as the room before the card, and the spacer gives way when the card would cross
+ * the edge, so no script measures the card. `middle` centres it on `y` instead of hanging below it;
+ * in a narrow chart, where the card may be pushed over the point, it sits `gap` above or below the
+ * point instead.
  */
 export function Tooltip({
   x,
@@ -81,60 +85,57 @@ export function Tooltip({
   title,
   rows,
   middle = false,
+  gap,
   content,
 }: {
-  x: number;
+  /** The point across the plot in percent, or a CSS length from the row's start */
+  x: number | string;
   y: number;
   title: string;
   rows: TooltipRow[];
   middle?: boolean;
+  /** From the point to the card's edge when a narrow chart puts the card above or below it; 12px by default */
+  gap?: string;
   /** A `renderTooltip` result, in place of the title and rows */
   content?: ReactNode;
 }) {
-  const flip = x > 55;
-  if (content !== undefined)
-    return (
-      <Card
-        xs
-        shadow
-        noGap
-        className="vane-chart-tooltip"
-        data-flip={flip ? "" : undefined}
-        data-middle={middle ? "" : undefined}
-        aria-hidden="true"
-        style={{ left: `${x}%`, top: `${y}%` }}
-      >
-        {content}
-      </Card>
-    );
+  const flip = typeof x === "number" && x > 50;
+  const style: Record<string, string> = { top: `${y}%`, "--vane-chart-tip-x": typeof x === "number" ? `${x}%` : x };
+  if (gap) style["--vane-chart-tip-gap"] = gap;
   return (
-    <Card
-      xs
-      shadow
-      noGap
-      className="vane-chart-tooltip"
+    <div
+      className="vane-chart-tip"
       data-flip={flip ? "" : undefined}
       data-middle={middle ? "" : undefined}
+      data-below={middle && y <= 50 ? "" : undefined}
       aria-hidden="true"
-      style={{ left: `${x}%`, top: `${y}%` }}
+      style={style as CSSProperties}
     >
-      <Text tag="span" xs secondary className="vane-chart-tooltip-title">
-        {title}
-      </Text>
-      {rows.map((row) => (
-        <Row key={row.label} sm justifyBetween>
-          <Row xs>
-            {row.color && <Key color={row.color} kind={row.kind} />}
-            <Text tag="span" xs secondary>
-              {row.label}
+      <Card xs shadow noGap className="vane-chart-tooltip">
+        {content !== undefined ? (
+          content
+        ) : (
+          <>
+            <Text tag="span" xs secondary className="vane-chart-tooltip-title">
+              {title}
             </Text>
-          </Row>
-          <Text tag="span" xs fontSemibold>
-            {row.value}
-          </Text>
-        </Row>
-      ))}
-    </Card>
+            {rows.map((row) => (
+              <Row key={row.label} sm justifyBetween>
+                <Row xs>
+                  {row.color && <Key color={row.color} kind={row.kind} />}
+                  <Text tag="span" xs secondary>
+                    {row.label}
+                  </Text>
+                </Row>
+                <Text tag="span" xs fontSemibold>
+                  {row.value}
+                </Text>
+              </Row>
+            ))}
+          </>
+        )}
+      </Card>
+    </div>
   );
 }
 

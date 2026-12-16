@@ -214,6 +214,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
           x={xPos(active.x)}
           y={yPos(active.y)}
           middle
+          gap={`${Math.round(diameter(active) / 2) + 6}px`}
           title={titleOf(active)}
           rows={rowsOf(active)}
           content={

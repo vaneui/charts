@@ -269,21 +269,63 @@
   border-radius: 4px;
 }
 
-/* Tooltip: a VaneUI Card that opens beside the active point */
-.vane-chart-tooltip {
-  position: absolute !important;
+/* Tooltip: a VaneUI Card that opens beside the active point. The row spans the plot: its spacer
+   is the room before the card and shrinks when the card would cross the plot's far edge, so the
+   card stays inside the plot at any width. The row is laid out left to right like the plot. */
+.vane-chart-tip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
   z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  direction: ltr;
   pointer-events: none;
-  min-width: 9.5rem;
-  max-width: 16rem;
+}
+.vane-chart-tip::before {
+  content: "";
+  flex: 0 1 calc(var(--vane-chart-tip-x) + 12px);
+  min-width: 0;
+}
+.vane-chart-tip[data-flip] {
+  flex-direction: row-reverse;
+}
+.vane-chart-tip[data-flip]::before {
+  flex-basis: calc(100% - var(--vane-chart-tip-x) + 12px);
+}
+.vane-chart-tooltip {
+  flex: none;
+  min-width: min(9.5rem, 100%);
+  max-width: min(16rem, 100%);
   gap: 4px;
-  transform: translateX(12px);
+  pointer-events: none;
 }
-.vane-chart-tooltip[data-flip] {
-  transform: translateX(calc(-100% - 12px));
+.vane-chart-tip:dir(rtl) > .vane-chart-tooltip {
+  direction: rtl;
 }
-.vane-chart-tooltip[data-middle] {
+.vane-chart-tip[data-middle] > .vane-chart-tooltip {
   translate: 0 -50%;
+}
+/* A narrow chart has no room beside the point, so a card centred on it would cover it: the card
+   sits above or below the point instead. */
+@container (max-width: 420px) {
+  .vane-chart-tip[data-middle][data-below] > .vane-chart-tooltip {
+    translate: 0 var(--vane-chart-tip-gap, 12px);
+  }
+  .vane-chart-tip[data-middle]:not([data-below]) > .vane-chart-tooltip {
+    translate: 0 calc(-100% - var(--vane-chart-tip-gap, 12px));
+  }
+}
+/* A donut's card opens beside the ring, in the room the chart has to its end side. */
+.vane-chart-ring > .vane-chart-tip {
+  right: auto;
+  width: 100cqw;
+}
+.vane-chart-ring > .vane-chart-tip:dir(rtl) {
+  left: auto;
+  right: 0;
+  flex-direction: row-reverse;
 }
 .vane-chart-tooltip-title {
   margin-bottom: 2px;

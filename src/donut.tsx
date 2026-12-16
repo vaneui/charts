@@ -107,14 +107,15 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
   });
   const a = explore.active;
 
-  // The tooltip opens at the middle of the active part's arc.
+  // The tooltip opens beside the ring, at the height of the middle of the active part's arc.
   const at = a == null ? null : segments[a].mid * 2 * Math.PI;
   const tooltip =
     a != null && at != null && !legend ? (
       <Tooltip
-        x={50 + (R / D) * 100 * Math.sin(at)}
+        x={`${D}px`}
         y={50 - (R / D) * 100 * Math.cos(at)}
         middle
+        gap={`${T / 2 + 4}px`}
         title={parts[a].label}
         rows={[{ label: share(parts[a].value), value: format(parts[a].value), color: colors[a], kind: "square" }]}
         content={

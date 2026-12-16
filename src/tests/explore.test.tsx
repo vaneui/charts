@@ -5,6 +5,8 @@ import { regions, revenue, visits } from "./data";
 
 const plotOf = (container: HTMLElement) => container.querySelector(".vane-chart-plot") as HTMLElement;
 const tooltip = (container: HTMLElement) => container.querySelector(".vane-chart-tooltip");
+/** The row that places the tooltip: which side it opens to, and whether it is centred on the point. */
+const place = (container: HTMLElement) => container.querySelector(".vane-chart-tip");
 const live = (container: HTMLElement) => container.querySelector('[aria-live="polite"]') as HTMLElement;
 
 /** jsdom lays nothing out, so the plot gets a box for the pointer tests. */
@@ -105,10 +107,10 @@ describe("pointer", () => {
     sizePlot(plot);
     fireEvent.pointerMove(plot, { clientX: 230, clientY: 50 });
     expect(tooltip(container)).toHaveTextContent("Apr");
-    expect(tooltip(container)).toHaveAttribute("data-flip");
+    expect(place(container)).toHaveAttribute("data-flip");
     fireEvent.pointerMove(plot, { clientX: 10, clientY: 50 });
     expect(tooltip(container)).toHaveTextContent("Jan");
-    expect(tooltip(container)).not.toHaveAttribute("data-flip");
+    expect(place(container)).not.toHaveAttribute("data-flip");
     fireEvent.pointerLeave(plot, { pointerType: "mouse" });
     expect(tooltip(container)).toBeNull();
     // The pointer never speaks: the live region is for keys.
@@ -133,7 +135,7 @@ describe("pointer", () => {
     sizePlot(plot, 400, 200);
     fireEvent.pointerMove(plot, { clientX: 20, clientY: 160 });
     expect(tooltip(container)).toHaveTextContent("Thu");
-    expect(tooltip(container)).toHaveAttribute("data-middle");
+    expect(place(container)).toHaveAttribute("data-middle");
   });
 
   it("highlights a donut part from the ring or its row", () => {

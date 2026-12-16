@@ -230,7 +230,7 @@ Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper swi
 - An interactive chart is one tab stop (`role="application"`) with a name and a hint. The arrow keys move between the points (up and down move a row in a heatmap), Home and End jump to the ends, Escape hides the values, and a live region reads each point.
 - A gauge is a `meter` with its value, minimum and maximum; give it an `aria-label` that says what it measures.
 - A toggling legend is a group of buttons with `aria-pressed`, at least 24px tall.
-- Hover and keyboard show one card with every series at that point. A tap on a touch screen shows it until the chart loses focus.
+- Hover and keyboard show one card with every series at that point. A tap on a touch screen shows it until the chart loses focus. The card stays inside the chart at any width.
 - With `onValueClick`, Enter and Space pick the active value, and a bar list's rows are buttons.
 - In Windows high contrast (`forced-colors`) the marks take the system text colour, and with reduced motion nothing animates, `animate` included.
 - Identity is never colour alone: two series or more get a legend, and a dashed series draws as a dashed line.

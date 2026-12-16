@@ -8,6 +8,16 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+### Fixed
+
+- The hover card stays inside the chart at any width, from the pointer, a tap or the arrow keys.
+  It opens towards the side of the point with more room and moves in from the plot's edge when the
+  room runs out; before, it opened to the right of any point left of 55% and ran up to 36px past
+  the screen on a phone, so the values were cut off and the page scrolled sideways while it showed.
+  In a chart narrower than 420px the card of a scatter point, heatmap cell, horizontal bar or donut
+  part sits above or below the point instead of over it, and a donut's card opens beside the ring
+  instead of on top of it.
+
 ## 0.2.0
 
 `2026-12-14`

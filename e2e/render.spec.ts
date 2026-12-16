@@ -222,6 +222,39 @@ test.describe("hover and keyboard", () => {
     await expect(c.locator(".vane-chart-tooltip")).toHaveCount(0);
   });
 
+  test("the tooltip stays inside the plot of a narrow chart, from the keys and the pointer", async ({ page, open }) => {
+    await open();
+    // Inside the plot; a donut's card opens beside its ring, inside the chart.
+    const inside = async (id: string) => {
+      const c = chart(page, id);
+      const plot = await box(id === "phone-donut" ? c : c.locator('[role="application"]'));
+      const tip = await box(c.locator(".vane-chart-tooltip"));
+      expect(tip.x, `${id} starts inside the plot`).toBeGreaterThanOrEqual(plot.x - 0.5);
+      expect(tip.x + tip.width, `${id} ends inside the plot`).toBeLessThanOrEqual(plot.x + plot.width + 0.5);
+    };
+    for (const id of ["phone-line", "phone-bar", "phone-horizontal", "phone-scatter", "phone-funnel", "phone-heatmap", "phone-tracker", "phone-donut", "phone-split"]) {
+      const plot = chart(page, id).locator('[role="application"]');
+      await plot.focus();
+      await page.keyboard.press("Home");
+      // Every point, one arrow press at a time; the longest chart (the tracker) has 30.
+      for (let i = 0; i < 30; i++) {
+        await inside(id);
+        await page.keyboard.press("ArrowRight");
+      }
+      await page.keyboard.press("Escape");
+    }
+    // The pointer, across the plot of a line chart in small steps.
+    const c = chart(page, "phone-line");
+    const plot = c.locator(".vane-chart-plot");
+    await plot.scrollIntoViewIfNeeded();
+    const b = await box(plot);
+    for (let f = 0; f <= 1; f += 0.05) {
+      await page.mouse.move(b.x + b.width * f, b.y + b.height / 2);
+      await expect(c.locator(".vane-chart-tooltip")).toBeVisible();
+      await inside("phone-line");
+    }
+  });
+
   test("the tooltip is a raised card in dark mode", async ({ page, open }) => {
     await open("?theme=dark");
     const c = chart(page, "line");
@@ -232,7 +265,8 @@ test.describe("hover and keyboard", () => {
     const bg = await css(tip, "background-color");
     expect(bg).toBe(await css(page.locator('[data-fixture="line"]'), "background-color"));
     expect(bg).not.toBe("rgba(0, 0, 0, 0)");
-    expect(await css(tip, "position")).toBe("absolute");
+    // It takes no room: the row that places it is out of the flow.
+    expect(await css(c.locator(".vane-chart-tip"), "position")).toBe("absolute");
   });
 });
 

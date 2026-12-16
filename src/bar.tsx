@@ -206,6 +206,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
           x={horizontal ? Math.min(rowEnd(a), 96) : center(a)}
           y={horizontal ? center(a) : 0}
           middle={horizontal}
+          gap={horizontal ? `${(g.barMax * lanes + GAP * (lanes - 1)) / 2 + 6}px` : undefined}
           title={title(a)}
           rows={rowsAt(a, kind)}
           content={contentAt(a)}
