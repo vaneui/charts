@@ -1,4 +1,4 @@
-import { box, chart, css, expect, pixels, rgbOf, test } from "./base";
+import { box, chart, css, elementPixels, expect, pixels, rgbOf, test } from "./base";
 
 // Colours the palette promises: slot 1 in light and dark, and a seed that replaces it.
 const BLUE_LIGHT = "rgb(21, 93, 252)";
@@ -43,10 +43,9 @@ test.describe("colours", () => {
         return (x + 0.05) / (y + 0.05);
       };
       const card = page.locator('[data-fixture="tints"]');
-      await card.scrollIntoViewIfNeeded();
+      const shot = await elementPixels(card);
       const frame = await box(card);
-      const shot = await pixels(page, frame);
-      const at = (x: number, y: number) => shot[Math.round(y - frame.y) * Math.round(frame.width) + Math.round(x - frame.x)];
+      const at = (x: number, y: number) => shot.data[Math.round(y - frame.y) * shot.width + Math.round(x - frame.x)];
       const surface = at(frame.x + frame.width - 12, frame.y + 12);
       const marks = [
         ["dimmed bars", card.locator('[data-testid="tints-highlight"] .vane-chart-bar[data-dim]')],

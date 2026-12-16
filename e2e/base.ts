@@ -29,7 +29,21 @@ export async function box(locator: Locator) {
 
 /** The colours of a page area, one [r, g, b] per pixel, read from a screenshot of it. */
 export async function pixels(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<number[][]> {
-  const png = await page.screenshot({ clip });
+  return decodePng(page, await page.screenshot({ clip }));
+}
+
+/**
+ * The colours of an element, from a screenshot of the element itself, with the image's width. Use it
+ * for an element further down the page: after a scroll, WebKit reads a clipped page screenshot from
+ * another area than the one the element's box names.
+ */
+export async function elementPixels(locator: Locator): Promise<{ width: number; data: number[][] }> {
+  const png = await locator.screenshot();
+  const width = png.readUInt32BE(16);
+  return { width, data: await decodePng(locator.page(), png) };
+}
+
+async function decodePng(page: Page, png: Buffer): Promise<number[][]> {
   return page.evaluate(async (data) => {
     const img = new Image();
     img.src = `data:image/png;base64,${data}`;
