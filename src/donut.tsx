@@ -1,10 +1,10 @@
 "use client";
-import { forwardRef } from "react";
+import { forwardRef, useId } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, ReactNode, RefAttributes } from "react";
 import { Col, Row, Text } from "@vaneui/ui";
 import type { ChartBaseProps, ChartColor, ChartRenderTooltip, ChartValue } from "./core";
-import { APPEARANCES, GEOMETRY, SIZES, chartStrings, domProps, formatter, listNames, pick, seriesColor } from "./core";
-import { DataTable, Key, Tooltip } from "./frame";
+import { APPEARANCES, GEOMETRY, SIZES, chartStrings, cssId, domProps, formatter, listNames, patternOf, pick, seriesColor } from "./core";
+import { DataTable, Hatches, Key, Tooltip } from "./frame";
 import { useExplore } from "./explore";
 
 export interface DonutChartPart {
@@ -70,6 +70,9 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
   const colors = parts.map((d, i) => seriesColor(d.color, i, parts.length, base, !!p.monochrome));
   const label = p["aria-label"] ?? (parts.length ? `${listNames(parts.map((d) => d.label))}: share of the total` : strings.noData);
   const legend = !p.noLegend;
+  const id = cssId(useId());
+  // In forced colours a segment draws with its hatch, which a stroke takes from an SVG pattern.
+  const hatch = (i: number) => (patternOf(i) ? `url(#${id}-p${patternOf(i)})` : undefined);
 
   let start = 0;
   const segments = parts.map((d) => {
@@ -117,7 +120,7 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
         middle
         gap={`${T / 2 + 4}px`}
         title={parts[a].label}
-        rows={[{ label: share(parts[a].value), value: format(parts[a].value), color: colors[a], kind: "square" }]}
+        rows={[{ label: share(parts[a].value), value: format(parts[a].value), color: colors[a], kind: "square", pattern: a }]}
         content={
           p.renderTooltip
             ? p.renderTooltip({
@@ -144,18 +147,20 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
         <div {...explore.plotProps} className="vane-chart-ring" style={{ width: D, height: D }}>
           <svg width={D} height={D} viewBox={`0 0 ${D} ${D}`} aria-hidden="true" focusable="false">
             {parts.length === 0 && <circle className="vane-chart-ring-track" cx={D / 2} cy={D / 2} r={R} fill="none" strokeWidth={T} />}
+            {parts.length > 1 && <Hatches id={id} turn={90} />}
             <g transform={`rotate(-90 ${D / 2} ${D / 2})`}>
               {parts.map((d, i) => (
                 <circle
                   key={`${d.label}-${i}`}
                   className="vane-chart-segment"
+                  data-pattern={patternOf(i)}
                   data-active={a === i ? "" : undefined}
                   data-dim={a != null && a !== i ? "" : undefined}
                   cx={D / 2}
                   cy={D / 2}
                   r={R}
                   fill="none"
-                  style={{ stroke: colors[i] }}
+                  style={{ stroke: colors[i], "--vane-chart-hatch": hatch(i) } as CSSProperties}
                   strokeWidth={a === i ? T + 4 : T}
                   strokeDasharray={`${Math.max(0.001, segments[i].length - gap)} ${C}`}
                   strokeDashoffset={-segments[i].offset}
@@ -186,7 +191,7 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
                 data-selectable={p.onValueClick ? "" : undefined}
               >
                 <Row xs minW0>
-                  <Key color={colors[i]} kind="square" />
+                  <Key color={colors[i]} kind="square" pattern={i} />
                   <Text tag="span" sm truncate>
                     {d.label}
                   </Text>

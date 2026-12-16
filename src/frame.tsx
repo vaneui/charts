@@ -3,13 +3,58 @@
 import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
 import { Card, Row, Text } from "@vaneui/ui";
 import type { ChartColor, ChartSize, XValue } from "./core";
-import { GEOMETRY, seriesColor, tint } from "./core";
+import { GEOMETRY, patternOf, seriesColor, tint } from "./core";
 
-export type KeyKind = "line" | "dash" | "square";
+/** `area` and `point` draw a square like `square`; in forced colours they take the pattern of an area's line and a point's shape. */
+export type KeyKind = "line" | "dash" | "square" | "area" | "point";
 
-/** A small mark that names a series: a line for lines, a square for bars, areas and parts. */
-export function Key({ color, kind }: { color: string; kind: KeyKind }) {
-  return <span className="vane-chart-key" data-kind={kind} style={{ "--vane-chart-key": color } as CSSProperties} aria-hidden="true" />;
+/**
+ * A small mark that names a series: a line for lines, a square for bars, areas, points and parts.
+ * `pattern` is the series' place in the chart: in forced colours, where every mark takes the same
+ * ink, it picks the dash, hatch or shape that tells the series apart, and the key draws the same.
+ */
+export function Key({ color, kind, pattern }: { color: string; kind: KeyKind; pattern?: number }) {
+  return (
+    <span
+      className="vane-chart-key"
+      data-kind={kind}
+      data-pattern={patternOf(pattern)}
+      style={{ "--vane-chart-key": color } as CSSProperties}
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * The hatches of patterns 1 to 7 for SVG marks that cannot take a CSS background (donut
+ * segments), as `<pattern>`s named `${id}-p1` to `${id}-p7`. They match the hatches `charts.css`
+ * gives bars and keys in forced colours, and are used only there.
+ */
+export function Hatches({ id, turn = 0 }: { id: string; /** Degrees that undo a rotation of the marks that use them */ turn?: number }) {
+  const tile = (n: number, children: ReactNode, rotate = 0) => (
+    <pattern key={n} id={`${id}-p${n}`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform={rotate + turn ? `rotate(${rotate + turn})` : undefined}>
+      <rect className="vane-chart-hatch-paper" width="4" height="4" />
+      {children}
+    </pattern>
+  );
+  return (
+    <defs>
+      {tile(1, <rect className="vane-chart-hatch-ink" width="1.5" height="4" />, -45)}
+      {tile(2, <rect className="vane-chart-hatch-ink" width="1.5" height="4" />, 45)}
+      {tile(
+        3,
+        <>
+          <rect className="vane-chart-hatch-ink" width="1" height="4" />
+          <rect className="vane-chart-hatch-ink" width="4" height="1" />
+        </>,
+        45,
+      )}
+      {tile(4, <rect className="vane-chart-hatch-ink" width="4" height="1.5" />)}
+      {tile(5, <circle className="vane-chart-hatch-ink" cx="2" cy="2" r="1.2" />)}
+      {tile(6, <rect className="vane-chart-hatch-ink" width="1.5" height="4" />)}
+      {tile(7, <path className="vane-chart-hatch-ink" d="M0 0h2v2H0zM2 2h2v2H2z" />)}
+    </defs>
+  );
 }
 
 export interface LegendItem {
@@ -18,6 +63,8 @@ export interface LegendItem {
   label: string;
   color: string;
   kind: KeyKind;
+  /** The series' place, for its forced-colours pattern */
+  pattern?: number;
   /** A series switched off in a toggling legend */
   hidden?: boolean;
 }
@@ -41,7 +88,7 @@ export function Legend({ items, onToggle, label }: { items: LegendItem[]; onTogg
             data-hidden={item.hidden ? "" : undefined}
             onClick={() => onToggle(item.key ?? item.label)}
           >
-            <Key color={item.color} kind={item.kind} />
+            <Key color={item.color} kind={item.kind} pattern={item.pattern} />
             <Text tag="span" xs secondary>
               {item.label}
             </Text>
@@ -53,7 +100,7 @@ export function Legend({ items, onToggle, label }: { items: LegendItem[]; onTogg
     <Row sm flexWrap className="vane-chart-legend" aria-hidden="true">
       {items.map((item) => (
         <Row xs key={item.key ?? item.label} className="vane-chart-legend-item">
-          <Key color={item.color} kind={item.kind} />
+          <Key color={item.color} kind={item.kind} pattern={item.pattern} />
           <Text tag="span" xs secondary>
             {item.label}
           </Text>
@@ -69,6 +116,8 @@ export interface TooltipRow {
   /** The key's colour; an empty string draws no key (a row about the same mark as the one above) */
   color: string;
   kind: KeyKind;
+  /** The series' place, for its forced-colours pattern */
+  pattern?: number;
 }
 
 /**
@@ -122,7 +171,7 @@ export function Tooltip({
             {rows.map((row) => (
               <Row key={row.label} sm justifyBetween>
                 <Row xs>
-                  {row.color && <Key color={row.color} kind={row.kind} />}
+                  {row.color && <Key color={row.color} kind={row.kind} pattern={row.pattern} />}
                   <Text tag="span" xs secondary>
                     {row.label}
                   </Text>

@@ -3,7 +3,7 @@ import { forwardRef } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, RefAttributes } from "react";
 import { Col, Row, Text } from "@vaneui/ui";
 import type { ChartBaseProps, ChartColor, ChartRenderTooltip, ChartShapeProps, ChartValue } from "./core";
-import { APPEARANCES, SHAPES, SIZES, chartStrings, domProps, formatter, listNames, pick, seriesColor } from "./core";
+import { APPEARANCES, SHAPES, SIZES, chartStrings, domProps, formatter, listNames, patternOf, pick, seriesColor } from "./core";
 import { DataTable, Key, Tooltip } from "./frame";
 import { useExplore } from "./explore";
 
@@ -97,7 +97,7 @@ export const SegmentedBar = forwardRef<HTMLElement, SegmentedBarProps>(function 
         y={50}
         middle
         title={parts[a].label}
-        rows={[{ label: share(parts[a].value), value: format(parts[a].value), color: colors[a], kind: "square" }]}
+        rows={[{ label: share(parts[a].value), value: format(parts[a].value), color: colors[a], kind: "square", pattern: a }]}
         content={
           p.renderTooltip
             ? p.renderTooltip({
@@ -139,6 +139,7 @@ export const SegmentedBar = forwardRef<HTMLElement, SegmentedBarProps>(function 
               <span
                 key={`${d.label}-${i}`}
                 className="vane-chart-split-part"
+                data-pattern={patternOf(i)}
                 {...state(i)}
                 style={{ flexGrow: d.value, background: colors[i] }}
                 aria-hidden="true"
@@ -152,7 +153,7 @@ export const SegmentedBar = forwardRef<HTMLElement, SegmentedBarProps>(function 
           <Row sm flexWrap tag="ul" className="vane-chart-split-keys" aria-hidden="true" onPointerLeave={() => explore.point(null)}>
             {parts.map((d, i) => (
               <Row key={`${d.label}-${i}`} xs tag="li" className="vane-chart-part" {...legendItem(i)}>
-                <Key color={colors[i]} kind="square" />
+                <Key color={colors[i]} kind="square" pattern={i} />
                 <Text tag="span" sm>
                   {d.label}
                 </Text>
@@ -168,7 +169,7 @@ export const SegmentedBar = forwardRef<HTMLElement, SegmentedBarProps>(function 
             {parts.map((d, i) => (
               <Row key={`${d.label}-${i}`} tag="li" justifyBetween className="vane-chart-part" {...legendItem(i)}>
                 <Row xs minW0>
-                  <Key color={colors[i]} kind="square" />
+                  <Key color={colors[i]} kind="square" pattern={i} />
                   <Text tag="span" sm truncate>
                     {d.label}
                   </Text>

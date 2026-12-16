@@ -232,7 +232,7 @@ Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper swi
 - A toggling legend is a group of buttons with `aria-pressed`, at least 24px tall.
 - Hover and keyboard show one card with every series at that point. A tap on a touch screen shows it until the chart loses focus. The card stays inside the chart at any width.
 - With `onValueClick`, Enter and Space pick the active value, and a bar list's rows are buttons.
-- In Windows high contrast (`forced-colors`) the marks take the system text colour, and with reduced motion nothing animates, `animate` included.
+- In Windows high contrast (`forced-colors`) the marks take the system text colour, and each series keeps a pattern of its own, drawn the same in its key: a dash pattern for lines, a hatch for bars, parts and donut segments, a shape for scatter points. With reduced motion nothing animates, `animate` included.
 - Identity is never colour alone: two series or more get a legend, and a dashed series draws as a dashed line.
 
 ## Development

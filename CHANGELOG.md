@@ -22,6 +22,13 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   the bars and line ends under it. It now has no box: a thin halo in the card colour keeps the
   text readable and the marks show between the letters. In forced colours, where browsers draw no
   text shadows, it keeps its box.
+- In forced colours (Windows high contrast) the series stay apart. Every mark took the system
+  text colour, so the lines of a multi-series chart, the parts of a stacked bar, the segments of a
+  donut and the groups of a scatter chart were the same ink, and so were their keys in the legend
+  and the hover card; a segmented bar kept its colours while its keys turned to ink. Each series
+  now keeps a pattern by its place in the chart: a dash pattern for lines (a `dashed` series keeps
+  its dashes), a hatch for bars, segmented-bar parts and donut segments, and a shape for scatter
+  points (circle, square, diamond, filled, hollow or hatched). The keys draw the same pattern.
 
 ## 0.2.0
 

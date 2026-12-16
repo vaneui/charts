@@ -330,6 +330,13 @@ export function seriesColor(color: ChartColor | undefined, index: number, count:
   return `var(--chart-${(index % 8) + 1})`;
 }
 
+/**
+ * The forced-colours pattern of series `index`: one of 8, like the palette slots. Forced colours
+ * draw every mark in the same ink, so series are told apart by a dash (lines), a hatch (bars,
+ * parts, donut segments) or a shape (points), set in `charts.css` per `data-pattern`.
+ */
+export const patternOf = (index: number | undefined): number | undefined => (index == null ? undefined : index % 8);
+
 /** A function that writes a value with the chart's format and locale. */
 export function formatter(format: ChartFormat | undefined, locale = "en-US"): (value: number) => string {
   if (typeof format === "function") return format;

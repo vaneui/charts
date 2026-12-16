@@ -2,7 +2,7 @@
 import { forwardRef } from "react";
 import type { CSSProperties, ReactElement, Ref, RefAttributes } from "react";
 import type { ChartCurveProps, ChartShapeProps, XValue } from "./core";
-import { CURVES, SHAPES, domProps, linePath, linearScale, pick, runs, tickFormatter, tint, valueRange } from "./core";
+import { CURVES, SHAPES, domProps, linePath, linearScale, patternOf, pick, runs, tickFormatter, tint, valueRange } from "./core";
 import type { CartesianProps } from "./cartesian";
 import { cartesianBase, categoryLabels } from "./cartesian";
 import { Frame, GridLines, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
@@ -142,6 +142,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
           key={`${i}-${s.key}`}
           className="vane-chart-bar"
           data-series={p.onValueClick ? s.key : undefined}
+          data-pattern={patternOf(s.index)}
           data-dim={dim ? "" : undefined}
           data-grow={grow}
           style={style}
@@ -158,6 +159,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
           <path
             key={`${s.key}-${ri}`}
             className="vane-chart-line"
+            data-pattern={s.dashed ? undefined : patternOf(s.index)}
             d={linePath(run.points, curve)}
             fill="none"
             style={{ stroke: s.color }}

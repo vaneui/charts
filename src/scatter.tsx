@@ -12,6 +12,7 @@ import {
   humanize,
   linearScale,
   logScale,
+  patternOf,
   pick,
   seriesColor,
   tickFormatter,
@@ -107,6 +108,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
   });
   const groupNames = p.group ? [...new Set(all.map((d) => d.group))] : [""];
   const colorOf = new Map(groupNames.map((name, i) => [name, seriesColor(undefined, i, groupNames.length, base, !!p.monochrome)]));
+  const patternOfGroup = new Map(groupNames.map((name, i) => [name, patternOf(i)]));
   const points = all.filter((d) => !hidden.has(d.group)).sort((a, b) => a.x - b.x || a.y - b.y);
 
   const yName = humanize(p.y);
@@ -140,11 +142,12 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
 
   const rowsOf = (d: (typeof points)[number]): TooltipRow[] => {
     const color = colorOf.get(d.group) ?? "";
+    const pattern = patternOfGroup.get(d.group);
     const out: TooltipRow[] = [
-      { label: xName, value: xFormat(d.x), color, kind: "square" },
-      { label: yName, value: format(d.y), color, kind: "square" },
+      { label: xName, value: xFormat(d.x), color, kind: "point", pattern },
+      { label: yName, value: format(d.y), color, kind: "point", pattern },
     ];
-    if (p.size && d.s != null) out.push({ label: sizeName, value: format(d.s), color, kind: "square" });
+    if (p.size && d.s != null) out.push({ label: sizeName, value: format(d.s), color, kind: "point", pattern });
     return out;
   };
   const label = p["aria-label"] ?? (all.length ? `${yName} by ${xName.toLowerCase()}` : strings.noData);
@@ -195,6 +198,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
           <span
             key={d.index}
             className="vane-chart-point"
+            data-pattern={patternOfGroup.get(d.group)}
             data-active={active === d ? "" : undefined}
             data-dim={active != null && active !== d ? "" : undefined}
             style={
@@ -280,7 +284,7 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
       legend={
         showLegend ? (
           <Legend
-            items={groupNames.map((name) => ({ key: name, label: name, color: colorOf.get(name) ?? "", kind: "square", hidden: hidden.has(name) }))}
+            items={groupNames.map((name) => ({ key: name, label: name, color: colorOf.get(name) ?? "", kind: "point", pattern: patternOfGroup.get(name), hidden: hidden.has(name) }))}
             onToggle={p.legendToggle ? toggle : undefined}
             label={strings.series}
           />

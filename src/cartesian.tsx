@@ -74,6 +74,8 @@ export interface NormalSeries {
   label: string;
   color: string;
   dashed: boolean;
+  /** The series' place among all series, hidden ones included, for its forced-colours pattern */
+  index: number;
   values: (number | null)[];
 }
 
@@ -89,6 +91,7 @@ export function normalizeSeries(data: readonly Row[], x: string, series: readonl
       key: o.key,
       label: o.label ?? humanize(o.key),
       dashed: !!o.dashed,
+      index: i,
       color: seriesColor(o.color, i, keys.length, base, monochrome),
       values: data.map((row) => toNumber(row[o.key])),
     };
@@ -139,14 +142,16 @@ export function cartesianBase(p: CartesianProps<Row>, hidden: ReadonlySet<string
   const legend = (kind: (s: NormalSeries) => KeyKind) =>
     showLegend ? (
       <Legend
-        items={series.map((s) => ({ key: s.key, label: s.label, color: s.color, kind: s.dashed ? "dash" : kind(s), hidden: hidden.has(s.key) }))}
+        items={series.map((s) => ({ key: s.key, label: s.label, color: s.color, kind: s.dashed ? "dash" : kind(s), pattern: s.index, hidden: hidden.has(s.key) }))}
         onToggle={p.legendToggle ? toggle : undefined}
         label={strings.series}
       />
     ) : undefined;
 
   const rowsAt = (i: number, kind: (s: NormalSeries) => KeyKind): TooltipRow[] =>
-    shown.filter((s) => s.values[i] != null).map((s) => ({ label: s.label, value: format(s.values[i] as number), color: s.color, kind: s.dashed ? "dash" : kind(s) }));
+    shown
+      .filter((s) => s.values[i] != null)
+      .map((s) => ({ label: s.label, value: format(s.values[i] as number), color: s.color, kind: s.dashed ? "dash" : kind(s), pattern: s.index }));
   const contentAt = (i: number) =>
     p.renderTooltip
       ? p.renderTooltip({

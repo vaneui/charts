@@ -3,7 +3,7 @@
 import { useId } from "react";
 import type { CSSProperties, Ref } from "react";
 import type { ChartCurveProps, Point, XValue } from "./core";
-import { CURVES, cssId, domProps, linePath, linearScale, logScale, pick, pt, runs, tickFormatter, toTime, valueRange } from "./core";
+import { CURVES, cssId, domProps, linePath, patternOf, linearScale, logScale, pick, pt, runs, tickFormatter, toTime, valueRange } from "./core";
 import type { CartesianProps } from "./cartesian";
 import { cartesianBase, categoryLabels, thinOf } from "./cartesian";
 import { Frame, GridLines, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
@@ -34,7 +34,7 @@ export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref
   const n = p.data.length;
   const stacked = area && !!p.stacked;
   const log = !area && !!p.logScale;
-  const kind = () => (area ? ("square" as const) : ("line" as const));
+  const kind = () => (area ? ("area" as const) : ("line" as const));
 
   // The x positions: even steps for categories, proportional to the time on a time axis.
   const t0 = times ? Math.min(...times) : 0;
@@ -115,6 +115,7 @@ export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref
           <path
             key={`${s.key}-line-${ri}`}
             className="vane-chart-line"
+            data-pattern={s.dashed ? undefined : patternOf(s.index)}
             d={linePath(run.points, curve)}
             fill="none"
             style={{ stroke: s.color }}
