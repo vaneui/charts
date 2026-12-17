@@ -67,6 +67,57 @@ test.describe("colours", () => {
     });
   }
 
+  // WCAG 1.4.11 asks 3:1 against the card for marks a reader needs. Every chart also has a data
+  // table, its legend names each series, and forced colours give each one a pattern, so a fainter
+  // slot is not the only way to read a chart; it is still kept from getting fainter unnoticed.
+  // Light slots 2, 3 and 4 and the warning colour are under 3:1 on a white card (palette order
+  // checked for colour-blind separation), pinned at their measured values.
+  const KNOWN_LOW_MARK_CONTRAST: Record<string, number> = {
+    "light --chart-2": 2.89,
+    "light --chart-3": 2.42,
+    "light --chart-4": 2.13,
+    "light --chart-warning": 2.13,
+  };
+  for (const theme of ["light", "dark"]) {
+    test(`every palette slot and status colour stands out from the card in ${theme}`, async ({ page, open }) => {
+      await open(theme === "dark" ? "?theme=dark" : "");
+      const tokens = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--chart-${n}`).concat(["--chart-success", "--chart-danger", "--chart-warning", "--chart-info", "--chart-muted"]);
+      const measured = await chart(page, "line").evaluate((root, names) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+        const rgb = (color: string) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        };
+        const luminance = ([r, g, b]: number[]) => {
+          const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+        };
+        const ratio = (a: number[], b: number[]) => {
+          const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+          return (x + 0.05) / (y + 0.05);
+        };
+        const card = rgb(getComputedStyle(root.closest(".vane-card")!).backgroundColor);
+        const out: Record<string, number> = {};
+        for (const name of names) {
+          const probe = document.createElement("span");
+          probe.style.color = `var(${name})`;
+          root.append(probe);
+          out[name] = Math.round(ratio(rgb(getComputedStyle(probe).color), card) * 100) / 100;
+          probe.remove();
+        }
+        return out;
+      }, tokens);
+      const tooFaint = Object.entries(measured)
+        .filter(([name, value]) => value < (KNOWN_LOW_MARK_CONTRAST[`${theme} ${name}`] ?? 3) - 0.05)
+        .map(([name, value]) => `${name}: ${value}`);
+      expect(tooFaint).toEqual([]);
+    });
+  }
+
   test("an accent seed replaces slot 1", async ({ page, open }) => {
     await open("?seed=%237c3aed");
     expect(await css(chart(page, "line").locator(".vane-chart-line"), "stroke")).toBe("rgb(124, 58, 237)");
