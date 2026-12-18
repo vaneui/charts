@@ -363,6 +363,8 @@ export function ReferenceLines({ lines, pos, format, vertical = false }: { lines
     <>
       {lines.map((line, i) => {
         const p = pos(line.y);
+        // a value the axis has no place for (zero or below on a log scale) draws no line
+        if (!Number.isFinite(p)) return null;
         return (
           <div key={i} className="vane-chart-ref" data-vertical={vertical ? "" : undefined} style={vertical ? { left: `${p}%` } : { top: `${p}%` }}>
             <Text tag="span" xs secondary className="vane-chart-ref-label">

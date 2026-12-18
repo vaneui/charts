@@ -114,11 +114,11 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `renderTooltip` | all but gauge, sparkline and bar list | Your own content in the hover card (see below) |
 | `monochrome` | line, area, bar, combo, scatter, donut, segmented bar | Steps of the appearance instead of the palette, strongest first, each at 3:1 or more on the card |
 | `animate` | all | The marks grow or draw in when the chart first shows. CSS only, and off with reduced motion |
-| `format` | all but status tracker | `Intl.NumberFormat` options, or a function from number to text |
+| `format` | all but status tracker | `Intl.NumberFormat` options, or a function from number to text. By default two decimals, and two significant digits below 0.01 (0.00004, not 0). Axis labels get the decimals that keep every tick apart unless the options set digits |
 | `xFormat` `sizeFormat` | scatter | How the x values and the `size` values are written, like `format`, which writes the y values. Sizes are plain numbers by default |
 | `locale` | all but status tracker | The locale of the numbers; `en-US` by default, so server and client agree |
 | `height` | all but donut, segmented bar, gauge and bar list | Plot height in px instead of the size's |
-| `referenceLines` | line, area, bar, combo, scatter | Dashed lines at a value: `[{ y: 160, label: "Target" }]` |
+| `referenceLines` | line, area, bar, combo, scatter | Dashed lines at a value: `[{ y: 160, label: "Target" }]`. On a log scale a line at zero or below is left out |
 | `referenceRanges` | line, area, bar, combo, scatter | Shaded bands between two values or two x values (see below) |
 | `min` `max` | line, area, bar, combo, scatter, heatmap, gauge, sparkline | The ends of the value axis (a heatmap's colour scale, a gauge's arc). The axis still reaches every value, so data is never cut off; a bar chart keeps zero |
 | `onValueClick` | all but gauge and sparkline | Makes the values pickable by click, tap, Enter or Space (see below) |
@@ -234,7 +234,7 @@ A printed chart keeps its colours: the charts set `print-color-adjust: exact`, b
 ## Accessibility
 
 - Every chart carries a visually hidden table of its data, with a caption, for screen readers.
-- An interactive chart is one tab stop (`role="application"`) with a name and a hint. The arrow keys move between the points (up and down move a row in a heatmap), Home and End jump to the ends, Escape hides the values, and a live region reads each point.
+- An interactive chart is one tab stop (`role="application"`) with a name and a hint. The arrow keys move between the points, Home and End jump to the ends, Escape hides the values, and a live region reads each point. A heatmap is a grid: up and down move a row, left and right stop at the ends of the row, Home and End go to the ends of the row, and Control+Home and Control+End to the first and last cell. With every series hidden through the legend, the plot is a picture, not a tab stop.
 - A gauge is a `meter` with its value, minimum and maximum; give it an `aria-label` that says what it measures.
 - A toggling legend is a group of buttons with `aria-pressed`, at least 24px tall.
 - Hover and keyboard show one card with every series at that point. A tap on a touch screen shows it until the chart loses focus. The card stays inside the chart at any width.

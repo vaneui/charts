@@ -102,26 +102,31 @@ export function useExplore(options: ExploreOptions): Explore {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const from = current.current ?? last.current;
     let next: number | null | undefined;
-    // In a grid, up and down move a row; elsewhere every arrow moves one point.
+    // In a grid, up and down move a row, left and right stop at the ends of the row, and Home and End
+    // go to the ends of the row (with Control, to the first and last cell); elsewhere every arrow
+    // moves one point.
     const rowStep = columns && columns > 0 ? columns : 1;
+    const grid = rowStep > 1;
+    const rowStart = from - (from % rowStep);
+    const corner = e.ctrlKey || e.metaKey;
     switch (e.key) {
       case "ArrowRight":
-        next = current.current == null ? from : wrap ? (from + 1) % count : from + 1;
+        next = current.current == null ? from : wrap ? (from + 1) % count : grid && (from + 1) % rowStep === 0 ? from : from + 1;
         break;
       case "ArrowDown":
         next = current.current == null ? from : wrap && rowStep === 1 ? (from + 1) % count : from + rowStep < count ? from + rowStep : from;
         break;
       case "ArrowLeft":
-        next = current.current == null ? from : wrap ? (from - 1 + count) % count : from - 1;
+        next = current.current == null ? from : wrap ? (from - 1 + count) % count : grid && from % rowStep === 0 ? from : from - 1;
         break;
       case "ArrowUp":
         next = current.current == null ? from : wrap && rowStep === 1 ? (from - 1 + count) % count : from - rowStep >= 0 ? from - rowStep : from;
         break;
       case "Home":
-        next = 0;
+        next = grid && !corner ? rowStart : 0;
         break;
       case "End":
-        next = count - 1;
+        next = grid && !corner ? Math.min(count - 1, rowStart + rowStep - 1) : count - 1;
         break;
       case "Escape":
         if (current.current == null) return;

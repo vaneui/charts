@@ -354,14 +354,39 @@ export const patternOf = (index: number | undefined): number | undefined => (ind
 export function formatter(format: ChartFormat | undefined, locale = "en-US"): (value: number) => string {
   if (typeof format === "function") return format;
   const nf = new Intl.NumberFormat(locale, format ?? { maximumFractionDigits: 2 });
-  return (value) => nf.format(value);
+  if (format) return (value) => nf.format(value);
+  // Two decimals by default; a value too small for them keeps two significant digits, not "0".
+  const small = new Intl.NumberFormat(locale, { maximumSignificantDigits: 2 });
+  return (value) => (value !== 0 && Math.abs(value) < 0.01 ? small.format(value) : nf.format(value));
 }
 
-/** Axis labels: compact from 10,000 up, unless the format says otherwise. */
-export function tickFormatter(format: ChartFormat | undefined, locale: string | undefined, largest: number): (value: number) => string {
+const DIGIT_OPTIONS = ["minimumFractionDigits", "maximumFractionDigits", "minimumSignificantDigits", "maximumSignificantDigits"] as const;
+
+/**
+ * Axis labels: compact from 10,000 up, unless the format says otherwise. Two ticks never read the
+ * same: when the format rounds them together (0.0000004 and 0.0000005 to "0", 100,100 and 100,200
+ * to "100K") and sets no digits of its own, the labels get as many decimals as they need.
+ * `ticks` is every tick, or the largest one.
+ */
+export function tickFormatter(format: ChartFormat | undefined, locale: string | undefined, ticks: number | readonly number[]): (value: number) => string {
   if (typeof format === "function") return format;
-  if (Math.abs(largest) >= 10000 && !format?.notation) return formatter({ ...format, notation: "compact" }, locale);
-  return formatter(format, locale);
+  const values = typeof ticks === "number" ? [ticks] : ticks;
+  const largest = Math.max(0, ...values.map((v) => Math.abs(v)));
+  const options: Intl.NumberFormatOptions | undefined = largest >= 10000 && !format?.notation ? { ...format, notation: "compact" } : format;
+  const first = formatter(options, locale);
+  const apart = (f: (value: number) => string) => new Set(values.map(f)).size === new Set(values).size;
+  if (values.length < 2 || apart(first) || DIGIT_OPTIONS.some((key) => format?.[key] != null)) return first;
+  for (let digits = 0; digits <= 20; digits++) {
+    let f: (value: number) => string;
+    try {
+      f = formatter({ ...options, maximumFractionDigits: digits }, locale);
+    } catch {
+      // fewer than the style's own minimum (a currency's cents)
+      continue;
+    }
+    if (apart(f)) return f;
+  }
+  return first;
 }
 
 /** Round axis values from the top down that cover `min` to `max`, about `count` of them. */
@@ -381,7 +406,8 @@ export function niceTicks(min: number, max: number, count: number): number[] {
   const lo = Math.floor(min / step + 1e-9) * step;
   const hi = Math.ceil(max / step - 1e-9) * step;
   const ticks: number[] = [];
-  for (let v = hi; v >= lo - step / 2; v -= step) ticks.push(Math.round(v * 1e6) / 1e6 || 0);
+  // 12 significant digits drop the float error of the steps at any scale, millionths included
+  for (let v = hi; v >= lo - step / 2; v -= step) ticks.push(Number(v.toPrecision(12)) || 0);
   return ticks.length > 1 ? ticks : [hi + step, lo];
 }
 

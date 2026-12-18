@@ -364,11 +364,16 @@ test.describe("hover and keyboard", () => {
     for (const id of ["phone-line", "phone-bar", "phone-horizontal", "phone-scatter", "phone-funnel", "phone-heatmap", "phone-tracker", "phone-donut", "phone-split"]) {
       const plot = chart(page, id).locator('[role="application"]');
       await plot.focus();
-      await page.keyboard.press("Home");
-      // Every point, one arrow press at a time; the longest chart (the tracker) has 30.
-      for (let i = 0; i < 30; i++) {
-        await inside(id);
-        await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Control+Home");
+      // Every point, one arrow press at a time; the longest chart (the tracker) has 30. The arrows
+      // stop at the end of a heatmap's row, so its rows are walked one by one (3 of 8 cells).
+      for (let row = 0; row < (id === "phone-heatmap" ? 3 : 1); row++) {
+        for (let i = 0; i < (id === "phone-heatmap" ? 8 : 30); i++) {
+          await inside(id);
+          await page.keyboard.press("ArrowRight");
+        }
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Home");
       }
       await page.keyboard.press("Escape");
     }

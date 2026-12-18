@@ -33,7 +33,7 @@ type Row = Record<string, unknown>;
  */
 export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boolean }, ref: Ref<HTMLElement>, lineKeys?: ReadonlySet<string>) {
   const [hidden, toggle] = useHidden();
-  const { size, g, series, shown, format, label, legend, table, title, category, xIndex, rowsAt, contentAt, exploreText } = cartesianBase(p, hidden, toggle);
+  const { size, g, shown, format, label, legend, table, title, category, xIndex, rowsAt, contentAt, exploreText } = cartesianBase(p, hidden, toggle);
   const shape = pick(p, SHAPES, "rounded");
   const curve = pick(p, CURVES, "curveSmooth");
   const isLine = (key: string) => !!lineKeys?.has(key);
@@ -64,7 +64,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
   // Bars always start at zero; `min` and `max` push the axis further out.
   const scale = linearScale(...valueRange(Math.min(0, ...values, ...refs), Math.max(0, ...values, ...refs), p), horizontal ? Math.max(3, g.ticks - 2) : g.ticks);
   const ticks = scale.ticks;
-  const tickText = tickFormatter(p.format, p.locale, Math.max(Math.abs(ticks[0]), Math.abs(ticks[ticks.length - 1])));
+  const tickText = tickFormatter(p.format, p.locale, ticks);
   // The value axis: from the top of a vertical plot, from the start of a horizontal one.
   const valuePos = (v: number) => (horizontal ? 100 - scale.pos(v) : scale.pos(v));
   const slot = n ? 100 / n : 100;
@@ -79,7 +79,8 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
     positions,
     axis: horizontal ? "y" : "x",
     label,
-    enabled: !p.noTooltip && series.length > 0,
+    // with every series hidden there is nothing to read: the plot is a picture, not a tab stop
+    enabled: !p.noTooltip && shown.length > 0,
     describe: (i) => describeRows(title(i), rowsAt(i, kind)),
     ...exploreText,
   });

@@ -28,7 +28,7 @@ type Row = Record<string, unknown>;
 
 export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref: Ref<HTMLElement>, area: boolean) {
   const [hidden, toggle] = useHidden();
-  const { size, g, series, shown, format, label, legend, table, title, category, times, time, xIndex, rowsAt, contentAt, exploreText } = cartesianBase(p, hidden, toggle);
+  const { size, g, shown, format, label, legend, table, title, category, times, time, xIndex, rowsAt, contentAt, exploreText } = cartesianBase(p, hidden, toggle);
   const curve = pick(p, CURVES, "curveSmooth");
   const id = cssId(useId());
   const n = p.data.length;
@@ -51,11 +51,15 @@ export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref
   const values = [...all, ...refs];
   const lo = values.length ? Math.min(...values) : 0;
   const hi = values.length ? Math.max(...values) : 1;
-  // Areas start at zero; lines get a little room above and below, unless `min` or `max` is set.
+  // Areas start at zero; lines get a little room above and below, unless `min` or `max` is set. The
+  // room never crosses zero, as on a scatter chart: counts that start at 0 keep 0 as their lowest tick.
   const pad = area ? 0 : (hi - lo) * 0.05;
-  const scale = log ? logScale(...valueRange(lo, hi, p)) : linearScale(...valueRange(area ? Math.min(0, lo) : lo, hi, p, pad), g.ticks);
+  const [vlo, vhi] = valueRange(area ? Math.min(0, lo) : lo, hi, p, pad);
+  const scale = log
+    ? logScale(...valueRange(lo, hi, p))
+    : linearScale(p.min == null && lo >= 0 ? Math.max(0, vlo) : vlo, p.max == null && hi <= 0 ? Math.min(0, vhi) : vhi, g.ticks);
   const ticks = scale.ticks;
-  const tickText = tickFormatter(p.format, p.locale, Math.max(Math.abs(ticks[0]), Math.abs(ticks[ticks.length - 1])));
+  const tickText = tickFormatter(p.format, p.locale, ticks);
   const y = scale.pos;
   const baseline = y(log ? ticks[ticks.length - 1] : Math.min(ticks[0], Math.max(ticks[ticks.length - 1], 0)));
 
@@ -65,7 +69,8 @@ export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref
     positions,
     axis: "x",
     label,
-    enabled: !p.noTooltip && series.length > 0,
+    // with every series hidden there is nothing to read: the plot is a picture, not a tab stop
+    enabled: !p.noTooltip && shown.length > 0,
     describe: (i) => describeRows(title(i), rowsAt(i, kind)),
     ...exploreText,
   });
