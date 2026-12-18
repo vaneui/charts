@@ -219,6 +219,36 @@ test.describe("bars", () => {
   });
 });
 
+test.describe("corners", () => {
+  // --br-scale multiplies every @vaneui/ui corner; the charts follow it, so at 0 every corner is
+  // square but a circle's (points, dots, the donut ring) and a pill's.
+  test("--br-scale reaches every corner", async ({ page, open }) => {
+    await open();
+    await page.addStyleTag({ content: ":root { --br-scale: 0; }" });
+    // a hover band on a bar chart and a focus ring on a line chart's plot
+    await chart(page, "line").locator(".vane-chart-plot").focus();
+    await chart(page, "bar").locator(".vane-chart-bar").first().hover();
+    await expect(chart(page, "bar").locator(".vane-chart-band")).toBeVisible();
+    await expect(chart(page, "line").locator(".vane-chart-plot")).toBeFocused();
+    const round = await page.evaluate(() => {
+      const found: string[] = [];
+      for (const root of Array.from(document.querySelectorAll(".vane-chart, .vane-chart-spark, .vane-chart-gauge"))) {
+        if (root.closest('[data-testid="bar-stacked"], [data-testid="split-inline"]')) continue; // pill on purpose
+        for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+          if (root.contains(el.closest(".vane-card"))) continue; // the tooltip card follows @vaneui/ui itself
+          for (const pseudo of [null, "::before"]) {
+            const r = getComputedStyle(el, pseudo).borderTopLeftRadius;
+            const px = parseFloat(r);
+            if (px > 0 && px < 500) found.push(`${el.closest("[data-testid]")?.getAttribute("data-testid")} ${el.getAttribute("class")}${pseudo ?? ""}: ${r}`);
+          }
+        }
+      }
+      return [...new Set(found)];
+    });
+    expect(round).toEqual([]);
+  });
+});
+
 test.describe("labels", () => {
   test("label text is 12px at md and 14px at lg", async ({ page, open }) => {
     await open();

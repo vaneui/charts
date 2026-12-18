@@ -3,7 +3,7 @@ import { forwardRef } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, RefAttributes } from "react";
 import { Row, Text } from "@vaneui/ui";
 import type { ChartBaseProps, ChartRangeProps, ChartRenderTooltip, ChartShapeProps, ChartValue } from "./core";
-import { APPEARANCES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, domProps, formatter, humanize, pick, tint, toNumber, valueRange } from "./core";
+import { APPEARANCES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, corner, domProps, formatter, humanize, pick, tint, toNumber, valueRange } from "./core";
 import type { DataKey } from "./cartesian";
 import { categoryLabels } from "./cartesian";
 import { DataTable, Frame, Tooltip } from "./frame";
@@ -80,7 +80,7 @@ export const Heatmap = forwardRef<HTMLElement, HeatmapProps>(function Heatmap(p,
   const rowLabel = (r: number) => String(rows[r]?.[p.y] ?? "");
   const label =
     p["aria-label"] ?? (R && C ? `Values by ${humanize(p.y).toLowerCase()}, from ${columns[0].label} to ${columns[C - 1].label}` : strings.noData);
-  const radius = shape === "pill" ? 999 : shape === "sharp" ? 0 : Math.max(1, g.radius - 1);
+  const radius = corner(shape, Math.max(1, g.radius - 1));
   const cellHeight = Math.round(g.height / 8);
   const height = p.height ?? Math.max(1, R) * cellHeight;
   const colPos = (c: number) => ((c + 0.5) * 100) / Math.max(1, C);

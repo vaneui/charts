@@ -11,6 +11,16 @@ export const CURVES = ["curveSmooth", "curveLinear", "curveStep"] as const;
 export type ChartSize = (typeof SIZES)[number];
 export type ChartAppearance = (typeof APPEARANCES)[number];
 export type ChartShape = (typeof SHAPES)[number];
+
+/**
+ * A mark's corner of `px` at its shape: a rounded corner follows `--br-scale`, as every @vaneui/ui
+ * corner does, so one variable squares or softens the charts with the rest of the app; a pill stays
+ * a pill and a sharp corner square.
+ */
+export function corner(shape: ChartShape, px: number): string {
+  if (px === 0 || shape === "sharp") return "0";
+  return shape === "pill" ? "999px" : `calc(${px}px * var(--br-scale, 1))`;
+}
 export type ChartCurve = (typeof CURVES)[number];
 
 /** A series or part colour: an appearance name, a palette slot from 1 to 8, or any CSS colour. */

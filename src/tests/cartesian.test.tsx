@@ -162,6 +162,8 @@ describe("BarChart", () => {
   const bars = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>(".vane-chart-bar"));
   // jsdom keeps a bare 0 as written; the browser reads it as 0px.
   const corners = (el: HTMLElement) => el.style.borderRadius.replace(/(^|\s)0(?=\s|$)/g, "$10px");
+  // A rounded corner follows --br-scale like the @vaneui/ui corners around the chart.
+  const r = (px: number) => `calc(${px}px * var(--br-scale, 1))`;
 
   it("draws a bar per value, grouped side by side", () => {
     const { container } = render(<BarChart data={revenue} x="month" />);
@@ -172,20 +174,20 @@ describe("BarChart", () => {
 
   it("rounds only the data end, by the shape props", () => {
     const { container, rerender } = render(<BarChart data={visits} x="day" />);
-    expect(corners(bars(container)[0])).toBe("4px 4px 0px 0px");
+    expect(corners(bars(container)[0])).toBe(`${r(4)} ${r(4)} 0px 0px`);
     rerender(<BarChart data={visits} x="day" pill />);
     expect(corners(bars(container)[0])).toBe("999px 999px 0px 0px");
     rerender(<BarChart data={visits} x="day" sharp />);
     expect(corners(bars(container)[0])).toBe("0px 0px 0px 0px");
     rerender(<BarChart data={visits} x="day" lg />);
-    expect(corners(bars(container)[0])).toBe("5px 5px 0px 0px");
+    expect(corners(bars(container)[0])).toBe(`${r(5)} ${r(5)} 0px 0px`);
   });
 
   it("stacks gains above zero and losses below it, with a gap between parts", () => {
     const { container } = render(<BarChart data={profit} x="quarter" stacked />);
     const [gain, loss] = bars(container);
-    expect(corners(gain)).toBe("4px 4px 0px 0px");
-    expect(corners(loss)).toBe("0px 0px 4px 4px");
+    expect(corners(gain)).toBe(`${r(4)} ${r(4)} 0px 0px`);
+    expect(corners(loss)).toBe(`0px 0px ${r(4)} ${r(4)}`);
     expect(loss.style.width).toBe(gain.style.width);
     const ticks = Array.from(container.querySelectorAll(".vane-chart-tick")).map((t) => t.textContent);
     expect(ticks).toContain("-20");
@@ -197,7 +199,7 @@ describe("BarChart", () => {
     const [inner, outer] = bars(container);
     expect(corners(inner)).toBe("0px 0px 0px 0px");
     expect(outer.style.height).toContain("- 2px");
-    expect(corners(outer)).toBe("4px 4px 0px 0px");
+    expect(corners(outer)).toBe(`${r(4)} ${r(4)} 0px 0px`);
   });
 
   it("dims every bar but the highlighted one", () => {
@@ -213,7 +215,7 @@ describe("BarChart", () => {
     const { container } = render(<BarChart data={visits} x="day" horizontal />);
     const bar = bars(container)[0];
     expect(bar.style.left).toBe("0%");
-    expect(corners(bar)).toBe("0px 4px 4px 0px");
+    expect(corners(bar)).toBe(`0px ${r(4)} ${r(4)} 0px`);
     const rows = Array.from(container.querySelectorAll(".vane-chart-tick")).map((t) => t.textContent);
     expect(rows).toEqual(["Mon", "Tue", "Wed", "Thu"]);
     expect(container.querySelector(".vane-chart-grid line")).toHaveAttribute("y1", "0");

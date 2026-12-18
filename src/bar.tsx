@@ -2,7 +2,7 @@
 import { forwardRef } from "react";
 import type { CSSProperties, ReactElement, Ref, RefAttributes } from "react";
 import type { ChartCurveProps, ChartShapeProps, XValue } from "./core";
-import { CURVES, SHAPES, domProps, linePath, linearScale, muted, patternOf, pick, runs, tickFormatter, valueRange } from "./core";
+import { CURVES, SHAPES, corner, domProps, linePath, linearScale, muted, patternOf, pick, runs, tickFormatter, valueRange } from "./core";
 import type { CartesianProps } from "./cartesian";
 import { cartesianBase, categoryLabels } from "./cartesian";
 import { Frame, GridLines, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
@@ -69,7 +69,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
   const valuePos = (v: number) => (horizontal ? 100 - scale.pos(v) : scale.pos(v));
   const slot = n ? 100 / n : 100;
   const center = (i: number) => (i + 0.5) * slot;
-  const radius = shape === "pill" ? 999 : shape === "sharp" ? 0 : g.radius;
+  const radius = g.radius;
   const lanes = stacked ? 1 : Math.max(1, k);
   const width = `min(${g.barMax}px, calc(${slot}% * ${horizontal ? 0.7 : 0.6} / ${lanes}))`;
 
@@ -120,7 +120,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
             height: width,
             left: gapped && positive ? `calc(${start}% + ${GAP}px)` : `${start}%`,
             width: gapped ? `max(0px, calc(${length}% - ${GAP}px))` : `${length}%`,
-            borderRadius: positive ? `0 ${end}px ${end}px 0` : `${end}px 0 0 ${end}px`,
+            borderRadius: positive ? `0 ${corner(shape, end)} ${corner(shape, end)} 0` : `${corner(shape, end)} 0 0 ${corner(shape, end)}`,
             background: dim ? muted(s.color, 30) : s.color,
           }
         : {
@@ -128,7 +128,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
             width,
             top: gapped && !positive ? `calc(${start}% + ${GAP}px)` : `${start}%`,
             height: gapped ? `max(0px, calc(${length}% - ${GAP}px))` : `${length}%`,
-            borderRadius: positive ? `${end}px ${end}px 0 0` : `0 0 ${end}px ${end}px`,
+            borderRadius: positive ? `${corner(shape, end)} ${corner(shape, end)} 0 0` : `0 0 ${corner(shape, end)} ${corner(shape, end)}`,
             background: dim ? muted(s.color, 30) : s.color,
           };
       // The way a bar grows when the chart animates in: away from the zero line.

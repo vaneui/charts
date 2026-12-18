@@ -95,7 +95,7 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `xs` `sm` `md` `lg` `xl` | all | Plot height, line width, bar width, label size; `md` by default |
 | `primary` `accent` `secondary` `tertiary` `success` `danger` `warning` `info` | all but status tracker | The colour of a chart with one series; `accent` by default. Two or more series take the palette |
 | `curveSmooth` `curveLinear` `curveStep` | line, area, combo, sparkline | The line between the points; `curveSmooth` by default (it never overshoots the data) |
-| `rounded` `pill` `sharp` | bar, combo, segmented bar, funnel, heatmap, gauge, status tracker, sparkline, bar list | The corners of the bars and cells; `rounded` by default. On a gauge, `sharp` gives the arc square ends |
+| `rounded` `pill` `sharp` | bar, combo, segmented bar, funnel, heatmap, gauge, status tracker, sparkline, bar list | The corners of the bars and cells; `rounded` by default. Rounded corners follow `--br-scale` like every `@vaneui/ui` corner (0 squares them, 2 doubles them); a pill and a sharp corner keep their shape. On a gauge, `sharp` gives the arc square ends |
 | `stacked` | area, bar, combo | Series on top of each other, so the top is the total; bar losses go below zero |
 | `horizontal` | bar | Bars that run left to right |
 | `highlight` | bar, combo, sparkline | The index of the bar the story is about; the others take a muted step of the colour, still 3:1 on the card |

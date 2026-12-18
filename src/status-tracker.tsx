@@ -3,7 +3,7 @@ import { forwardRef } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, RefAttributes } from "react";
 import { Row, Text } from "@vaneui/ui";
 import type { ChartAppearanceProps, ChartBaseProps, ChartRenderTooltip, ChartShapeProps, ChartValue } from "./core";
-import { GEOMETRY, SHAPES, SIZES, chartStrings, domProps, pick, tint } from "./core";
+import { GEOMETRY, SHAPES, SIZES, chartStrings, corner, domProps, pick, tint } from "./core";
 import { DataTable, Tooltip } from "./frame";
 import { useExplore } from "./explore";
 
@@ -63,7 +63,7 @@ export const StatusTracker = forwardRef<HTMLElement, StatusTrackerProps>(functio
   const stateText = (d: StatusTrackerItem) => d.note ?? strings[statusOf(d)];
   const counts = STATUSES.map((s) => [s, items.filter((d) => statusOf(d) === s).length] as const).filter(([, count]) => count > 0);
   const label = p["aria-label"] ?? (n ? counts.map(([s, count]) => `${count} ${strings[s]}`).join(", ") : strings.noData);
-  const radius = shape === "pill" ? 999 : shape === "sharp" ? 0 : Math.max(1, g.radius - 1);
+  const radius = corner(shape, Math.max(1, g.radius - 1));
   const center = (i: number) => ((i + 0.5) * 100) / Math.max(1, n);
 
   const explore = useExplore({

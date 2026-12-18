@@ -105,7 +105,7 @@
 .vane-chart-split-plot:focus-visible {
   outline: 2px solid var(--color-focus-accent);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--br-scale, 1));
 }
 .vane-chart-svg {
   position: absolute;
@@ -173,7 +173,7 @@
   top: 0;
   bottom: 0;
   background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
-  border-radius: 4px;
+  border-radius: calc(4px * var(--br-scale, 1));
 }
 .vane-chart-band[data-horizontal] {
   left: 0;
@@ -330,7 +330,7 @@
   display: inline-block;
   width: 96px;
   height: 8px;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--br-scale, 1));
 }
 
 /* Tooltip: a VaneUI Card that opens beside the active point. The row spans the plot: its spacer
@@ -404,7 +404,7 @@
 .vane-chart-key[data-kind="line"] {
   width: 12px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: calc(2px * var(--br-scale, 1));
 }
 .vane-chart-key[data-kind="dash"] {
   width: 12px;
@@ -414,7 +414,7 @@
 .vane-chart-key:is([data-kind="square"], [data-kind="area"], [data-kind="point"]) {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: calc(2px * var(--br-scale, 1));
 }
 
 /* A toggling legend: each name is a button that hides or shows its series */
@@ -423,7 +423,7 @@
   margin: 0;
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(6px * var(--br-scale, 1));
   background: none;
   color: inherit;
   font: inherit;
@@ -526,7 +526,7 @@
 }
 .vane-chart-split-plot {
   position: relative;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--br-scale, 1));
 }
 .vane-chart-split-track {
   /* the parts run left to right like a stacked bar, on any page; the keys follow the page */
@@ -975,7 +975,7 @@
   /* No text shadows here, so the label takes a box again to stay readable over the marks. */
   .vane-chart-ref-label {
     background: Canvas;
-    border-radius: 4px;
+    border-radius: calc(4px * var(--br-scale, 1));
   }
   .vane-chart-plot:focus-visible,
   .vane-chart-ring:focus-visible,

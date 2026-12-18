@@ -2,7 +2,7 @@
 import { forwardRef, useId } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, RefAttributes } from "react";
 import type { ChartBaseProps, ChartCurveProps, ChartRangeProps, ChartShapeProps } from "./core";
-import { APPEARANCES, CURVES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, cssId, domProps, fillIn, formatter, linePath, muted, pick, pt, runs, toNumber, valueRange } from "./core";
+import { APPEARANCES, CURVES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, corner, cssId, domProps, fillIn, formatter, linePath, muted, pick, pt, runs, toNumber, valueRange } from "./core";
 
 export type SparklineProps = ChartBaseProps &
   ChartRangeProps &
@@ -60,7 +60,7 @@ export const Sparkline = forwardRef<HTMLSpanElement, SparklineProps>(function Sp
   const root = { ...domProps(p), ref, role: "img", "aria-label": label, "data-size": size, "data-animate": p.animate ? "" : undefined, style: { height, ...p.style } };
 
   if (p.bars) {
-    const radius = shape === "pill" ? 999 : shape === "sharp" ? 0 : Math.max(1, g.radius - 1);
+    const radius = corner(shape, Math.max(1, g.radius - 1));
     const highlight = p.highlight ?? n - 1;
     return (
       <span {...root} className={className("vane-chart-spark-bars")}>
@@ -70,7 +70,7 @@ export const Sparkline = forwardRef<HTMLSpanElement, SparklineProps>(function Sp
             className="vane-chart-spark-bar"
             style={{
               height: v == null ? 0 : `${Math.max(4, ((v - lo) / range) * 100)}%`,
-              borderRadius: `${radius}px ${radius}px 0 0`,
+              borderRadius: `${radius} ${radius} 0 0`,
               background: i === highlight ? color : muted(color, 30),
             }}
           />
