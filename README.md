@@ -227,6 +227,8 @@ A heatmap shades one colour from a light tint to the full colour, with the scale
 
 Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper switches every chart.
 
+A printed chart keeps its colours: the charts set `print-color-adjust: exact`, because bars, cells, blocks, segments, points and keys are drawn as backgrounds, which a browser otherwise leaves out of a printout.
+
 ## Accessibility
 
 - Every chart carries a visually hidden table of its data, with a caption, for screen readers.

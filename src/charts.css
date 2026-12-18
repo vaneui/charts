@@ -31,6 +31,10 @@
   --vane-chart-list-radius: calc(6px * var(--br-scale, 1));
   /* A heatmap cell with no value */
   --vane-chart-empty: color-mix(in oklab, var(--color-text-primary) 5%, transparent);
+  /* Bars, cells, blocks, segments, points and keys are backgrounds, which a browser leaves out of a
+     printout unless the page asks for exact colours: without it a printed chart loses its data. */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 .vane-chart {
