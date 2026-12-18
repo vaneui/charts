@@ -52,9 +52,31 @@ playground/        # vite dashboard
 - **Fix the family.** Before closing a bug, name the mistake (a label that never thins, a tint mixed over transparent, a token checked only in light) and look for it in every chart: `core.ts`, `frame.tsx` and `charts.css` are shared, so the same mistake usually sits in the siblings. Fix them or add the fixture that shows they are fine, in the same change.
 - Record every change a consumer can notice in `CHANGELOG.md` under `Unreleased`.
 
+## Three roles: tests, code, review
+
+A change to `src/` is written by three agents (`.claude/agents/`), each in a fresh context with only
+the tools its job needs, because one agent that writes the code, its tests and its checklist shares
+its own blind spots with all three:
+
+1. **`test-writer`** writes the tests first, from the ask and `.claude/checklist.md`, and shows that
+   each fails on the current code. It edits test files only (`src/tests`, `*.test.*`, `e2e/`).
+2. **`implementer`** makes those tests pass. It cannot edit a test; a test it thinks is wrong goes
+   back to the test writer.
+3. **`reviewer`** reads the diff against `.claude/checklist.md` in a fresh context, runs the checks
+   and returns a verdict. It is read-only. A merge to `main` waits for its `pass`; so does `prod`.
+
+`.claude/hooks/role-guard.mjs` holds each role to its files (a `PreToolUse` hook in each agent's
+frontmatter). The main session hands the work from one role to the next and does not write the code
+or the tests itself. Changes to tests, docs or tooling alone skip the implementer.
+
+**Before prod**, the reviewer reads everything the version ships (`<previous tag>..HEAD`) and its
+verdict is saved word for word as `.claude/reviews/<version>.md`. `npm run check:review` (a step of
+`npm-publish-stable.yml`) refuses to publish without that record, without `Verdict: pass`, or when a
+file other than the release files changed after the commit it names.
+
 ## Release policy
 
-- `git push origin main` runs the checks and publishes an alpha while the `package.json` version is not on npm. `git push origin main:prod` publishes the stable release, tags it and creates the GitHub release.
+- `git push origin main` runs the checks and publishes an alpha while the `package.json` version is not on npm. `git push origin main:prod` publishes the stable release, tags it and creates the GitHub release. It needs the reviewer's record of that version (`.claude/reviews/<version>.md`).
 - The first version of the package is published by hand (Trusted Publishing cannot create a package); until it exists on npm, the alpha workflow skips the publish. After that, add the Trusted Publisher entry on npmjs.com.
 - **Only a patch bump may be released without asking.** A minor or major needs the maintainer's yes, and the maintainer picks the number.
 
