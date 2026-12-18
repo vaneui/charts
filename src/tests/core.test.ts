@@ -38,7 +38,7 @@ describe("domProps", () => {
 describe("colours", () => {
   it("maps appearances to chart and text tokens", () => {
     expect(appearanceColor("accent")).toBe("var(--chart-1)");
-    expect(appearanceColor("primary")).toBe("var(--color-text-primary)");
+    expect(appearanceColor("primary")).toBe("var(--vane-chart-ink)");
     expect(appearanceColor("danger")).toBe("var(--chart-danger)");
   });
   it("gives one series the appearance and more series palette slots in order", () => {
@@ -49,11 +49,11 @@ describe("colours", () => {
   });
   it("lets a set colour win: a slot, an appearance or any CSS colour", () => {
     expect(seriesColor(5, 0, 3, "accent", false)).toBe("var(--chart-5)");
-    expect(seriesColor("tertiary", 0, 3, "accent", false)).toBe("var(--color-text-tertiary)");
+    expect(seriesColor("tertiary", 0, 3, "accent", false)).toBe("var(--vane-chart-ink-3)");
     expect(seriesColor("#123456", 0, 3, "accent", false)).toBe("#123456");
   });
   it("makes monochrome steps, strongest first, from the colour towards the text to a muted step, never towards transparent", () => {
-    const strong = "color-mix(in oklab, var(--chart-1) 60%, var(--color-text-primary))";
+    const strong = "color-mix(in oklab, var(--chart-1) 60%, var(--vane-chart-ink))";
     const faint = "color-mix(in oklab, var(--chart-1) 35%, var(--chart-muted))";
     expect(seriesColor(undefined, 0, 3, "accent", true)).toBe(`color-mix(in oklab, ${strong} 100%, ${faint})`);
     expect(seriesColor(undefined, 1, 3, "accent", true)).toBe(`color-mix(in oklab, ${strong} 50%, ${faint})`);

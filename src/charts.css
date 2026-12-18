@@ -8,29 +8,111 @@
 .vane-chart-spark,
 .vane-chart-gauge {
   /* The series palette: 8 hues in a fixed order, checked for colour-blind separation in light and
-     dark. Slot 1 follows the accent seed, so a re-seeded app keeps its brand colour first. */
-  --chart-1: var(--seed-accent, light-dark(#155dfc, #2b7fff));
-  --chart-2: light-dark(#ff6900, #f54900);
-  --chart-3: light-dark(#00bba7, #009689);
-  --chart-4: light-dark(#fe9a00, #e17100);
-  --chart-5: light-dark(#f6339a, #f6339a);
-  --chart-6: light-dark(#00a63e, #00a63e);
-  --chart-7: light-dark(#7f22fe, #8e51ff);
-  --chart-8: light-dark(#e7000b, #fb2c36);
+     dark. Slot 1 follows the accent seed, so a re-seeded app keeps its brand colour first. The
+     slots read the --vane-chart-c* values, which a filled surface mixes (below). */
+  --vane-chart-c1: var(--vane-chart-seed-accent, light-dark(#155dfc, #2b7fff));
+  --vane-chart-c2: light-dark(#ff6900, #f54900);
+  --vane-chart-c3: light-dark(#00bba7, #009689);
+  --vane-chart-c4: light-dark(#fe9a00, #e17100);
+  --vane-chart-c5: light-dark(#f6339a, #f6339a);
+  --vane-chart-c6: light-dark(#00a63e, #00a63e);
+  --vane-chart-c7: light-dark(#7f22fe, #8e51ff);
+  --vane-chart-c8: light-dark(#e7000b, #fb2c36);
   /* Status marks follow the seed colours; one step lighter in dark, so a line clears 3:1 on a dark card. */
-  --chart-success: var(--seed-success, light-dark(oklch(59.6% 0.145 163.225), oklch(69.6% 0.17 162.48)));
-  --chart-danger: var(--seed-danger, light-dark(oklch(57.7% 0.245 27.325), oklch(63.7% 0.237 25.331)));
-  --chart-warning: var(--seed-warning, oklch(76.9% 0.188 70.08));
-  --chart-info: var(--seed-info, light-dark(oklch(60.9% 0.126 221.723), oklch(71.5% 0.143 215.221)));
+  --vane-chart-success: var(--vane-chart-seed-success, light-dark(oklch(59.6% 0.145 163.225), oklch(69.6% 0.17 162.48)));
+  --vane-chart-danger: var(--vane-chart-seed-danger, light-dark(oklch(57.7% 0.245 27.325), oklch(63.7% 0.237 25.331)));
+  --vane-chart-warning: var(--vane-chart-seed-warning, oklch(76.9% 0.188 70.08));
+  --vane-chart-info: var(--vane-chart-seed-info, light-dark(oklch(60.9% 0.126 221.723), oklch(71.5% 0.143 215.221)));
+  /* A seed as given, where the browser cannot shift its lightness (see the @supports below). */
+  --vane-chart-seed-accent: var(--seed-accent);
+  --vane-chart-seed-success: var(--seed-success);
+  --vane-chart-seed-danger: var(--seed-danger);
+  --vane-chart-seed-warning: var(--seed-warning);
+  --vane-chart-seed-info: var(--seed-info);
+  --chart-1: var(--vane-chart-c1);
+  --chart-2: var(--vane-chart-c2);
+  --chart-3: var(--vane-chart-c3);
+  --chart-4: var(--vane-chart-c4);
+  --chart-5: var(--vane-chart-c5);
+  --chart-6: var(--vane-chart-c6);
+  --chart-7: var(--vane-chart-c7);
+  --chart-8: var(--vane-chart-c8);
+  --chart-success: var(--vane-chart-success);
+  --chart-danger: var(--vane-chart-danger);
+  --chart-warning: var(--vane-chart-warning);
+  --chart-info: var(--vane-chart-info);
+  /* The text colours of the surface, for outlines, reference lines, neutral marks and the
+     primary, secondary and tertiary appearances, and the focus ring. */
+  --vane-chart-ink: var(--color-text-primary);
+  --vane-chart-ink-2: var(--color-text-secondary);
+  --vane-chart-ink-3: var(--color-text-tertiary);
+  --vane-chart-focus: var(--color-focus-accent);
   --chart-grid: var(--color-border-primary);
-  --chart-baseline: color-mix(in oklab, var(--color-text-tertiary) 55%, transparent);
+  --chart-baseline: color-mix(in oklab, var(--vane-chart-ink-3) 55%, transparent);
   --chart-surface: var(--color-bg-raised, var(--color-bg-primary));
   /* The gray that dimmed bars and monochrome steps mix with: 3:1 on the card in light and dark,
      so a mark that carries data never fades below it. */
   --chart-muted: light-dark(oklch(66% 0 0), oklch(52% 0 0));
   --vane-chart-list-radius: calc(6px * var(--br-scale, 1));
   /* A heatmap cell with no value */
-  --vane-chart-empty: color-mix(in oklab, var(--color-text-primary) 5%, transparent);
+  --vane-chart-empty: color-mix(in oklab, var(--vane-chart-ink) 5%, transparent);
+  /* Bars, cells, blocks, segments, points and keys are backgrounds, which a browser leaves out of a
+     printout unless the page asks for exact colours: without it a printed chart loses its data. */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* A seed is the app's colour as given, which may be too dark for a dark card (a navy brand) or too
+   light for a light one (a pale yellow): marks draw it at a lightness that keeps 3:1 on the card in
+   each scheme, at most 0.6 in light and at least 0.62 in dark, and leave a seed that has it as is.
+   Without a seed the expressions are invalid and the palette above applies. */
+@supports (color: light-dark(oklch(from red min(l, 0.6) c h), oklch(from red max(l, 0.62) c h))) {
+  .vane-chart,
+  .vane-chart-spark,
+  .vane-chart-gauge {
+    --vane-chart-seed-accent: light-dark(oklch(from var(--seed-accent) min(l, 0.6) c h), oklch(from var(--seed-accent) max(l, 0.62) c h));
+    --vane-chart-seed-success: light-dark(oklch(from var(--seed-success) min(l, 0.6) c h), oklch(from var(--seed-success) max(l, 0.62) c h));
+    --vane-chart-seed-danger: light-dark(oklch(from var(--seed-danger) min(l, 0.6) c h), oklch(from var(--seed-danger) max(l, 0.62) c h));
+    --vane-chart-seed-warning: light-dark(oklch(from var(--seed-warning) min(l, 0.6) c h), oklch(from var(--seed-warning) max(l, 0.62) c h));
+    --vane-chart-seed-info: light-dark(oklch(from var(--seed-info) min(l, 0.6) c h), oklch(from var(--seed-info) max(l, 0.62) c h));
+  }
+}
+
+/* On a filled surface (a filled Card, Section or table cell of any appearance) the marks sit on the
+   fill, not on the card the palette was made for, and slot 1 can be the fill's own colour. Every
+   slot and status colour takes a quarter of its hue over the surface's text colour, which keeps
+   3:1 on every @vaneui/ui fill in light and dark, and the grid, baseline, outlines, reference lines
+   and focus ring take the text colour. The hover card takes the fill, so its keys match the marks.
+   An outline surface inside the fill (an outline Card) draws the palette again. */
+@scope ([data-variant="filled"]) to (:not(.vane-chart-tooltip)[data-variant="outline"]) {
+  :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge) {
+    --vane-chart-ink: var(--text-color, currentColor);
+    --vane-chart-ink-2: var(--vane-chart-ink);
+    --vane-chart-ink-3: var(--vane-chart-ink);
+    --vane-chart-focus: var(--vane-chart-ink);
+    --vane-chart-fill: var(--bg-color);
+    --chart-1: color-mix(in oklab, var(--vane-chart-c1) 25%, var(--vane-chart-ink));
+    --chart-2: color-mix(in oklab, var(--vane-chart-c2) 25%, var(--vane-chart-ink));
+    --chart-3: color-mix(in oklab, var(--vane-chart-c3) 25%, var(--vane-chart-ink));
+    --chart-4: color-mix(in oklab, var(--vane-chart-c4) 25%, var(--vane-chart-ink));
+    --chart-5: color-mix(in oklab, var(--vane-chart-c5) 25%, var(--vane-chart-ink));
+    --chart-6: color-mix(in oklab, var(--vane-chart-c6) 25%, var(--vane-chart-ink));
+    --chart-7: color-mix(in oklab, var(--vane-chart-c7) 25%, var(--vane-chart-ink));
+    --chart-8: color-mix(in oklab, var(--vane-chart-c8) 25%, var(--vane-chart-ink));
+    --chart-success: color-mix(in oklab, var(--vane-chart-success) 25%, var(--vane-chart-ink));
+    --chart-danger: color-mix(in oklab, var(--vane-chart-danger) 25%, var(--vane-chart-ink));
+    --chart-warning: color-mix(in oklab, var(--vane-chart-warning) 25%, var(--vane-chart-ink));
+    --chart-info: color-mix(in oklab, var(--vane-chart-info) 25%, var(--vane-chart-ink));
+    --chart-muted: color-mix(in oklab, var(--vane-chart-ink) 75%, var(--vane-chart-fill));
+    --chart-grid: color-mix(in oklab, var(--vane-chart-ink) 20%, transparent);
+    --chart-surface: var(--vane-chart-fill);
+  }
+  .vane-chart-tooltip {
+    --bg-color: var(--vane-chart-fill);
+    --text-color: var(--vane-chart-ink);
+    --border-color: color-mix(in oklab, var(--vane-chart-ink) 25%, transparent);
+    --ring-color: var(--border-color);
+  }
 }
 
 .vane-chart {
@@ -45,8 +127,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Frame: value labels | plot, then the category labels under the plot */
+/* Frame: value labels | plot, then the category labels under the plot. A plot runs left to right
+   on any page, like its axes, so the value labels stay at its left; the legend and the table after
+   the frame follow the page's direction. */
 .vane-chart-body {
+  direction: ltr;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   column-gap: 8px;
@@ -57,6 +142,9 @@
 }
 .vane-chart-y {
   position: relative;
+  /* long row names (horizontal bars, heatmap rows) take at most 40% of the chart and end in an
+     ellipsis, so the plot keeps the rest */
+  max-width: 40cqi;
 }
 .vane-chart-sizer {
   display: block;
@@ -65,11 +153,27 @@
   overflow: hidden;
   white-space: nowrap;
 }
+/* Each label takes the direction of its own text, so a right-to-left name reads right to left in the
+   left-to-right plot. */
+.vane-chart-tick,
+.vane-chart-xlabel,
+.vane-chart-ref-label,
+.vane-chart-range-label,
+.vane-chart-funnel-steps > *,
+.vane-chart-funnel-share,
+.vane-chart-tracker-labels > *,
+.vane-chart-gauge-labels > * {
+  unicode-bidi: plaintext;
+}
 .vane-chart-tick {
   position: absolute;
   right: 0;
+  max-width: 100%;
   transform: translateY(-50%);
   white-space: nowrap;
+  /* clip across only: the glyphs run past a line-height of 1 above and below */
+  overflow-x: clip;
+  text-overflow: ellipsis;
   line-height: 1 !important;
 }
 .vane-chart-plot {
@@ -84,9 +188,9 @@
 .vane-chart-plot:focus-visible,
 .vane-chart-ring:focus-visible,
 .vane-chart-split-plot:focus-visible {
-  outline: 2px solid var(--color-focus-accent);
+  outline: 2px solid var(--vane-chart-focus);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--br-scale, 1));
 }
 .vane-chart-svg {
   position: absolute;
@@ -98,6 +202,8 @@
 .vane-chart-x {
   position: relative;
   height: 12px;
+  /* the labels thin by the width of the plot they sit under, which long row names can narrow */
+  container: vane-chart-x / inline-size;
 }
 .vane-chart[data-size="lg"] .vane-chart-x,
 .vane-chart[data-size="xl"] .vane-chart-x {
@@ -109,8 +215,13 @@
 .vane-chart-xlabel {
   position: absolute;
   top: 0;
+  left: var(--vane-chart-at);
+  /* the room to the labels beside it, less a gap (see fitLabels); none without a room */
+  max-width: calc(var(--vane-chart-room) - 4px);
   transform: translateX(-50%);
   white-space: nowrap;
+  overflow-x: clip;
+  text-overflow: ellipsis;
   line-height: 1 !important;
 }
 .vane-chart-xlabel[data-edge="start"] {
@@ -119,21 +230,48 @@
 .vane-chart-xlabel[data-edge="end"] {
   transform: translateX(-100%);
 }
-/* Narrow charts thin the labels; no script measures anything. Value labels are fewer, so they
-   keep every one down to 400px. */
-@container (max-width: 520px) {
+/* Narrow plots thin the labels; no script measures anything. Value labels are fewer, so they
+   keep every one down to 360px. */
+@container vane-chart-x (max-width: 480px) {
   .vane-chart-xlabel[data-thin="2"]:not([data-value]) {
     display: none;
   }
+  /* fewer labels show, so each has more room, and the first and last may move (see fitLabels) */
+  .vane-chart-xlabel {
+    left: var(--vane-chart-at-2, var(--vane-chart-at));
+    max-width: calc(var(--vane-chart-room-2, var(--vane-chart-room)) - 4px);
+  }
+  .vane-chart-xlabel[data-edge-2="start"] {
+    transform: none;
+  }
+  .vane-chart-xlabel[data-edge-2="centre"] {
+    transform: translateX(-50%);
+  }
+  .vane-chart-xlabel[data-edge-2="end"] {
+    transform: translateX(-100%);
+  }
 }
-@container (max-width: 400px) {
+@container vane-chart-x (max-width: 360px) {
   .vane-chart-xlabel[data-thin="2"][data-value] {
     display: none;
   }
 }
-@container (max-width: 240px) {
+@container vane-chart-x (max-width: 220px) {
   .vane-chart-xlabel[data-thin] {
     display: none;
+  }
+  .vane-chart-xlabel {
+    left: var(--vane-chart-at-4, var(--vane-chart-at-2, var(--vane-chart-at)));
+    max-width: calc(var(--vane-chart-room-4, var(--vane-chart-room-2, var(--vane-chart-room))) - 4px);
+  }
+  .vane-chart-xlabel[data-edge-4="start"] {
+    transform: none;
+  }
+  .vane-chart-xlabel[data-edge-4="centre"] {
+    transform: translateX(-50%);
+  }
+  .vane-chart-xlabel[data-edge-4="end"] {
+    transform: translateX(-100%);
   }
 }
 
@@ -153,8 +291,8 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
-  border-radius: 4px;
+  background: color-mix(in oklab, var(--vane-chart-ink) 6%, transparent);
+  border-radius: calc(4px * var(--br-scale, 1));
 }
 .vane-chart-band[data-horizontal] {
   left: 0;
@@ -185,7 +323,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 1.5px dashed var(--color-text-secondary);
+  border-top: 1.5px dashed var(--vane-chart-ink-2);
   z-index: 1;
   pointer-events: none;
 }
@@ -194,7 +332,7 @@
   bottom: 0;
   right: auto;
   border-top: 0;
-  border-left: 1.5px dashed var(--color-text-secondary);
+  border-left: 1.5px dashed var(--vane-chart-ink-2);
 }
 /* The label sits over the marks, so it has no box that would hide them: a halo in the surface
    colour keeps the text readable where a line or a bar runs under it, and the marks show between
@@ -271,7 +409,7 @@
 }
 .vane-chart-point[data-active] {
   z-index: 1;
-  box-shadow: 0 0 0 2px var(--chart-surface), 0 0 0 3.5px var(--color-text-primary);
+  box-shadow: 0 0 0 2px var(--chart-surface), 0 0 0 3.5px var(--vane-chart-ink);
 }
 
 /* Funnel: each step's share of the first above its bar, and step names that wrap under it */
@@ -299,14 +437,19 @@
 }
 .vane-chart-cell[data-active] {
   z-index: 1;
-  outline: 2px solid var(--color-text-primary);
+  outline: 2px solid var(--vane-chart-ink);
   outline-offset: 1px;
+}
+.vane-chart-scale {
+  /* the scale runs from the lightest shade on the left, like the axes; it sits at the page's start */
+  direction: ltr;
+  align-self: flex-start;
 }
 .vane-chart-scale-bar {
   display: inline-block;
   width: 96px;
   height: 8px;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--br-scale, 1));
 }
 
 /* Tooltip: a VaneUI Card that opens beside the active point. The row spans the plot: its spacer
@@ -380,7 +523,7 @@
 .vane-chart-key[data-kind="line"] {
   width: 12px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: calc(2px * var(--br-scale, 1));
 }
 .vane-chart-key[data-kind="dash"] {
   width: 12px;
@@ -390,7 +533,7 @@
 .vane-chart-key:is([data-kind="square"], [data-kind="area"], [data-kind="point"]) {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: calc(2px * var(--br-scale, 1));
 }
 
 /* A toggling legend: each name is a button that hides or shows its series */
@@ -399,7 +542,7 @@
   margin: 0;
   padding: 0 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(6px * var(--br-scale, 1));
   background: none;
   color: inherit;
   font: inherit;
@@ -407,10 +550,10 @@
   outline: none;
 }
 .vane-chart-legend-button:hover {
-  background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
+  background: color-mix(in oklab, var(--vane-chart-ink) 6%, transparent);
 }
 .vane-chart-legend-button:focus-visible {
-  outline: 2px solid var(--color-focus-accent);
+  outline: 2px solid var(--vane-chart-focus);
   outline-offset: 1px;
 }
 .vane-chart-legend-button[data-hidden] .vane-chart-key {
@@ -481,7 +624,7 @@
 }
 .vane-chart-share {
   min-width: 2.25rem;
-  text-align: right;
+  text-align: end;
 }
 
 /* Segmented bar: one total along one bar, each part as long as its share */
@@ -502,9 +645,11 @@
 }
 .vane-chart-split-plot {
   position: relative;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--br-scale, 1));
 }
 .vane-chart-split-track {
+  /* the parts run left to right like a stacked bar, on any page; the keys follow the page */
+  direction: ltr;
   display: flex;
   gap: 2px;
   height: var(--vane-chart-split-height);
@@ -550,6 +695,8 @@
   overflow: visible;
 }
 .vane-chart-spark-bars {
+  /* in time order from the left, like a sparkline's line */
+  direction: ltr;
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -585,9 +732,10 @@
 .vane-chart-list-row > * {
   position: relative;
 }
+/* The bar starts where the row's name starts: on the right on a right-to-left page. */
 .vane-chart-list-row > .vane-chart-list-bar {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   bottom: 0;
 }
@@ -622,7 +770,7 @@
   background: color-mix(in oklab, currentColor 5%, transparent);
 }
 .vane-chart-list-button:focus-visible::before {
-  outline: 2px solid var(--color-focus-accent);
+  outline: 2px solid var(--vane-chart-focus);
   outline-offset: 2px;
 }
 /* Gauge */
@@ -641,7 +789,11 @@
   overflow: visible;
 }
 .vane-chart-gauge-track {
-  stroke: color-mix(in oklab, var(--color-text-primary) 9%, transparent);
+  stroke: color-mix(in oklab, var(--vane-chart-ink) 9%, transparent);
+}
+.vane-chart-gauge-labels {
+  /* the arc fills from the left, so the minimum is written on the left on any page */
+  direction: ltr;
 }
 .vane-chart-gauge-center {
   position: absolute;
@@ -652,7 +804,11 @@
   pointer-events: none;
 }
 
-/* Status tracker */
+/* Status tracker: the periods run left to right like a time axis, on any page */
+.vane-chart-tracker-blocks,
+.vane-chart-tracker-labels {
+  direction: ltr;
+}
 .vane-chart-tracker-blocks {
   display: flex;
   align-items: stretch;
@@ -664,7 +820,7 @@
 .vane-chart-block[data-active] {
   position: relative;
   z-index: 1;
-  outline: 2px solid var(--color-text-primary);
+  outline: 2px solid var(--vane-chart-ink);
   outline-offset: 1px;
 }
 .vane-chart-tracker-labels {
@@ -706,7 +862,8 @@
     animation-name: vane-chart-grow-x;
     transform-origin: 0 50%;
   }
-  .vane-chart [data-grow="left"] {
+  .vane-chart [data-grow="left"],
+  .vane-chart-list[data-animate]:dir(rtl) .vane-chart-list-bar {
     transform-origin: 100% 50%;
   }
   .vane-chart-spark[data-animate] .vane-chart-spark-bar {
@@ -937,7 +1094,7 @@
   /* No text shadows here, so the label takes a box again to stay readable over the marks. */
   .vane-chart-ref-label {
     background: Canvas;
-    border-radius: 4px;
+    border-radius: calc(4px * var(--br-scale, 1));
   }
   .vane-chart-plot:focus-visible,
   .vane-chart-ring:focus-visible,

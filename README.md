@@ -81,10 +81,12 @@ Each chart fills the width of its container and takes its height from the size, 
 - `ComboChart` takes the same rows, with `bars` and `lines` in place of `series`: by default the last number key is the line and the others are bars. Both share one value axis.
 - `ScatterChart` takes one row per point and the keys of its numbers: `x`, `y`, and `size` for a bubble chart (the area follows the value). Each is a key, or `{ key, label }` to give the value the name the tooltip, the data table and the chart's name use (`y={{ key: "mrr", label: "MRR" }}`); by default it is the key in words. `group` colours the points by a key and adds a legend; `label` names each point in its tooltip.
 - `Heatmap` takes one row per row of cells, the key of the row label (`y`) and the `columns`, left to right. By default every key with a number in the first row is a column, but JavaScript lists keys that read as numbers (`"0"`, `"10"`) first and in numeric order, so pass `columns` for hours or other number-like keys: `columns={[{ key: "0", label: "0:00" }, ...]}`. A missing value draws an empty cell.
-- `DonutChart`, `SegmentedBar`, `FunnelChart` and `BarList` take `{ label, value }` items (`color` on a donut part or a segment). A segmented bar puts the parts along one bar from the start, each as long as its share of the total; a part at or below zero is left out.
+- `DonutChart`, `SegmentedBar`, `FunnelChart` and `BarList` take `{ label, value }` items (`color` on a donut part or a segment). A segmented bar puts the parts along one bar from the left, each as long as its share of the total; a part at or below zero is left out.
 - `StatusTracker` takes `{ label, status, note }` items, oldest first: `status` is `success`, `warning`, `danger` or `neutral` (no data), and `note` replaces the state's name in the tooltip ("Outage, 14 minutes").
 - `Gauge` takes one `value`, between `min` (0) and `max` (100).
 - `Sparkline` takes a list of numbers.
+
+The category labels under a plot fit its width without measuring anything: a wide plot names as many categories as fit their length, evenly spaced from the first (every 3rd of 30 daily bars), and a plot narrower than 480px or 220px names fewer. A label longer than the room to its neighbours ends in an ellipsis, and the first and last move inside the plot when they need the room. The tooltip, the live region and the data table name every category. Horizontal bars and heatmap rows name every row; their names take at most 40% of the chart's width and end in an ellipsis past it.
 
 ### Props
 
@@ -95,7 +97,7 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `xs` `sm` `md` `lg` `xl` | all | Plot height, line width, bar width, label size; `md` by default |
 | `primary` `accent` `secondary` `tertiary` `success` `danger` `warning` `info` | all but status tracker | The colour of a chart with one series; `accent` by default. Two or more series take the palette |
 | `curveSmooth` `curveLinear` `curveStep` | line, area, combo, sparkline | The line between the points; `curveSmooth` by default (it never overshoots the data) |
-| `rounded` `pill` `sharp` | bar, combo, segmented bar, funnel, heatmap, gauge, status tracker, sparkline, bar list | The corners of the bars and cells; `rounded` by default. On a gauge, `sharp` gives the arc square ends |
+| `rounded` `pill` `sharp` | bar, combo, segmented bar, funnel, heatmap, gauge, status tracker, sparkline, bar list | The corners of the bars and cells; `rounded` by default. Rounded corners follow `--br-scale` like every `@vaneui/ui` corner (0 squares them, 2 doubles them); a pill and a sharp corner keep their shape. On a gauge, `sharp` gives the arc square ends |
 | `stacked` | area, bar, combo | Series on top of each other, so the top is the total; bar losses go below zero |
 | `horizontal` | bar | Bars that run left to right |
 | `highlight` | bar, combo, sparkline | The index of the bar the story is about; the others take a muted step of the colour, still 3:1 on the card |
@@ -114,11 +116,11 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `renderTooltip` | all but gauge, sparkline and bar list | Your own content in the hover card (see below) |
 | `monochrome` | line, area, bar, combo, scatter, donut, segmented bar | Steps of the appearance instead of the palette, strongest first, each at 3:1 or more on the card |
 | `animate` | all | The marks grow or draw in when the chart first shows. CSS only, and off with reduced motion |
-| `format` | all but status tracker | `Intl.NumberFormat` options, or a function from number to text |
+| `format` | all but status tracker | `Intl.NumberFormat` options, or a function from number to text. By default two decimals, and two significant digits below 0.01 (0.00004, not 0). Axis labels get the decimals that keep every tick apart unless the options set digits |
 | `xFormat` `sizeFormat` | scatter | How the x values and the `size` values are written, like `format`, which writes the y values. Sizes are plain numbers by default |
 | `locale` | all but status tracker | The locale of the numbers; `en-US` by default, so server and client agree |
 | `height` | all but donut, segmented bar, gauge and bar list | Plot height in px instead of the size's |
-| `referenceLines` | line, area, bar, combo, scatter | Dashed lines at a value: `[{ y: 160, label: "Target" }]` |
+| `referenceLines` | line, area, bar, combo, scatter | Dashed lines at a value: `[{ y: 160, label: "Target" }]`. On a log scale a line at zero or below is left out |
 | `referenceRanges` | line, area, bar, combo, scatter | Shaded bands between two values or two x values (see below) |
 | `min` `max` | line, area, bar, combo, scatter, heatmap, gauge, sparkline | The ends of the value axis (a heatmap's colour scale, a gauge's arc). The axis still reaches every value, so data is never cut off; a bar chart keeps zero |
 | `onValueClick` | all but gauge and sparkline | Makes the values pickable by click, tap, Enter or Space (see below) |
@@ -217,9 +219,13 @@ A chart writes a few words of its own: the keyboard hint, "No data", table headi
 
 The generated chart names join the series names in English ("This year and Last year by month"), so pass `aria-label` in other languages. Numbers follow `locale`.
 
+On a right-to-left page (`dir="rtl"`) the plots, tracks and scales still run left to right, like their axes: the first category, period, part or step sits on the left, the right arrow key moves right, a horizontal bar grows from its name on the left, and a gauge and a heatmap scale start on the left. The legend, a bar list (its bars grow from the right, under the names), a donut's parts and the tooltip follow the page. Every axis label, step name and reference label takes the direction of its own text, so a Hebrew or Arabic name reads from its first letter.
+
 ### Colours
 
-The series palette is eight CSS variables, `--chart-1` to `--chart-8`, declared on the charts with a light and a dark step each. The order was checked for colour-blind separation in both modes. Slot 1 follows `--seed-accent`, so an app that seeds its accent colour gets it as the first series colour. Set a series colour with an appearance name (`color: "danger"`), a slot (`color: 3`) or any CSS colour.
+The series palette is eight CSS variables, `--chart-1` to `--chart-8`, declared on the charts with a light and a dark step each. The order was checked for colour-blind separation in both modes. Slot 1 follows `--seed-accent`, so an app that seeds its accent colour gets it as the first series colour, and the status colours follow `--seed-success`, `--seed-danger`, `--seed-warning` and `--seed-info`. A seed too light for a light card or too dark for a dark one is drawn lighter or darker, keeping its hue, so a mark keeps 3:1 on the card (in browsers with relative colours; others draw the seed as given). Set a series colour with an appearance name (`color: "danger"`), a slot (`color: 3`) or any CSS colour.
+
+On a filled surface (a `filled` Card or Section of any appearance) the marks sit on the fill: every slot and status colour takes a quarter of its hue over the surface's text colour, which keeps 3:1 on each `@vaneui/ui` fill in light and dark, and the grid, outlines, reference lines and focus ring take the text colour. The hover card takes the fill too, so its keys match the marks. The series are told apart less by colour there, so put a chart of many series on an outline surface; an outline Card inside a fill draws the full palette again.
 
 `monochrome` steps run from the appearance towards the text colour down to a muted step, and `highlight` mutes the other bars. Both mix the colour with `--chart-muted`, a gray at 3:1 on the card in light and dark, so every step, every dimmed bar and their keys keep the 3:1 that marks carrying data need. Set `--chart-muted` on a chart or a wrapper to change it.
 
@@ -227,10 +233,12 @@ A heatmap shades one colour from a light tint to the full colour, with the scale
 
 Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper switches every chart.
 
+A printed chart keeps its colours: the charts set `print-color-adjust: exact`, because bars, cells, blocks, segments, points and keys are drawn as backgrounds, which a browser otherwise leaves out of a printout.
+
 ## Accessibility
 
 - Every chart carries a visually hidden table of its data, with a caption, for screen readers.
-- An interactive chart is one tab stop (`role="application"`) with a name and a hint. The arrow keys move between the points (up and down move a row in a heatmap), Home and End jump to the ends, Escape hides the values, and a live region reads each point.
+- An interactive chart is one tab stop (`role="application"`) with a name and a hint. The arrow keys move between the points, Home and End jump to the ends, Escape hides the values, and a live region reads each point. A heatmap is a grid: up and down move a row, left and right stop at the ends of the row, Home and End go to the ends of the row, and Control+Home and Control+End to the first and last cell. With every series hidden through the legend, the plot is a picture, not a tab stop.
 - A gauge is a `meter` with its value, minimum and maximum; give it an `aria-label` that says what it measures.
 - A toggling legend is a group of buttons with `aria-pressed`, at least 24px tall.
 - Hover and keyboard show one card with every series at that point. A tap on a touch screen shows it until the chart loses focus. The card stays inside the chart at any width.

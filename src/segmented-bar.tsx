@@ -18,7 +18,7 @@ export interface SegmentedBarPart {
 
 export type SegmentedBarProps = ChartBaseProps &
   ChartShapeProps & {
-    /** The parts of the total, in the order they sit along the bar from the start */
+    /** The parts of the total, in the order they sit along the bar from the left (on any page, like a stacked bar) */
     data: readonly SegmentedBarPart[];
     /** No list of parts under the bar; the values then show in a tooltip */
     noLegend?: boolean;

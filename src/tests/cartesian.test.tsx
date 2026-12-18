@@ -97,14 +97,20 @@ describe("LineChart", () => {
     expect(container.querySelector(".vane-chart-ref")).toHaveTextContent("Target 160");
   });
 
-  it("hides every second category label on a narrow chart, and keeps the first", () => {
+  it("hides category labels evenly on narrow plots, more on narrower ones, and keeps the first", () => {
     const data = Array.from({ length: 12 }, (_, i) => ({ m: `M${i}`, v: i }));
     const { container } = render(<LineChart data={data} x="m" />);
     const labels = Array.from(container.querySelectorAll(".vane-chart-xlabel"));
-    expect(labels[0]).not.toHaveAttribute("data-thin");
-    expect(labels[1]).toHaveAttribute("data-thin", "2");
-    expect(labels[2]).toHaveAttribute("data-thin", "4");
-    expect(labels[4]).not.toHaveAttribute("data-thin");
+    expect(labels).toHaveLength(12);
+    const thin = labels.map((l) => l.getAttribute("data-thin"));
+    // shown below 480px: no thin or thin 4; below 220px: no thin
+    const mid = thin.flatMap((t, i) => (t !== "2" ? [i] : []));
+    const narrow = thin.flatMap((t, i) => (t === null ? [i] : []));
+    expect(mid[0]).toBe(0);
+    expect(narrow[0]).toBe(0);
+    expect(mid.length).toBeLessThan(12);
+    expect(narrow.length).toBeLessThan(mid.length);
+    for (const shown of [mid, narrow]) for (let i = 2; i < shown.length; i++) expect(shown[i] - shown[i - 1]).toBe(shown[1] - shown[0]);
   });
 
   it("passes HTML attributes and the ref to the figure", () => {
@@ -162,6 +168,8 @@ describe("BarChart", () => {
   const bars = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>(".vane-chart-bar"));
   // jsdom keeps a bare 0 as written; the browser reads it as 0px.
   const corners = (el: HTMLElement) => el.style.borderRadius.replace(/(^|\s)0(?=\s|$)/g, "$10px");
+  // A rounded corner follows --br-scale like the @vaneui/ui corners around the chart.
+  const r = (px: number) => `calc(${px}px * var(--br-scale, 1))`;
 
   it("draws a bar per value, grouped side by side", () => {
     const { container } = render(<BarChart data={revenue} x="month" />);
@@ -172,20 +180,20 @@ describe("BarChart", () => {
 
   it("rounds only the data end, by the shape props", () => {
     const { container, rerender } = render(<BarChart data={visits} x="day" />);
-    expect(corners(bars(container)[0])).toBe("4px 4px 0px 0px");
+    expect(corners(bars(container)[0])).toBe(`${r(4)} ${r(4)} 0px 0px`);
     rerender(<BarChart data={visits} x="day" pill />);
     expect(corners(bars(container)[0])).toBe("999px 999px 0px 0px");
     rerender(<BarChart data={visits} x="day" sharp />);
     expect(corners(bars(container)[0])).toBe("0px 0px 0px 0px");
     rerender(<BarChart data={visits} x="day" lg />);
-    expect(corners(bars(container)[0])).toBe("5px 5px 0px 0px");
+    expect(corners(bars(container)[0])).toBe(`${r(5)} ${r(5)} 0px 0px`);
   });
 
   it("stacks gains above zero and losses below it, with a gap between parts", () => {
     const { container } = render(<BarChart data={profit} x="quarter" stacked />);
     const [gain, loss] = bars(container);
-    expect(corners(gain)).toBe("4px 4px 0px 0px");
-    expect(corners(loss)).toBe("0px 0px 4px 4px");
+    expect(corners(gain)).toBe(`${r(4)} ${r(4)} 0px 0px`);
+    expect(corners(loss)).toBe(`0px 0px ${r(4)} ${r(4)}`);
     expect(loss.style.width).toBe(gain.style.width);
     const ticks = Array.from(container.querySelectorAll(".vane-chart-tick")).map((t) => t.textContent);
     expect(ticks).toContain("-20");
@@ -197,7 +205,7 @@ describe("BarChart", () => {
     const [inner, outer] = bars(container);
     expect(corners(inner)).toBe("0px 0px 0px 0px");
     expect(outer.style.height).toContain("- 2px");
-    expect(corners(outer)).toBe("4px 4px 0px 0px");
+    expect(corners(outer)).toBe(`${r(4)} ${r(4)} 0px 0px`);
   });
 
   it("dims every bar but the highlighted one", () => {
@@ -213,7 +221,7 @@ describe("BarChart", () => {
     const { container } = render(<BarChart data={visits} x="day" horizontal />);
     const bar = bars(container)[0];
     expect(bar.style.left).toBe("0%");
-    expect(corners(bar)).toBe("0px 4px 4px 0px");
+    expect(corners(bar)).toBe(`0px ${r(4)} ${r(4)} 0px`);
     const rows = Array.from(container.querySelectorAll(".vane-chart-tick")).map((t) => t.textContent);
     expect(rows).toEqual(["Mon", "Tue", "Wed", "Thu"]);
     expect(container.querySelector(".vane-chart-grid line")).toHaveAttribute("y1", "0");

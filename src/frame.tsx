@@ -233,10 +233,24 @@ export interface AxisLabel {
   text: string;
   /** Position along the axis, 0 to 100 */
   pos: number;
-  /** Hidden on a narrow chart: 2 below 520px (400px for `value` labels), 4 below 240px */
+  /** Hidden under a narrow plot: 2 below 480px (360px for `value` labels), 4 below 220px */
   thin?: 2 | 4;
   /** A value label: few and far apart, so thinned from a narrower width than category labels */
   value?: boolean;
+  /** Starts or ends at `pos` instead of centring on it (a label at or near an end of the axis) */
+  edge?: "start" | "end";
+  /** The widest the label may be, in percent of the axis; longer text ends in an ellipsis */
+  room?: number;
+  /** Its place and room below 480px and below 220px, where fewer labels show, when they differ */
+  at2?: LabelPlace;
+  at4?: LabelPlace;
+}
+
+/** Where an axis label sits at a narrower width, and how wide it may be there (see `fitLabels`). */
+export interface LabelPlace {
+  pos: number;
+  align: "start" | "centre" | "end";
+  room: number;
 }
 
 export interface FrameProps {
@@ -264,6 +278,18 @@ export interface FrameProps {
   className?: string;
   style?: CSSProperties;
   figureRef?: Ref<HTMLElement>;
+}
+
+/** A label's place and its room, and those below 480px and 220px when they differ (see `fitLabels`). */
+function placeStyle(label: AxisLabel): CSSProperties {
+  const style: Record<string, string> = { "--vane-chart-at": `${label.pos}%` };
+  if (label.room != null) style["--vane-chart-room"] = `${label.room}%`;
+  for (const [tier, at] of [["2", label.at2], ["4", label.at4]] as const) {
+    if (!at) continue;
+    style[`--vane-chart-at-${tier}`] = `${at.pos}%`;
+    style[`--vane-chart-room-${tier}`] = `${at.room}%`;
+  }
+  return style as CSSProperties;
 }
 
 /** The frame of the x/y charts: value labels, the plot, category labels, the legend and the table. */
@@ -316,10 +342,12 @@ export function Frame(props: FrameProps) {
                 tertiary
                 {...text}
                 className="vane-chart-xlabel"
-                data-edge={label.pos <= 0 ? "start" : label.pos >= 100 ? "end" : undefined}
+                data-edge={label.edge ?? (label.pos <= 0 ? "start" : label.pos >= 100 ? "end" : undefined)}
                 data-thin={label.thin}
+                data-edge-2={label.at2?.align}
+                data-edge-4={label.at4?.align}
                 data-value={label.value && label.thin ? "" : undefined}
-                style={{ left: `${label.pos}%` }}
+                style={placeStyle(label)}
               >
                 {label.text}
               </Text>
@@ -363,6 +391,8 @@ export function ReferenceLines({ lines, pos, format, vertical = false }: { lines
     <>
       {lines.map((line, i) => {
         const p = pos(line.y);
+        // a value the axis has no place for (zero or below on a log scale) draws no line
+        if (!Number.isFinite(p)) return null;
         return (
           <div key={i} className="vane-chart-ref" data-vertical={vertical ? "" : undefined} style={vertical ? { left: `${p}%` } : { top: `${p}%` }}>
             <Text tag="span" xs secondary className="vane-chart-ref-label">
@@ -423,7 +453,7 @@ export function ReferenceRanges({
           box = vertical ? { top: `${start}%`, height: `${end - start}%`, left: 0, right: 0 } : { left: `${start}%`, width: `${end - start}%`, top: 0, bottom: 0 };
         }
         if (!box) return null;
-        const color = r.color != null ? seriesColor(r.color, 0, 1, "accent", false) : "var(--color-text-primary)";
+        const color = r.color != null ? seriesColor(r.color, 0, 1, "accent", false) : "var(--vane-chart-ink)";
         return (
           <div key={i} className="vane-chart-range" style={{ ...box, background: tint(color, r.color != null ? 12 : 5) }}>
             {r.label && (

@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { box, chart, css, elementPixels, expect, pixels, rgbOf, test } from "./base";
 
 // Colours the palette promises: slot 1 in light and dark, and a seed that replaces it.
@@ -120,7 +121,162 @@ test.describe("colours", () => {
 
   test("an accent seed replaces slot 1", async ({ page, open }) => {
     await open("?seed=%237c3aed");
-    expect(await css(chart(page, "line").locator(".vane-chart-line"), "stroke")).toBe("rgb(124, 58, 237)");
+    // the same colour, however the browser writes it
+    const stroke = await css(chart(page, "line").locator(".vane-chart-line"), "stroke");
+    const [seed, drawn] = await page.evaluate((colours) => colours.map((c) => {
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+    }), ["#7c3aed", stroke]);
+    for (let i = 0; i < 3; i++) expect(Math.abs(drawn[i] - seed[i]), `channel ${i}: rgb(${drawn}) for rgb(${seed})`).toBeLessThanOrEqual(1);
+  });
+
+  // The contrast of a token in a chart, against the surface the chart sits on.
+  const contrastOn = (root: Locator, names: string[]) =>
+    root.evaluate((el, tokens) => {
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const rgb = (color: string) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      };
+      const luminance = ([r, g, b]: number[]) => {
+        const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      };
+      const ratio = (a: number[], b: number[]) => {
+        const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+        return (x + 0.05) / (y + 0.05);
+      };
+      const surface = rgb(getComputedStyle(el.closest(".vane-card")!).backgroundColor);
+      const out: Record<string, number> = {};
+      for (const name of tokens) {
+        const probe = document.createElement("span");
+        probe.style.color = name.startsWith("--") ? `var(${name})` : name;
+        el.append(probe);
+        out[name] = Math.round(ratio(rgb(getComputedStyle(probe).color), surface) * 100) / 100;
+        probe.remove();
+      }
+      return out;
+    }, names);
+  const below3 = (measured: Record<string, number>, label: string) =>
+    Object.entries(measured)
+      .filter(([, value]) => value < 3)
+      .map(([name, value]) => `${label} ${name}: ${value}`);
+
+  // A seed is the app's brand or status colour, which may be dark (navy, forest) or light (a pale
+  // yellow): the chart draws it at a lightness that keeps 3:1 on the card in each scheme.
+  const SEEDS = ["#1e3a8a", "#14532d", "#111827", "#7c3aed", "#0891b2", "#fde047", "#a5f3fc", "#fbcfe8", "#f8fafc"];
+  const STATUS_SEEDS = ["accent", "success", "danger", "warning", "info"];
+  for (const theme of ["light", "dark"]) {
+    test(`a seeded colour keeps 3:1 on the card in ${theme}`, async ({ page, open }) => {
+      await open(theme === "dark" ? "?theme=dark" : "");
+      const tokens = ["--chart-1", "--chart-success", "--chart-danger", "--chart-warning", "--chart-info"];
+      const faint: string[] = [];
+      for (const seed of SEEDS) {
+        await page.evaluate(
+          ({ seed, names }) => {
+            for (const name of names) document.documentElement.style.setProperty(`--seed-${name}`, seed);
+          },
+          { seed, names: STATUS_SEEDS },
+        );
+        faint.push(...below3(await contrastOn(chart(page, "line"), tokens), seed));
+      }
+      expect(faint).toEqual([]);
+    });
+  }
+
+  // On a filled surface (a filled Card of any appearance) the marks sit on the fill, not the card
+  // colour the palette was checked on.
+  const FILLS = ["primary", "secondary", "tertiary", "accent", "success", "danger", "warning", "info"];
+  for (const theme of ["light", "dark"]) {
+    test(`marks keep 3:1 on filled surfaces in ${theme}`, async ({ page, open }) => {
+      await open(theme === "dark" ? "?theme=dark" : "");
+      const tokens = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--chart-${n}`).concat(["--chart-success", "--chart-danger", "--chart-warning", "--chart-info", "--chart-muted"]);
+      const faint: string[] = [];
+      for (const appearance of FILLS) {
+        const root = chart(page, `filled-${appearance}`);
+        faint.push(...below3(await contrastOn(root, tokens), appearance));
+        // the lines as drawn
+        const lines = root.locator(".vane-chart-line");
+        for (let i = 0; i < (await lines.count()); i++) faint.push(...below3(await contrastOn(root, [await css(lines.nth(i), "stroke")]), `${appearance} line ${i}`));
+      }
+      expect(faint).toEqual([]);
+    });
+
+    test(`the focus ring of a plot keeps 3:1 on filled surfaces in ${theme}`, async ({ page, open }) => {
+      await open(theme === "dark" ? "?theme=dark" : "");
+      const faint: string[] = [];
+      for (const appearance of FILLS) {
+        const plot = chart(page, `filled-${appearance}`).locator('[role="application"]');
+        await plot.focus();
+        await page.keyboard.press("ArrowRight");
+        const ring = await css(plot, "outline-color");
+        faint.push(...below3(await contrastOn(chart(page, `filled-${appearance}`), [ring]), `${appearance} ring`));
+      }
+      expect(faint).toEqual([]);
+    });
+  }
+
+  for (const theme of ["light", "dark"]) {
+    test(`the hover card on a filled surface shows keys at 3:1 against it in ${theme}`, async ({ page, open }) => {
+      await open(theme === "dark" ? "?theme=dark" : "");
+      const faint: string[] = [];
+      for (const appearance of FILLS) {
+        const root = chart(page, `filled-${appearance}`);
+        await root.locator('[role="application"]').hover();
+        const tip = root.locator(".vane-chart-tooltip");
+        await expect(tip).toBeVisible();
+        const keys = tip.locator(".vane-chart-key");
+        expect(await keys.count()).toBeGreaterThan(1);
+        const measured = await tip.evaluate((card) => {
+          const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+          const rgb = (color: string) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+          };
+          const luminance = ([r, g, b]: number[]) => {
+            const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+          };
+          const ratio = (a: number[], b: number[]) => {
+            const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+            return (x + 0.05) / (y + 0.05);
+          };
+          const surface = rgb(getComputedStyle(card).backgroundColor);
+          const keys = Array.from(card.querySelectorAll<HTMLElement>(".vane-chart-key")).map((k) => ratio(rgb(getComputedStyle(k).backgroundColor), surface));
+          const text = ratio(rgb(getComputedStyle(card).color), surface);
+          return { keys, text };
+        });
+        measured.keys.forEach((r, i) => r < 3 && faint.push(`${appearance} key ${i}: ${r.toFixed(2)}`));
+        if (measured.text < 4.5) faint.push(`${appearance} text: ${measured.text.toFixed(2)}`);
+        await page.mouse.move(0, 0);
+      }
+      expect(faint).toEqual([]);
+    });
+  }
+
+  test("a chart in an outline card inside a filled one keeps the card's palette", async ({ page, open }) => {
+    await open();
+    const tokens = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--chart-${n}`).concat(["--chart-success", "--chart-muted"]);
+    const colours = (id: string) =>
+      chart(page, id).evaluate(
+        (el, names) =>
+          names.map((name) => {
+            const probe = document.createElement("span");
+            probe.style.color = `var(${name})`;
+            el.append(probe);
+            const colour = getComputedStyle(probe).color;
+            probe.remove();
+            return colour;
+          }),
+        tokens,
+      );
+    expect(await colours("filled-outline")).toEqual(await colours("line"));
   });
 });
 
@@ -216,6 +372,36 @@ test.describe("bars", () => {
     const px = await pixels(page, area);
     const bar = px.filter((p) => Math.hypot(p[0] - color[0], p[1] - color[1], p[2] - color[2]) < 48).length;
     expect(bar / px.length).toBeGreaterThan(0.25);
+  });
+});
+
+test.describe("corners", () => {
+  // --br-scale multiplies every @vaneui/ui corner; the charts follow it, so at 0 every corner is
+  // square but a circle's (points, dots, the donut ring) and a pill's.
+  test("--br-scale reaches every corner", async ({ page, open }) => {
+    await open();
+    await page.addStyleTag({ content: ":root { --br-scale: 0; }" });
+    // a hover band on a bar chart and a focus ring on a line chart's plot
+    await chart(page, "line").locator(".vane-chart-plot").focus();
+    await chart(page, "bar").locator(".vane-chart-bar").first().hover();
+    await expect(chart(page, "bar").locator(".vane-chart-band")).toBeVisible();
+    await expect(chart(page, "line").locator(".vane-chart-plot")).toBeFocused();
+    const round = await page.evaluate(() => {
+      const found: string[] = [];
+      for (const root of Array.from(document.querySelectorAll(".vane-chart, .vane-chart-spark, .vane-chart-gauge"))) {
+        if (root.closest('[data-testid="bar-stacked"], [data-testid="split-inline"]')) continue; // pill on purpose
+        for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+          if (root.contains(el.closest(".vane-card"))) continue; // the tooltip card follows @vaneui/ui itself
+          for (const pseudo of [null, "::before"]) {
+            const r = getComputedStyle(el, pseudo).borderTopLeftRadius;
+            const px = parseFloat(r);
+            if (px > 0 && px < 500) found.push(`${el.closest("[data-testid]")?.getAttribute("data-testid")} ${el.getAttribute("class")}${pseudo ?? ""}: ${r}`);
+          }
+        }
+      }
+      return [...new Set(found)];
+    });
+    expect(round).toEqual([]);
   });
 });
 
@@ -364,11 +550,16 @@ test.describe("hover and keyboard", () => {
     for (const id of ["phone-line", "phone-bar", "phone-horizontal", "phone-scatter", "phone-funnel", "phone-heatmap", "phone-tracker", "phone-donut", "phone-split"]) {
       const plot = chart(page, id).locator('[role="application"]');
       await plot.focus();
-      await page.keyboard.press("Home");
-      // Every point, one arrow press at a time; the longest chart (the tracker) has 30.
-      for (let i = 0; i < 30; i++) {
-        await inside(id);
-        await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("Control+Home");
+      // Every point, one arrow press at a time; the longest chart (the tracker) has 30. The arrows
+      // stop at the end of a heatmap's row, so its rows are walked one by one (3 of 8 cells).
+      for (let row = 0; row < (id === "phone-heatmap" ? 3 : 1); row++) {
+        for (let i = 0; i < (id === "phone-heatmap" ? 8 : 30); i++) {
+          await inside(id);
+          await page.keyboard.press("ArrowRight");
+        }
+        await page.keyboard.press("ArrowDown");
+        await page.keyboard.press("Home");
       }
       await page.keyboard.press("Escape");
     }

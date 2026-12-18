@@ -3,7 +3,7 @@ import { forwardRef } from "react";
 import type { CSSProperties, ComponentPropsWithoutRef, ReactElement, RefAttributes } from "react";
 import { Text } from "@vaneui/ui";
 import type { ChartBaseProps, ChartRenderTooltip, ChartShapeProps, ChartValue } from "./core";
-import { APPEARANCES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, domProps, formatter, listNames, pick, tint } from "./core";
+import { APPEARANCES, GEOMETRY, SHAPES, SIZES, appearanceColor, chartStrings, corner, domProps, formatter, listNames, pick, tint } from "./core";
 import type { TooltipRow } from "./frame";
 import { DataTable, Frame, GridLines, Tooltip, describeRows } from "./frame";
 import { useExplore } from "./explore";
@@ -64,7 +64,7 @@ export const FunnelChart = forwardRef<HTMLElement, FunnelChartProps>(function Fu
   const slot = n ? 100 / n : 100;
   const center = (i: number) => (i + 0.5) * slot;
   const width = `calc(${slot}% * 0.72)`;
-  const radius = shape === "pill" ? 999 : shape === "sharp" ? 0 : g.radius;
+  const radius = corner(shape, g.radius);
   const share = (i: number) => (first > 0 ? values[i] / first : 0);
   const conversion = (i: number) => (i > 0 && values[i - 1] > 0 ? values[i] / values[i - 1] : null);
   const label = p["aria-label"] ?? (n ? `${listNames(steps.map((d) => d.label))}: steps of a funnel` : strings.noData);
@@ -99,7 +99,7 @@ export const FunnelChart = forwardRef<HTMLElement, FunnelChartProps>(function Fu
         width,
         top: `${pos(v)}%`,
         height: `${100 - pos(v)}%`,
-        borderRadius: `${radius}px ${radius}px 0 0`,
+        borderRadius: `${radius} ${radius} 0 0`,
         background: ghost ? tint(color, 14) : color,
       }}
     />

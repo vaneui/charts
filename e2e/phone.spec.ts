@@ -1,5 +1,5 @@
 import { expect, test } from "./base";
-import { findLabelProblems } from "./labels";
+import { findLabelProblems, findStubs } from "./labels";
 import { findSpills } from "./spills";
 
 // The phone pass: every fixture chart at the width of a phone's card. The fixtures sit in cards of
@@ -22,5 +22,36 @@ for (const width of [320, 375]) {
     test("every label stays inside its chart and clear of the others", async ({ page }) => {
       expect(await page.evaluate(findLabelProblems, "[data-fixture]")).toEqual([]);
     });
+
+    test("the plot keeps at least half of the chart beside long names", async ({ page }) => {
+      const narrow = await page.evaluate(() =>
+        Array.from(document.querySelectorAll(".vane-chart-body[data-y]")).flatMap((body) => {
+          const plot = body.querySelector(".vane-chart-plot")!.getBoundingClientRect();
+          const share = plot.width / body.getBoundingClientRect().width;
+          return share < 0.5 ? [`${body.closest("[data-testid]")?.getAttribute("data-testid")}: ${Math.round(share * 100)}%`] : [];
+        }),
+      );
+      expect(narrow).toEqual([]);
+    });
+
+    test("a label cut short keeps its first letters", async ({ page }) => {
+      expect(await page.evaluate(findStubs, "[data-fixture]")).toEqual([]);
+    });
   });
 }
+
+// The cards at their own widths (600px, and narrower ones): what a dashboard on a desktop shows.
+test.describe("at the cards' widths", () => {
+  test.beforeEach(async ({ page, open }) => {
+    await open();
+    await page.evaluate(() => document.fonts.ready);
+  });
+
+  test("every label stays inside its chart and clear of the others", async ({ page }) => {
+    expect(await page.evaluate(findLabelProblems, "[data-fixture]")).toEqual([]);
+  });
+
+  test("a label cut short keeps its first letters", async ({ page }) => {
+    expect(await page.evaluate(findStubs, "[data-fixture]")).toEqual([]);
+  });
+});

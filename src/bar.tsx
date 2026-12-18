@@ -2,7 +2,7 @@
 import { forwardRef } from "react";
 import type { CSSProperties, ReactElement, Ref, RefAttributes } from "react";
 import type { ChartCurveProps, ChartShapeProps, XValue } from "./core";
-import { CURVES, SHAPES, domProps, linePath, linearScale, muted, patternOf, pick, runs, tickFormatter, valueRange } from "./core";
+import { CURVES, SHAPES, corner, domProps, linePath, linearScale, muted, patternOf, pick, runs, tickFormatter, valueRange } from "./core";
 import type { CartesianProps } from "./cartesian";
 import { cartesianBase, categoryLabels } from "./cartesian";
 import { Frame, GridLines, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
@@ -33,7 +33,7 @@ type Row = Record<string, unknown>;
  */
 export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boolean }, ref: Ref<HTMLElement>, lineKeys?: ReadonlySet<string>) {
   const [hidden, toggle] = useHidden();
-  const { size, g, series, shown, format, label, legend, table, title, category, xIndex, rowsAt, contentAt, exploreText } = cartesianBase(p, hidden, toggle);
+  const { size, g, shown, format, label, legend, table, title, category, xIndex, rowsAt, contentAt, exploreText } = cartesianBase(p, hidden, toggle);
   const shape = pick(p, SHAPES, "rounded");
   const curve = pick(p, CURVES, "curveSmooth");
   const isLine = (key: string) => !!lineKeys?.has(key);
@@ -64,12 +64,12 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
   // Bars always start at zero; `min` and `max` push the axis further out.
   const scale = linearScale(...valueRange(Math.min(0, ...values, ...refs), Math.max(0, ...values, ...refs), p), horizontal ? Math.max(3, g.ticks - 2) : g.ticks);
   const ticks = scale.ticks;
-  const tickText = tickFormatter(p.format, p.locale, Math.max(Math.abs(ticks[0]), Math.abs(ticks[ticks.length - 1])));
+  const tickText = tickFormatter(p.format, p.locale, ticks);
   // The value axis: from the top of a vertical plot, from the start of a horizontal one.
   const valuePos = (v: number) => (horizontal ? 100 - scale.pos(v) : scale.pos(v));
   const slot = n ? 100 / n : 100;
   const center = (i: number) => (i + 0.5) * slot;
-  const radius = shape === "pill" ? 999 : shape === "sharp" ? 0 : g.radius;
+  const radius = g.radius;
   const lanes = stacked ? 1 : Math.max(1, k);
   const width = `min(${g.barMax}px, calc(${slot}% * ${horizontal ? 0.7 : 0.6} / ${lanes}))`;
 
@@ -79,7 +79,8 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
     positions,
     axis: horizontal ? "y" : "x",
     label,
-    enabled: !p.noTooltip && series.length > 0,
+    // with every series hidden there is nothing to read: the plot is a picture, not a tab stop
+    enabled: !p.noTooltip && shown.length > 0,
     describe: (i) => describeRows(title(i), rowsAt(i, kind)),
     ...exploreText,
   });
@@ -119,7 +120,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
             height: width,
             left: gapped && positive ? `calc(${start}% + ${GAP}px)` : `${start}%`,
             width: gapped ? `max(0px, calc(${length}% - ${GAP}px))` : `${length}%`,
-            borderRadius: positive ? `0 ${end}px ${end}px 0` : `${end}px 0 0 ${end}px`,
+            borderRadius: positive ? `0 ${corner(shape, end)} ${corner(shape, end)} 0` : `${corner(shape, end)} 0 0 ${corner(shape, end)}`,
             background: dim ? muted(s.color, 30) : s.color,
           }
         : {
@@ -127,7 +128,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
             width,
             top: gapped && !positive ? `calc(${start}% + ${GAP}px)` : `${start}%`,
             height: gapped ? `max(0px, calc(${length}% - ${GAP}px))` : `${length}%`,
-            borderRadius: positive ? `${end}px ${end}px 0 0` : `0 0 ${end}px ${end}px`,
+            borderRadius: positive ? `${corner(shape, end)} ${corner(shape, end)} 0 0` : `0 0 ${corner(shape, end)} ${corner(shape, end)}`,
             background: dim ? muted(s.color, 30) : s.color,
           };
       // The way a bar grows when the chart animates in: away from the zero line.
@@ -218,7 +219,8 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
     </>
   );
 
-  const categories = categoryLabels(n, category, center);
+  // Horizontal bars name every row: each sits beside its own bar, so they never run into each other.
+  const categories = horizontal ? Array.from({ length: n }, (_, i) => ({ text: category(i), pos: center(i) })) : categoryLabels(n, category, center, g.text);
   const valueLabels = ticks.map((t) => ({ text: tickText(t), pos: valuePos(t) }));
   const height = p.height ?? (horizontal ? Math.max(1, n) * (g.barMax * lanes + GAP * (lanes - 1) + 14) : g.height);
 
@@ -232,7 +234,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
       animate={p.animate}
       height={height}
       rowLabels={horizontal}
-      yLabels={horizontal ? categories.map((l) => ({ ...l, thin: undefined })) : valueLabels}
+      yLabels={horizontal ? categories : valueLabels}
       xLabels={horizontal ? valueLabels : categories}
       showY={!p.noYAxis}
       showX={!p.noXAxis}

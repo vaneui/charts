@@ -11,6 +11,16 @@ export const CURVES = ["curveSmooth", "curveLinear", "curveStep"] as const;
 export type ChartSize = (typeof SIZES)[number];
 export type ChartAppearance = (typeof APPEARANCES)[number];
 export type ChartShape = (typeof SHAPES)[number];
+
+/**
+ * A mark's corner of `px` at its shape: a rounded corner follows `--br-scale`, as every @vaneui/ui
+ * corner does, so one variable squares or softens the charts with the rest of the app; a pill stays
+ * a pill and a sharp corner square.
+ */
+export function corner(shape: ChartShape, px: number): string {
+  if (px === 0 || shape === "sharp") return "0";
+  return shape === "pill" ? "999px" : `calc(${px}px * var(--br-scale, 1))`;
+}
 export type ChartCurve = (typeof CURVES)[number];
 
 /** A series or part colour: an appearance name, a palette slot from 1 to 8, or any CSS colour. */
@@ -299,15 +309,21 @@ export const GEOMETRY: Record<ChartSize, Geometry> = {
   xl: { height: 320, text: "sm", stroke: 3, dot: 10, radius: 6, ticks: 6, barMax: 40, ring: 220, spark: 52 },
 };
 
-/** The colour of an appearance as a mark (a fill or a stroke), from the chart tokens. */
+/**
+ * The colour of an appearance as a mark (a fill or a stroke), from the chart tokens. Primary,
+ * secondary and tertiary are the surface's text colours (`--vane-chart-ink`, `-2`, `-3`), which a
+ * filled surface sets to its own text colour.
+ */
 export function appearanceColor(appearance: ChartAppearance): string {
   switch (appearance) {
     case "accent":
       return "var(--chart-1)";
     case "primary":
+      return "var(--vane-chart-ink)";
     case "secondary":
+      return "var(--vane-chart-ink-2)";
     case "tertiary":
-      return `var(--color-text-${appearance})`;
+      return "var(--vane-chart-ink-3)";
     default:
       return `var(--chart-${appearance})`;
   }
@@ -337,7 +353,7 @@ export function seriesColor(color: ChartColor | undefined, index: number, count:
   if (count === 1) return appearanceColor(base);
   if (monochrome) {
     const color = appearanceColor(base);
-    const strong = `color-mix(in oklab, ${color} 60%, var(--color-text-primary))`;
+    const strong = `color-mix(in oklab, ${color} 60%, var(--vane-chart-ink))`;
     return `color-mix(in oklab, ${strong} ${Math.round(100 - (index * 100) / Math.max(1, count - 1))}%, ${muted(color, 35)})`;
   }
   return `var(--chart-${(index % 8) + 1})`;
@@ -354,14 +370,39 @@ export const patternOf = (index: number | undefined): number | undefined => (ind
 export function formatter(format: ChartFormat | undefined, locale = "en-US"): (value: number) => string {
   if (typeof format === "function") return format;
   const nf = new Intl.NumberFormat(locale, format ?? { maximumFractionDigits: 2 });
-  return (value) => nf.format(value);
+  if (format) return (value) => nf.format(value);
+  // Two decimals by default; a value too small for them keeps two significant digits, not "0".
+  const small = new Intl.NumberFormat(locale, { maximumSignificantDigits: 2 });
+  return (value) => (value !== 0 && Math.abs(value) < 0.01 ? small.format(value) : nf.format(value));
 }
 
-/** Axis labels: compact from 10,000 up, unless the format says otherwise. */
-export function tickFormatter(format: ChartFormat | undefined, locale: string | undefined, largest: number): (value: number) => string {
+const DIGIT_OPTIONS = ["minimumFractionDigits", "maximumFractionDigits", "minimumSignificantDigits", "maximumSignificantDigits"] as const;
+
+/**
+ * Axis labels: compact from 10,000 up, unless the format says otherwise. Two ticks never read the
+ * same: when the format rounds them together (0.0000004 and 0.0000005 to "0", 100,100 and 100,200
+ * to "100K") and sets no digits of its own, the labels get as many decimals as they need.
+ * `ticks` is every tick, or the largest one.
+ */
+export function tickFormatter(format: ChartFormat | undefined, locale: string | undefined, ticks: number | readonly number[]): (value: number) => string {
   if (typeof format === "function") return format;
-  if (Math.abs(largest) >= 10000 && !format?.notation) return formatter({ ...format, notation: "compact" }, locale);
-  return formatter(format, locale);
+  const values = typeof ticks === "number" ? [ticks] : ticks;
+  const largest = Math.max(0, ...values.map((v) => Math.abs(v)));
+  const options: Intl.NumberFormatOptions | undefined = largest >= 10000 && !format?.notation ? { ...format, notation: "compact" } : format;
+  const first = formatter(options, locale);
+  const apart = (f: (value: number) => string) => new Set(values.map(f)).size === new Set(values).size;
+  if (values.length < 2 || apart(first) || DIGIT_OPTIONS.some((key) => format?.[key] != null)) return first;
+  for (let digits = 0; digits <= 20; digits++) {
+    let f: (value: number) => string;
+    try {
+      f = formatter({ ...options, maximumFractionDigits: digits }, locale);
+    } catch {
+      // fewer than the style's own minimum (a currency's cents)
+      continue;
+    }
+    if (apart(f)) return f;
+  }
+  return first;
 }
 
 /** Round axis values from the top down that cover `min` to `max`, about `count` of them. */
@@ -381,7 +422,8 @@ export function niceTicks(min: number, max: number, count: number): number[] {
   const lo = Math.floor(min / step + 1e-9) * step;
   const hi = Math.ceil(max / step - 1e-9) * step;
   const ticks: number[] = [];
-  for (let v = hi; v >= lo - step / 2; v -= step) ticks.push(Math.round(v * 1e6) / 1e6 || 0);
+  // 12 significant digits drop the float error of the steps at any scale, millionths included
+  for (let v = hi; v >= lo - step / 2; v -= step) ticks.push(Number(v.toPrecision(12)) || 0);
   return ticks.length > 1 ? ticks : [hi + step, lo];
 }
 

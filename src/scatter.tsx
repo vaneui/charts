@@ -153,8 +153,8 @@ export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function 
   const xPos = (v: number) => 100 - xScale.pos(v);
   const yPos = yScale.pos;
   const xTicks = [...xScale.ticks].reverse();
-  const xTickText = tickFormatter(p.xFormat, p.locale, Math.max(Math.abs(xTicks[0]), Math.abs(xTicks[xTicks.length - 1])));
-  const yTickText = tickFormatter(p.format, p.locale, Math.max(Math.abs(yScale.ticks[0]), Math.abs(yScale.ticks[yScale.ticks.length - 1])));
+  const xTickText = tickFormatter(p.xFormat, p.locale, xTicks);
+  const yTickText = tickFormatter(p.format, p.locale, yScale.ticks);
 
   // A point is g.dot wide; a bubble's area follows its size value, up to five times that.
   const sMax = Math.max(0, ...all.map((d) => d.s ?? 0));

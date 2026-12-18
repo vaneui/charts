@@ -28,7 +28,20 @@ export function findLabelProblems(selector: string) {
       const el = t.parentElement;
       if (!text || !el || el.closest("svg") || !shown(el)) continue;
       range.selectNodeContents(t);
-      for (const rect of Array.from(range.getClientRects())) {
+      // Text past the edge of a box that clips it (a label that ends in an ellipsis) is not shown:
+      // only the part inside every clipping box up to the chart counts.
+      let clipLeft = -Infinity;
+      let clipRight = Infinity;
+      for (let n: Element | null = el; n && n !== root.parentElement; n = n.parentElement) {
+        if (getComputedStyle(n).overflowX === "visible") continue;
+        const b = n.getBoundingClientRect();
+        clipLeft = Math.max(clipLeft, b.left);
+        clipRight = Math.min(clipRight, b.right);
+      }
+      for (const full of Array.from(range.getClientRects())) {
+        const left = Math.max(full.left, clipLeft);
+        const right = Math.min(full.right, clipRight);
+        const rect = new DOMRect(left, full.top, right - left, full.height);
         if (rect.width < 1) continue;
         labels.push({ node: t, text, rect });
         // across only: the value labels on the top and bottom grid lines are centred on them and
@@ -49,4 +62,29 @@ export function findLabelProblems(selector: string) {
     }
   }
   return problems;
+}
+
+/**
+ * Axis labels that end in an ellipsis with too little left to read: a label cut short must keep at
+ * least its first three letters, or be left out by the chart. Runs in the page like
+ * `findLabelProblems`.
+ */
+export function findStubs(selector: string) {
+  const stubs: string[] = [];
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(`${selector} :is(.vane-chart-xlabel, .vane-chart-tick)`))) {
+    const s = getComputedStyle(el);
+    if (s.display === "none" || el.offsetParent === null) continue;
+    if (el.scrollWidth <= el.clientWidth + 1) continue;
+    const text = el.textContent ?? "";
+    const probe = document.createElement("span");
+    probe.textContent = text.length > 3 ? `${text.slice(0, 3)}\u2026` : text;
+    probe.style.cssText = `font-family: ${s.fontFamily}; font-size: ${s.fontSize}; font-weight: ${s.fontWeight}; letter-spacing: ${s.letterSpacing}; white-space: nowrap; position: absolute; visibility: hidden;`;
+    document.body.append(probe);
+    const least = probe.getBoundingClientRect().width;
+    probe.remove();
+    if (el.clientWidth < least - 0.5) {
+      stubs.push(`${el.closest("[data-testid]")?.getAttribute("data-testid")}: "${text}" cut to ${el.clientWidth}px, ${Math.ceil(least)}px needed for its first letters`);
+    }
+  }
+  return stubs;
 }
