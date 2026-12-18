@@ -1,0 +1,207 @@
+import type { Locator, Page } from "@playwright/test";
+import { box, chart, expect, test } from "./base";
+import { findLabelProblems } from "./labels";
+import { findSpills } from "./spills";
+
+// Right-to-left pages. A chart's plots, tracks and scales run left to right in every direction,
+// like its axes, so a period, a part or a step sits in the same place on any page; its lists (the
+// legend, a bar list, a donut's parts) follow the page. Each check runs on a left-to-right page too,
+// so the two directions are held to the same picture.
+
+const centreX = (b: { x: number; width: number }) => b.x + b.width / 2;
+const centreY = (b: { y: number; height: number }) => b.y + b.height / 2;
+
+async function boxes(locator: Locator) {
+  const out = [];
+  for (let i = 0; i < (await locator.count()); i++) out.push(await box(locator.nth(i)));
+  return out;
+}
+
+async function hoverCentre(page: Page, mark: Locator) {
+  await mark.scrollIntoViewIfNeeded();
+  const b = await box(mark);
+  await page.mouse.move(centreX(b), centreY(b));
+}
+
+for (const dir of ["ltr", "rtl"] as const) {
+  test.describe(dir, () => {
+    test.beforeEach(async ({ page, open }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await open(dir === "rtl" ? "?dir=rtl" : "");
+      await page.evaluate(() => document.fonts.ready);
+    });
+
+    // A mark, the item it stands for, and the name its tooltip shows.
+    const marks = [
+      { id: "tracker", mark: ".vane-chart-block", items: [0, 5, 29], name: (i: number) => `Nov ${i + 1}` },
+      { id: "split-plain", mark: ".vane-chart-split-part", items: [0, 1, 2], name: (i: number) => ["Europe", "Americas", "Asia"][i] },
+      { id: "bar", mark: ".vane-chart-bar", items: [0, 3], name: (i: number) => ["Mon", "Tue", "Wed", "Thu"][i] },
+      { id: "bar-horizontal", mark: ".vane-chart-bar", items: [0, 3], name: (i: number) => ["Mon", "Tue", "Wed", "Thu"][i] },
+      { id: "funnel", mark: ".vane-chart-bar:not(.vane-chart-funnel-ghost)", items: [0, 3], name: (i: number) => ["Visited", "Signed up", "Activated", "Paid"][i] },
+    ];
+
+    test("the pointer picks the mark under it", async ({ page }) => {
+      for (const { id, mark, items, name } of marks) {
+        const c = chart(page, id);
+        for (const i of items) {
+          await hoverCentre(page, c.locator(mark).nth(i));
+          await expect(c.locator(".vane-chart-tooltip-title"), `${id}: the mark of ${name(i)}`).toHaveText(name(i));
+        }
+      }
+      // a heatmap cell, by its place in the grid
+      const heatmap = chart(page, "heatmap");
+      for (const i of [0, 5, 11, 12 * 6 + 11]) {
+        await hoverCentre(page, heatmap.locator(".vane-chart-cell").nth(i));
+        const active = await heatmap.locator(".vane-chart-cell").evaluateAll((cells) => cells.findIndex((c) => c.hasAttribute("data-active")));
+        expect(active, `heatmap cell ${i}`).toBe(i);
+      }
+      await page.mouse.move(0, 0);
+    });
+
+    test("the plots run left to right and the right arrow key moves right", async ({ page }) => {
+      for (const { id, mark, name } of [...marks, { id: "heatmap", mark: ".vane-chart-cell", name: () => "" }]) {
+        const c = chart(page, id);
+        const all = await boxes(c.locator(mark));
+        const horizontal = id === "bar-horizontal";
+        // item 0 first, at the left (the top for horizontal bars)
+        expect(horizontal ? all[1].y > all[0].y : all[1].x > all[0].x, `${id}: the second mark follows the first`).toBe(true);
+        if (id === "heatmap") continue;
+        const plot = c.locator('[role="application"]');
+        await plot.focus();
+        await page.keyboard.press("Home");
+        await expect(c.locator(".vane-chart-tooltip-title"), id).toHaveText(name(0));
+        await page.keyboard.press(horizontal ? "ArrowDown" : "ArrowRight");
+        await expect(c.locator(".vane-chart-tooltip-title"), id).toHaveText(name(1));
+        await page.keyboard.press("Escape");
+      }
+      const heatmap = chart(page, "heatmap");
+      await heatmap.locator('[role="application"]').focus();
+      await page.keyboard.press("Home");
+      await page.keyboard.press("ArrowRight");
+      const active = await box(heatmap.locator(".vane-chart-cell[data-active]"));
+      const first = await box(heatmap.locator(".vane-chart-cell").first());
+      expect(active.x, "the right arrow moves to the cell on the right").toBeGreaterThan(first.x);
+      await page.keyboard.press("Escape");
+    });
+
+    test("labels sit under their marks", async ({ page }) => {
+      // category labels under bars, step names under funnel steps, hours under heatmap columns
+      for (const [id, mark, labels, count] of [
+        ["bar", ".vane-chart-bar", ".vane-chart-xlabel", 4],
+        ["funnel", ".vane-chart-bar:not(.vane-chart-funnel-ghost)", ".vane-chart-funnel-steps > *", 4],
+        ["heatmap", ".vane-chart-cell", ".vane-chart-xlabel", 12],
+      ] as const) {
+        const c = chart(page, id);
+        const m = (await boxes(c.locator(mark))).slice(0, count);
+        const l = await boxes(c.locator(labels));
+        expect(l.length, id).toBe(count);
+        for (let i = 0; i < count; i++) expect(Math.abs(centreX(l[i]) - centreX(m[i])), `${id}: label ${i} under its mark`).toBeLessThan(2);
+      }
+      // horizontal bars: each name beside its bar, at the bar's start, where the values begin
+      const h = chart(page, "bar-horizontal");
+      const bars = await boxes(h.locator(".vane-chart-bar"));
+      const names = await boxes(h.locator(".vane-chart-tick"));
+      for (let i = 0; i < bars.length; i++) {
+        expect(Math.abs(centreY(names[i]) - centreY(bars[i])), `row ${i}`).toBeLessThan(2);
+        expect(bars[i].x - (names[i].x + names[i].width), `row ${i}: the name ends just before its bar starts`).toBeGreaterThanOrEqual(0);
+        expect(bars[i].x - (names[i].x + names[i].width), `row ${i}: the name ends just before its bar starts`).toBeLessThan(24);
+      }
+      // a status tracker names its first period under the first block and its last under the last
+      const t = chart(page, "tracker");
+      const blocks = await boxes(t.locator(".vane-chart-block"));
+      const ends = await boxes(t.locator(".vane-chart-tracker-labels > *"));
+      await expect(t.locator(".vane-chart-tracker-labels > *").first()).toHaveText("Nov 1");
+      expect(Math.abs(ends[0].x - blocks[0].x), "Nov 1 starts under the first block").toBeLessThan(2);
+      expect(Math.abs(ends[1].x + ends[1].width - (blocks[29].x + blocks[29].width)), "Nov 30 ends under the last block").toBeLessThan(2);
+    });
+
+    test("scales put their ends where the marks put them", async ({ page }) => {
+      // the gauge fills from the left: its minimum is written on the left
+      const gauge = chart(page, "gauge");
+      const [min, max] = await boxes(gauge.locator(".vane-chart-gauge-labels > *"));
+      await expect(gauge.locator(".vane-chart-gauge-labels > *").first()).toHaveText("0%");
+      expect(min.x, "the gauge's minimum is on the left").toBeLessThan(max.x);
+      // the heatmap scale runs from the lightest shade on the left: the low value sits next to it
+      const scale = chart(page, "heatmap").locator(".vane-chart-scale");
+      const bar = await box(scale.locator(".vane-chart-scale-bar"));
+      const [low, high] = await boxes(scale.locator(":scope > :not(.vane-chart-scale-bar)"));
+      expect(low.x + low.width, "the low value is left of the scale").toBeLessThanOrEqual(bar.x + 0.5);
+      expect(high.x, "the high value is right of the scale").toBeGreaterThanOrEqual(bar.x + bar.width - 0.5);
+      // spark bars run in time order like a sparkline's line: 2, 4, 8 grow to the right
+      const spark = await boxes(chart(page, "spark-bars").locator(".vane-chart-spark-bar"));
+      expect(spark[0].x).toBeLessThan(spark[2].x);
+      expect(spark[0].height).toBeLessThan(spark[2].height);
+    });
+
+    test("a bar list's bars grow from the side its names start on", async ({ page }) => {
+      const row = chart(page, "bar-list").locator(".vane-chart-list-row").nth(1);
+      const r = await box(row);
+      const bar = await box(row.locator(".vane-chart-list-bar"));
+      const name = await box(row.locator(".vane-chart-list-label"));
+      // the /docs row: 920 of 1,840 is half the row
+      expect(bar.width / r.width).toBeCloseTo(0.5, 1);
+      if (dir === "ltr") {
+        expect(bar.x - r.x).toBeLessThan(1);
+        expect(name.x).toBeLessThan(bar.x + bar.width);
+      } else {
+        expect(r.x + r.width - (bar.x + bar.width)).toBeLessThan(1);
+        expect(name.x + name.width).toBeGreaterThan(bar.x);
+      }
+    });
+
+    test("an animated bar list grows its bars from that side", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const list = chart(page, "bar-list");
+      await list.evaluate((el) => el.setAttribute("data-animate", ""));
+      const bar = list.locator(".vane-chart-list-bar").nth(1);
+      // the layout width: the box is scaled down while the bar grows
+      const [width, origin] = await bar.evaluate((el) => [(el as HTMLElement).offsetWidth, parseFloat(getComputedStyle(el).transformOrigin)]);
+      expect(origin, "the bar grows out of its start edge").toBeCloseTo(dir === "ltr" ? 0 : width, 0);
+    });
+
+    test("the shares of a segmented bar's legend line up at the end of their rows", async ({ page }) => {
+      const rows = chart(page, "split").locator(".vane-chart-split-parts > *");
+      const ends = [];
+      for (let i = 0; i < (await rows.count()); i++) {
+        const row = await box(rows.nth(i));
+        const share = rows.nth(i).locator(".vane-chart-share");
+        const range = await share.evaluate((el) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          const b = r.getBoundingClientRect();
+          return { x: b.x, width: b.width };
+        });
+        ends.push(dir === "ltr" ? row.x + row.width - (range.x + range.width) : range.x - row.x);
+      }
+      for (const end of ends) expect(end, "the share's text touches the row's end").toBeLessThan(1);
+    });
+
+    test("a right-to-left name reads from its first letter, on either page", async ({ page }) => {
+      // "רבעון Q1": the Hebrew word comes first, so it sits right of "Q1" whatever the page's direction
+      const labels = page.locator('[data-fixture="bidi"]').locator(".vane-chart-xlabel, .vane-chart-tick, .vane-chart-funnel-steps > *")
+        .filter({ hasText: /רבעון/ });
+      expect(await labels.count()).toBe(12);
+      const order = await labels.evaluateAll((els) =>
+        els.map((el) => {
+          const text = el.firstChild!;
+          const at = (from: number, to: number) => {
+            const r = document.createRange();
+            r.setStart(text, from);
+            r.setEnd(text, to);
+            return r.getBoundingClientRect();
+          };
+          const word = at(0, 5);
+          const latin = at(6, 8);
+          return `${el.textContent}: ${word.left >= latin.right - 0.5 ? "word right of Q" : "word left of Q"}`;
+        }),
+      );
+      for (const line of order) expect(line).toMatch(/word right of Q$/);
+    });
+
+    test("no label runs out of its chart or covers another, and nothing spills", async ({ page }) => {
+      expect(await page.evaluate(findLabelProblems, "[data-fixture]")).toEqual([]);
+      expect(await page.evaluate(findSpills, { selector: "[data-fixture]", scope: "all" as const })).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    });
+  });
+}

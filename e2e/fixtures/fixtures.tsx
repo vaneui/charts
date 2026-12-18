@@ -94,6 +94,9 @@ export const uptime = Array.from({ length: 30 }, (_, i) => ({
   ...(i === 11 && { note: "Outage, 14 minutes" }),
 }));
 
+// Right-to-left names that end in a left-to-right word: each must read from its own first letter.
+const quarters = ["רבעון Q1", "רבעון Q2", "רבעון Q3", "רבעון Q4"].map((quarter, i) => ({ quarter, sales: 40 - i * 8 }));
+
 /** A fixed-width card, so the geometry the specs measure does not depend on the viewport. */
 function Fixture({ id, width = 600, children }: { id: string; width?: number; children: ReactNode }) {
   return (
@@ -238,6 +241,11 @@ function Fixtures() {
       <Fixture id="ref-over" width={360}>
         <BarChart data-testid="ref-over" data={sales} x="month" referenceLines={[{ y: 8900, label: "Average" }]} />
       </Fixture>
+      <Fixture id="bidi">
+        <BarChart data-testid="bidi-bar" data={quarters} x="quarter" />
+        <BarChart data-testid="bidi-horizontal" data={quarters} x="quarter" horizontal />
+        <FunnelChart data-testid="bidi-funnel" data={quarters.map((q) => ({ label: q.quarter, value: q.sales }))} />
+      </Fixture>
       <Phone />
       <Clicks />
     </Col>
@@ -282,6 +290,7 @@ function Clicks() {
 export function mount() {
   const params = new URLSearchParams(location.search);
   if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+  if (params.get("dir") === "rtl") document.documentElement.dir = "rtl";
   if (params.get("seed")) document.documentElement.style.setProperty("--seed-accent", params.get("seed"));
   const app = (
     <ThemeProvider>

@@ -49,8 +49,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Frame: value labels | plot, then the category labels under the plot */
+/* Frame: value labels | plot, then the category labels under the plot. A plot runs left to right
+   on any page, like its axes, so the value labels stay at its left; the legend and the table after
+   the frame follow the page's direction. */
 .vane-chart-body {
+  direction: ltr;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   column-gap: 8px;
@@ -68,6 +71,18 @@
   height: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+/* Each label takes the direction of its own text, so a right-to-left name reads right to left in the
+   left-to-right plot. */
+.vane-chart-tick,
+.vane-chart-xlabel,
+.vane-chart-ref-label,
+.vane-chart-range-label,
+.vane-chart-funnel-steps > *,
+.vane-chart-funnel-share,
+.vane-chart-tracker-labels > *,
+.vane-chart-gauge-labels > * {
+  unicode-bidi: plaintext;
 }
 .vane-chart-tick {
   position: absolute;
@@ -306,6 +321,11 @@
   outline: 2px solid var(--color-text-primary);
   outline-offset: 1px;
 }
+.vane-chart-scale {
+  /* the scale runs from the lightest shade on the left, like the axes; it sits at the page's start */
+  direction: ltr;
+  align-self: flex-start;
+}
 .vane-chart-scale-bar {
   display: inline-block;
   width: 96px;
@@ -485,7 +505,7 @@
 }
 .vane-chart-share {
   min-width: 2.25rem;
-  text-align: right;
+  text-align: end;
 }
 
 /* Segmented bar: one total along one bar, each part as long as its share */
@@ -509,6 +529,8 @@
   border-radius: 4px;
 }
 .vane-chart-split-track {
+  /* the parts run left to right like a stacked bar, on any page; the keys follow the page */
+  direction: ltr;
   display: flex;
   gap: 2px;
   height: var(--vane-chart-split-height);
@@ -554,6 +576,8 @@
   overflow: visible;
 }
 .vane-chart-spark-bars {
+  /* in time order from the left, like a sparkline's line */
+  direction: ltr;
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -589,9 +613,10 @@
 .vane-chart-list-row > * {
   position: relative;
 }
+/* The bar starts where the row's name starts: on the right on a right-to-left page. */
 .vane-chart-list-row > .vane-chart-list-bar {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   bottom: 0;
 }
@@ -647,6 +672,10 @@
 .vane-chart-gauge-track {
   stroke: color-mix(in oklab, var(--color-text-primary) 9%, transparent);
 }
+.vane-chart-gauge-labels {
+  /* the arc fills from the left, so the minimum is written on the left on any page */
+  direction: ltr;
+}
 .vane-chart-gauge-center {
   position: absolute;
   left: 0;
@@ -656,7 +685,11 @@
   pointer-events: none;
 }
 
-/* Status tracker */
+/* Status tracker: the periods run left to right like a time axis, on any page */
+.vane-chart-tracker-blocks,
+.vane-chart-tracker-labels {
+  direction: ltr;
+}
 .vane-chart-tracker-blocks {
   display: flex;
   align-items: stretch;
@@ -710,7 +743,8 @@
     animation-name: vane-chart-grow-x;
     transform-origin: 0 50%;
   }
-  .vane-chart [data-grow="left"] {
+  .vane-chart [data-grow="left"],
+  .vane-chart-list[data-animate]:dir(rtl) .vane-chart-list-bar {
     transform-origin: 100% 50%;
   }
   .vane-chart-spark[data-animate] .vane-chart-spark-bar {

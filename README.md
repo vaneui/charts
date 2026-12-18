@@ -81,7 +81,7 @@ Each chart fills the width of its container and takes its height from the size, 
 - `ComboChart` takes the same rows, with `bars` and `lines` in place of `series`: by default the last number key is the line and the others are bars. Both share one value axis.
 - `ScatterChart` takes one row per point and the keys of its numbers: `x`, `y`, and `size` for a bubble chart (the area follows the value). Each is a key, or `{ key, label }` to give the value the name the tooltip, the data table and the chart's name use (`y={{ key: "mrr", label: "MRR" }}`); by default it is the key in words. `group` colours the points by a key and adds a legend; `label` names each point in its tooltip.
 - `Heatmap` takes one row per row of cells, the key of the row label (`y`) and the `columns`, left to right. By default every key with a number in the first row is a column, but JavaScript lists keys that read as numbers (`"0"`, `"10"`) first and in numeric order, so pass `columns` for hours or other number-like keys: `columns={[{ key: "0", label: "0:00" }, ...]}`. A missing value draws an empty cell.
-- `DonutChart`, `SegmentedBar`, `FunnelChart` and `BarList` take `{ label, value }` items (`color` on a donut part or a segment). A segmented bar puts the parts along one bar from the start, each as long as its share of the total; a part at or below zero is left out.
+- `DonutChart`, `SegmentedBar`, `FunnelChart` and `BarList` take `{ label, value }` items (`color` on a donut part or a segment). A segmented bar puts the parts along one bar from the left, each as long as its share of the total; a part at or below zero is left out.
 - `StatusTracker` takes `{ label, status, note }` items, oldest first: `status` is `success`, `warning`, `danger` or `neutral` (no data), and `note` replaces the state's name in the tooltip ("Outage, 14 minutes").
 - `Gauge` takes one `value`, between `min` (0) and `max` (100).
 - `Sparkline` takes a list of numbers.
@@ -216,6 +216,8 @@ A chart writes a few words of its own: the keyboard hint, "No data", table headi
 | `values` | `{count} values, from {first} to {last}`: the sparkline's name without an `aria-label` |
 
 The generated chart names join the series names in English ("This year and Last year by month"), so pass `aria-label` in other languages. Numbers follow `locale`.
+
+On a right-to-left page (`dir="rtl"`) the plots, tracks and scales still run left to right, like their axes: the first category, period, part or step sits on the left, the right arrow key moves right, a horizontal bar grows from its name on the left, and a gauge and a heatmap scale start on the left. The legend, a bar list (its bars grow from the right, under the names), a donut's parts and the tooltip follow the page. Every axis label, step name and reference label takes the direction of its own text, so a Hebrew or Arabic name reads from its first letter.
 
 ### Colours
 
