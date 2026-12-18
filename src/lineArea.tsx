@@ -5,7 +5,7 @@ import type { CSSProperties, Ref } from "react";
 import type { ChartCurveProps, Point, XValue } from "./core";
 import { CURVES, cssId, domProps, linePath, patternOf, linearScale, logScale, pick, pt, runs, tickFormatter, toTime, valueRange } from "./core";
 import type { CartesianProps } from "./cartesian";
-import { cartesianBase, categoryLabels, thinOf } from "./cartesian";
+import { cartesianBase, categoryLabels, fitLabels } from "./cartesian";
 import { Frame, GridLines, ReferenceLines, ReferenceRanges, Tooltip, describeRows, rangeValues } from "./frame";
 import { useExplore, useHidden } from "./explore";
 
@@ -162,7 +162,7 @@ export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref
 
   // On a time axis the labels sit at round times; on a category axis, at every row.
   const xLabels =
-    times && time ? time.ticks.map((tick, i) => ({ text: tick.text, pos: timePos(tick.time), thin: thinOf(i, time.ticks.length) })) : categoryLabels(n, category, xPos);
+    times && time ? fitLabels(time.ticks.map((tick) => ({ text: tick.text, pos: timePos(tick.time) })), g.text) : categoryLabels(n, category, xPos, g.text);
 
   return (
     <Frame

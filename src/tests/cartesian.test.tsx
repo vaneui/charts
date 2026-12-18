@@ -97,14 +97,20 @@ describe("LineChart", () => {
     expect(container.querySelector(".vane-chart-ref")).toHaveTextContent("Target 160");
   });
 
-  it("hides every second category label on a narrow chart, and keeps the first", () => {
+  it("hides category labels evenly on narrow plots, more on narrower ones, and keeps the first", () => {
     const data = Array.from({ length: 12 }, (_, i) => ({ m: `M${i}`, v: i }));
     const { container } = render(<LineChart data={data} x="m" />);
     const labels = Array.from(container.querySelectorAll(".vane-chart-xlabel"));
-    expect(labels[0]).not.toHaveAttribute("data-thin");
-    expect(labels[1]).toHaveAttribute("data-thin", "2");
-    expect(labels[2]).toHaveAttribute("data-thin", "4");
-    expect(labels[4]).not.toHaveAttribute("data-thin");
+    expect(labels).toHaveLength(12);
+    const thin = labels.map((l) => l.getAttribute("data-thin"));
+    // shown below 480px: no thin or thin 4; below 220px: no thin
+    const mid = thin.flatMap((t, i) => (t !== "2" ? [i] : []));
+    const narrow = thin.flatMap((t, i) => (t === null ? [i] : []));
+    expect(mid[0]).toBe(0);
+    expect(narrow[0]).toBe(0);
+    expect(mid.length).toBeLessThan(12);
+    expect(narrow.length).toBeLessThan(mid.length);
+    for (const shown of [mid, narrow]) for (let i = 2; i < shown.length; i++) expect(shown[i] - shown[i - 1]).toBe(shown[1] - shown[0]);
   });
 
   it("passes HTML attributes and the ref to the figure", () => {

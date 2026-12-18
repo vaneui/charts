@@ -247,6 +247,7 @@ function Fixtures() {
         <FunnelChart data-testid="bidi-funnel" data={quarters.map((q) => ({ label: q.quarter, value: q.sales }))} />
       </Fixture>
       <Phone />
+      <Stress />
       <Clicks />
     </Col>
   );
@@ -267,6 +268,59 @@ function Phone() {
       <DonutChart data-testid="phone-donut" data={parts} noLegend sm />
       <SegmentedBar data-testid="phone-split" data={plans} noLegend />
     </Fixture>
+  );
+}
+
+// Content a real dashboard brings: a month of days, hundreds of points, long names. Every chart
+// with labels gets some, so the phone pass and the label checks see them.
+const month = Array.from({ length: 30 }, (_, i) => ({ day: `Dec ${i + 1}`, orders: 40 + ((i * 17) % 23), returns: 5 + ((i * 7) % 9) }));
+const many = Array.from({ length: 200 }, (_, i) => ({ point: `Day ${i + 1}`, load: 50 + Math.round(30 * Math.sin(i / 9)) + (i % 7) }));
+const longNames = ["Enterprise annual plan", "Business monthly plan", "Professional with add-ons", "Starter for small teams", "Education and nonprofit", "Legacy grandfathered plan"];
+const plansLong = longNames.map((plan, i) => ({ plan, revenue: [48100, 32400, 17800, 6100, 3900, 1200][i] }));
+const hourly = Array.from({ length: 72 }, (_, i) => ({ time: new Date(Date.UTC(2026, 11, 1, i)), requests: 300 + ((i * 53) % 170) }));
+const day24 = Array.from({ length: 24 }, (_, h) => ({ key: `${h}`, label: `${h}:00` }));
+const regionsLong = ["North America and Canada", "Europe, Middle East and Africa", "Asia Pacific and Japan"].map((region, r) => {
+  const row: Record<string, string | number> = { region };
+  for (const { key } of day24) row[key] = ((Number(key) * 7 + r * 13) % 40) + 5;
+  return row;
+});
+const quarter = Array.from({ length: 90 }, (_, i) => ({
+  label: `${["October", "November", "December"][Math.floor(i / 30)]} ${(i % 30) + 1}, 2026`,
+  status: (i % 29 === 3 ? "danger" : i % 17 === 5 ? "warning" : "success") as "success" | "warning" | "danger",
+}));
+const stepsLong = ["Visited the pricing page", "Started a free trial", "Invited a teammate", "Connected a data source", "Upgraded to a paid plan", "Renewed after a year"].map(
+  (label, i) => ({ label, value: [12400, 5200, 3100, 1850, 420, 310][i] }),
+);
+const partsLong = longNames.slice(0, 4).map((label, i) => ({ label, value: [48, 26, 16, 10][i] }));
+const citiesLong = cities.map((c) => ({ ...c, region: `${c.region} metropolitan areas` }));
+
+/** Stress content: each chart with labels, at the card's width and at a phone's in the phone pass. */
+function Stress() {
+  return (
+    <>
+      <Fixture id="stress-days">
+        <LineChart data-testid="stress-line" data={month} x="day" />
+        <BarChart data-testid="stress-bar" data={month} x="day" />
+        <ComboChart data-testid="stress-combo" data={month} x="day" bars={["orders"]} lines={["returns"]} />
+        <Heatmap data-testid="stress-heatmap" data={regionsLong} y="region" columns={day24} />
+      </Fixture>
+      <Fixture id="stress-many">
+        <AreaChart data-testid="stress-area" data={many} x="point" />
+        <LineChart data-testid="stress-time" data={hourly} x="time" />
+        <StatusTracker data-testid="stress-tracker" data={quarter} />
+      </Fixture>
+      <Fixture id="stress-names">
+        <BarChart data-testid="stress-bar-names" data={plansLong} x="plan" />
+        <LineChart data-testid="stress-line-names" data={plansLong} x="plan" />
+        <BarChart data-testid="stress-horizontal" data={plansLong} x="plan" horizontal />
+        <BarChart data-testid="stress-horizontal-days" data={month} x="day" horizontal stacked />
+        <FunnelChart data-testid="stress-funnel" data={stepsLong} />
+        <ScatterChart data-testid="stress-scatter" data={citiesLong} x="income" y="rent" group="region" label="city" />
+        <DonutChart data-testid="stress-donut" data={partsLong} />
+        <SegmentedBar data-testid="stress-split" data={partsLong} />
+        <BarList data-testid="stress-list" data={plansLong.map((d) => ({ label: d.plan, value: d.revenue }))} />
+      </Fixture>
+    </>
   );
 }
 

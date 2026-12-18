@@ -64,6 +64,9 @@
 }
 .vane-chart-y {
   position: relative;
+  /* long row names (horizontal bars, heatmap rows) take at most 40% of the chart and end in an
+     ellipsis, so the plot keeps the rest */
+  max-width: 40cqi;
 }
 .vane-chart-sizer {
   display: block;
@@ -87,8 +90,12 @@
 .vane-chart-tick {
   position: absolute;
   right: 0;
+  max-width: 100%;
   transform: translateY(-50%);
   white-space: nowrap;
+  /* clip across only: the glyphs run past a line-height of 1 above and below */
+  overflow-x: clip;
+  text-overflow: ellipsis;
   line-height: 1 !important;
 }
 .vane-chart-plot {
@@ -117,6 +124,8 @@
 .vane-chart-x {
   position: relative;
   height: 12px;
+  /* the labels thin by the width of the plot they sit under, which long row names can narrow */
+  container: vane-chart-x / inline-size;
 }
 .vane-chart[data-size="lg"] .vane-chart-x,
 .vane-chart[data-size="xl"] .vane-chart-x {
@@ -128,8 +137,13 @@
 .vane-chart-xlabel {
   position: absolute;
   top: 0;
+  left: var(--vane-chart-at);
+  /* the room to the labels beside it, less a gap (see fitLabels); none without a room */
+  max-width: calc(var(--vane-chart-room) - 4px);
   transform: translateX(-50%);
   white-space: nowrap;
+  overflow-x: clip;
+  text-overflow: ellipsis;
   line-height: 1 !important;
 }
 .vane-chart-xlabel[data-edge="start"] {
@@ -138,21 +152,48 @@
 .vane-chart-xlabel[data-edge="end"] {
   transform: translateX(-100%);
 }
-/* Narrow charts thin the labels; no script measures anything. Value labels are fewer, so they
-   keep every one down to 400px. */
-@container (max-width: 520px) {
+/* Narrow plots thin the labels; no script measures anything. Value labels are fewer, so they
+   keep every one down to 360px. */
+@container vane-chart-x (max-width: 480px) {
   .vane-chart-xlabel[data-thin="2"]:not([data-value]) {
     display: none;
   }
+  /* fewer labels show, so each has more room, and the first and last may move (see fitLabels) */
+  .vane-chart-xlabel {
+    left: var(--vane-chart-at-2, var(--vane-chart-at));
+    max-width: calc(var(--vane-chart-room-2, var(--vane-chart-room)) - 4px);
+  }
+  .vane-chart-xlabel[data-edge-2="start"] {
+    transform: none;
+  }
+  .vane-chart-xlabel[data-edge-2="centre"] {
+    transform: translateX(-50%);
+  }
+  .vane-chart-xlabel[data-edge-2="end"] {
+    transform: translateX(-100%);
+  }
 }
-@container (max-width: 400px) {
+@container vane-chart-x (max-width: 360px) {
   .vane-chart-xlabel[data-thin="2"][data-value] {
     display: none;
   }
 }
-@container (max-width: 240px) {
+@container vane-chart-x (max-width: 220px) {
   .vane-chart-xlabel[data-thin] {
     display: none;
+  }
+  .vane-chart-xlabel {
+    left: var(--vane-chart-at-4, var(--vane-chart-at-2, var(--vane-chart-at)));
+    max-width: calc(var(--vane-chart-room-4, var(--vane-chart-room-2, var(--vane-chart-room))) - 4px);
+  }
+  .vane-chart-xlabel[data-edge-4="start"] {
+    transform: none;
+  }
+  .vane-chart-xlabel[data-edge-4="centre"] {
+    transform: translateX(-50%);
+  }
+  .vane-chart-xlabel[data-edge-4="end"] {
+    transform: translateX(-100%);
   }
 }
 

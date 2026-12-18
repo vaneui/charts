@@ -183,7 +183,7 @@ export const Heatmap = forwardRef<HTMLElement, HeatmapProps>(function Heatmap(p,
       height={height}
       rowLabels
       yLabels={Array.from({ length: R }, (_, r) => ({ text: rowLabel(r), pos: rowPos(r) }))}
-      xLabels={categoryLabels(C, (c) => columns[c].label, colPos)}
+      xLabels={categoryLabels(C, (c) => columns[c].label, colPos, g.text)}
       showY={!p.noYAxis}
       showX={!p.noXAxis}
       svg={null}

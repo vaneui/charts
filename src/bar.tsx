@@ -219,7 +219,8 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
     </>
   );
 
-  const categories = categoryLabels(n, category, center);
+  // Horizontal bars name every row: each sits beside its own bar, so they never run into each other.
+  const categories = horizontal ? Array.from({ length: n }, (_, i) => ({ text: category(i), pos: center(i) })) : categoryLabels(n, category, center, g.text);
   const valueLabels = ticks.map((t) => ({ text: tickText(t), pos: valuePos(t) }));
   const height = p.height ?? (horizontal ? Math.max(1, n) * (g.barMax * lanes + GAP * (lanes - 1) + 14) : g.height);
 
@@ -233,7 +234,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
       animate={p.animate}
       height={height}
       rowLabels={horizontal}
-      yLabels={horizontal ? categories.map((l) => ({ ...l, thin: undefined })) : valueLabels}
+      yLabels={horizontal ? categories : valueLabels}
       xLabels={horizontal ? valueLabels : categories}
       showY={!p.noYAxis}
       showX={!p.noXAxis}
