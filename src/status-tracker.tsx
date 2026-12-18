@@ -42,7 +42,7 @@ export type StatusTrackerComponent = ((props: StatusTrackerProps & RefAttributes
 const STATUSES: readonly StatusTrackerStatus[] = ["success", "warning", "danger", "neutral"];
 
 /** A status block's colour: the status tokens, a light gray for no data. */
-export const statusColor = (status: StatusTrackerStatus) => (status === "neutral" ? tint("var(--color-text-tertiary)", 30) : `var(--chart-${status})`);
+export const statusColor = (status: StatusTrackerStatus) => (status === "neutral" ? tint("var(--vane-chart-ink-3)", 30) : `var(--chart-${status})`);
 
 /**
  * A row of blocks, one per period, coloured by state: uptime over 90 days, the result of each

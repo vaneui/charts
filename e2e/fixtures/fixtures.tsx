@@ -158,6 +158,18 @@ function Fixtures() {
         <Sparkline data-testid="spark" data={[3, 5, 4, 8]} area success />
         <Sparkline data-testid="spark-bars" data={[2, 4, 8]} bars />
       </Fixture>
+      <Fixture id="filled">
+        {(["primary", "secondary", "tertiary", "accent", "success", "danger", "warning", "info"] as const).map((appearance) => (
+          <Card key={appearance} filled {...{ [appearance]: true }} data-surface={appearance}>
+            <LineChart data-testid={`filled-${appearance}`} data={revenue} x="month" />
+          </Card>
+        ))}
+        <Card filled accent data-surface="outline-in-filled">
+          <Card>
+            <LineChart data-testid="filled-outline" data={revenue} x="month" />
+          </Card>
+        </Card>
+      </Fixture>
       <Fixture id="tints" width={420}>
         <BarChart data-testid="tints-highlight" data={visits} x="day" highlight={2} />
         <BarChart data-testid="tints-bars" data={revenue} x="month" monochrome danger />

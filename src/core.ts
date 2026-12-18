@@ -309,15 +309,21 @@ export const GEOMETRY: Record<ChartSize, Geometry> = {
   xl: { height: 320, text: "sm", stroke: 3, dot: 10, radius: 6, ticks: 6, barMax: 40, ring: 220, spark: 52 },
 };
 
-/** The colour of an appearance as a mark (a fill or a stroke), from the chart tokens. */
+/**
+ * The colour of an appearance as a mark (a fill or a stroke), from the chart tokens. Primary,
+ * secondary and tertiary are the surface's text colours (`--vane-chart-ink`, `-2`, `-3`), which a
+ * filled surface sets to its own text colour.
+ */
 export function appearanceColor(appearance: ChartAppearance): string {
   switch (appearance) {
     case "accent":
       return "var(--chart-1)";
     case "primary":
+      return "var(--vane-chart-ink)";
     case "secondary":
+      return "var(--vane-chart-ink-2)";
     case "tertiary":
-      return `var(--color-text-${appearance})`;
+      return "var(--vane-chart-ink-3)";
     default:
       return `var(--chart-${appearance})`;
   }
@@ -347,7 +353,7 @@ export function seriesColor(color: ChartColor | undefined, index: number, count:
   if (count === 1) return appearanceColor(base);
   if (monochrome) {
     const color = appearanceColor(base);
-    const strong = `color-mix(in oklab, ${color} 60%, var(--color-text-primary))`;
+    const strong = `color-mix(in oklab, ${color} 60%, var(--vane-chart-ink))`;
     return `color-mix(in oklab, ${strong} ${Math.round(100 - (index * 100) / Math.max(1, count - 1))}%, ${muted(color, 35)})`;
   }
   return `var(--chart-${(index % 8) + 1})`;

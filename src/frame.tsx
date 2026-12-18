@@ -453,7 +453,7 @@ export function ReferenceRanges({
           box = vertical ? { top: `${start}%`, height: `${end - start}%`, left: 0, right: 0 } : { left: `${start}%`, width: `${end - start}%`, top: 0, bottom: 0 };
         }
         if (!box) return null;
-        const color = r.color != null ? seriesColor(r.color, 0, 1, "accent", false) : "var(--color-text-primary)";
+        const color = r.color != null ? seriesColor(r.color, 0, 1, "accent", false) : "var(--vane-chart-ink)";
         return (
           <div key={i} className="vane-chart-range" style={{ ...box, background: tint(color, r.color != null ? 12 : 5) }}>
             {r.label && (
