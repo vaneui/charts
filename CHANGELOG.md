@@ -8,6 +8,83 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+### Fixed
+
+- A printed chart keeps its data. Bars, heatmap cells, status blocks, segments, bar list bars,
+  scatter points, spark bars and legend keys are drawn as backgrounds, which a browser leaves out
+  of a printout unless the page asks for exact colours, so every chart printed its axes and
+  labels with no marks. The chart roots (`LineChart`, `AreaChart`, `BarChart`, `ComboChart`,
+  `ScatterChart`, `DonutChart`, `SegmentedBar`, `FunnelChart`, `Heatmap`, `StatusTracker`,
+  `BarList`, `Sparkline`, `Gauge`) now set `print-color-adjust: exact`.
+- Charts on a right-to-left page (`dir="rtl"`) point at the right item. `StatusTracker` and
+  `SegmentedBar` laid out their blocks and parts from the right while the pointer, the arrow keys
+  and the tooltip counted from the left, so hovering Nov 1 named Nov 30 and hovering Europe named
+  Asia. `FunnelChart` wrote its step names under the mirrored bars, a horizontal `BarChart` put its
+  names on the far side of the plot, `BarList` bars grew from the value instead of the name (and
+  animated from that side), `Gauge` wrote its minimum under the full end of the arc, the `Heatmap`
+  scale put its low value next to the darkest shade, `Sparkline` bars ran backwards, and the shares
+  in a `SegmentedBar` legend sat away from the end of their rows. Plots, tracks and scales now run
+  left to right on every page, like their axes; legends, bar lists and a donut's parts follow the
+  page. Axis labels, step names and reference labels of every chart take the direction of their
+  own text, so a Hebrew or Arabic name ending in a Latin word reads from its first letter on
+  either page (before, it was ordered by the page's direction).
+- Very small values read right. Values below a millionth got ticks rounded to six decimals, so a
+  chart of 0.0000002 to 0.0000005 wrote the ticks "0.000001, 0, 0, 0", stacked its grid lines and
+  made React report duplicate keys; and the default format wrote every value below 0.005 as "0" in
+  the tooltip, the data table and the axis. Ticks keep 12 significant digits, the default format
+  keeps two significant digits below 0.01, and axis labels get the decimals that keep every tick
+  apart (compact ones too: 100,100 and 100,200 no longer both read "100K") unless `format` sets
+  digits of its own (`LineChart`, `AreaChart`, `BarChart`, `ComboChart`, `ScatterChart`; values in
+  every chart's tooltip and table).
+- A `LineChart` (and the lines of a `ComboChart` through it) of counts that start at 0 no longer
+  pads its axis below zero: it wrote a -20 tick under a chart of sign-ups. The room under the
+  lowest value stops at zero, as on a `ScatterChart`; `min` still sets a lower end.
+- On a log scale a reference line at zero or below was drawn along the top of the plot, labelled
+  with its value ("Zero 0"). A reference line the axis has no place for is now left out
+  (`LineChart`, `ScatterChart`).
+- With every series hidden through `legendToggle`, the plot of a `LineChart`, `AreaChart`,
+  `BarChart` or `ComboChart` stayed a tab stop that announced an empty point ("Jan: "). It is now
+  a picture (`role="img"`) until a series is shown again, as on a `ScatterChart`.
+- In a `Heatmap`, Left and Right ran on into the next or previous row. They now stop at the ends of
+  the row, Home and End go to the ends of the row, and Control+Home and Control+End to the first
+  and last cell (before, Home and End went to the first and last cell).
+- Rounded corners follow `--br-scale`, as every `@vaneui/ui` corner does. The `BarList` and
+  `SegmentedBar` tracks followed it, but the bars of `BarChart` and `ComboChart`, `FunnelChart`
+  steps, `Heatmap` cells, `StatusTracker` blocks and `Sparkline` bars kept fixed 3 to 5px corners,
+  and so did the legend keys, the `legendToggle` buttons, the hover band, the heatmap scale and the
+  focus ring: at `--br-scale: 0` the charts stayed round inside square cards. A `pill` and a
+  `sharp` shape keep their corners.
+- Category labels fit the plot. A category axis wrote every label whatever their number or length
+  and thinned them only by the chart's width, so 30 days overlapped in pairs, 200 points piled up
+  in one smear, and a long first or last name ran past the edge of the card. `LineChart`,
+  `AreaChart`, `BarChart`, `ComboChart` and `Heatmap` now name as many categories as fit their
+  length, evenly spaced from the first, and fewer under a plot narrower than 480px or 220px (the
+  plot's width, so long row names that narrow it count). Each label ends in an ellipsis past the
+  room to its neighbours, and the first and last start or end at the plot's edge when they need the
+  room. A time axis (`x` of dates) does the same with its ticks. The tooltip, the live region and
+  the data table still name every category.
+- Long names beside horizontal bars (`BarChart horizontal`) or heatmap rows took the whole width of
+  the chart, leaving a plot of a few pixels with its value labels on top of each other. The name
+  column now takes at most 40% of the chart and its names end in an ellipsis; every row is still
+  named.
+- A seeded colour keeps 3:1 on the card. `--seed-accent` (slot 1) and `--seed-success`,
+  `--seed-danger`, `--seed-warning` and `--seed-info` (the status marks) were drawn as given in
+  both schemes, so a dark brand seed drew lines at 1.7:1 on a dark card and a pale one at 1.3:1 on
+  a light card. Every chart now draws a seed at a lightness that keeps 3:1 on the card in each
+  scheme, keeping its hue, and leaves a seed that already has it unchanged (in browsers with
+  relative colours; others draw the seed as before).
+- Charts on a filled surface keep their marks readable. On a `filled` Card or Section the palette
+  sat on a fill it was never checked against: slot 1 on a filled accent card was the fill's own
+  colour (1:1), most slots and status colours stayed under 2:1 on every fill, the plot's focus ring
+  disappeared on an accent fill, and the active outlines, reference lines and the primary,
+  secondary and tertiary appearances drew in the page's text colour. On a filled surface every
+  slot and status colour now takes a quarter of its hue over the surface's text colour (3:1 or more
+  on every fill in light and dark), the grid, baseline, outlines, reference lines, empty heatmap
+  cells and focus ring take the text colour, and the hover card takes the fill so its keys match
+  the marks. An outline Card inside the fill draws the full palette again. Applies to every chart
+  (`LineChart`, `AreaChart`, `BarChart`, `ComboChart`, `ScatterChart`, `DonutChart`,
+  `SegmentedBar`, `FunnelChart`, `Heatmap`, `StatusTracker`, `BarList`, `Sparkline`, `Gauge`).
+
 ## 0.3.0
 
 `2026-12-16`
