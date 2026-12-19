@@ -198,6 +198,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "type-check": "tsc --noEmit",
+    "check:review": "node scripts/check-review.mjs",
     "build:js": "rollup -c",
     "build:types": "tsc --project tsconfig.build.json && node scripts/generate-dual-types.mjs",
     "build:css": "node scripts/build-css.mjs",

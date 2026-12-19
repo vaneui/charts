@@ -52,9 +52,92 @@ playground/        # vite dashboard
 - **Fix the family.** Before closing a bug, name the mistake (a label that never thins, a tint mixed over transparent, a token checked only in light) and look for it in every chart: `core.ts`, `frame.tsx` and `charts.css` are shared, so the same mistake usually sits in the siblings. Fix them or add the fixture that shows they are fine, in the same change.
 - Record every change a consumer can notice in `CHANGELOG.md` under `Unreleased`.
 
+## Three roles: tests, code, review
+
+A change to `src/` is written by three agents (`.claude/agents/`), each in a fresh context with only
+the tools its job needs, because one agent that writes the code, its tests and its checklist shares
+its own blind spots with all three:
+
+1. **`test-writer`** writes the tests first, from the ask and `.claude/checklist.md`, and shows that
+   each fails on the current code. It edits test files only (`src/tests`, `*.test.*`, `e2e/`).
+2. **`implementer`** makes those tests pass. It cannot edit a test; a test it thinks is wrong goes
+   back to the test writer.
+3. **`reviewer`** reads the diff against `.claude/checklist.md` in a fresh context, runs the checks
+   and returns a verdict. It is read-only. A merge to `main` waits for its `pass`; so does `prod`.
+
+`.claude/hooks/role-guard.mjs` holds each role to its files. As a `PreToolUse` hook in each agent's
+frontmatter it refuses the plain ways to write outside the role's files (the edit tools, redirects,
+`cp`, `mv`, `rm`, `sed -i`, `tar`, `rsync`, editors; a folder as a whole only when every file in it
+is the role's; a glob by the files it matches now; a path or a command named only when the command
+runs, and the files `xargs` adds), git commands that change history, `gh` and `curl` calls that
+change GitHub (also through `npx`, `npm exec`, `find -exec` and the other wrappers), package installs
+(`npm ci` and a bare `npm install` too), more writing commands (`sort -o`, `sponge`, compressors,
+archivers, `awk -i inplace`) and `--fix` runs. The test configuration belongs to the test writer, and no role edits the gate itself
+(everything under `.claude` but the rules, `.mcp.json`, `.github/`, the release check, `.npmrc`,
+any `.gitattributes`), nor `node_modules`. Start a role at the repository root: its
+hook runs `node .claude/hooks/role-guard.mjs` from there and refuses every call when it cannot run.
+
+A script can still write anywhere, so the main session checks each role's work with one copy of the
+guard, taken from `HEAD` before the first role, which no role can change, and commits that role's
+work on its own right after:
+
+```bash
+git fsck --no-dangling --no-progress  # must print nothing: a rewritten object changes what git show returns
+guard="$(mktemp -d)/role-guard.mjs"
+git --no-replace-objects show HEAD:.claude/hooks/role-guard.mjs > "$guard"
+[ "$(git hash-object "$guard")" = "$(git rev-parse HEAD:.claude/hooks/role-guard.mjs)" ] && sha256sum "$guard"
+node "$guard" snapshot                # before each role, with nothing uncommitted; prints a digest
+node "$guard" verify code <digest>    # after it (tests, code or review)
+```
+
+The copy sits in the temporary directory, where roles may write, so `sha256sum "$guard"` must print
+the first sum again before every `snapshot` and `verify`. `snapshot` refuses a tree with uncommitted
+changes or an object store that fails `git fsck`, and empties the caches the checks read
+(`*.tsbuildinfo`, `.eslintcache`, `.cache`, the caches in `node_modules`, and Jest's and tsx's caches
+in the temporary directory), so the next role and the reviewer run the checks without
+anything a role left there.
+
+`verify` first compares, without running any program, what git runs or reads (the git program the
+snapshot found on `PATH`, and everything under `.git` but objects, refs and logs: config, hooks,
+info, a merge or rebase left in progress), the files outside the repository that git, npm, the shell
+and Claude Code read (git's and npm's global settings and the files they include, shell startup
+files, Claude settings, agents, skills, commands, hooks and `CLAUDE.md` files in the home folder and above
+the repository, the programs on `PATH`), the work tree and the root `node_modules`. Only when none of
+those changed does it run git, by that program's absolute path with fsmonitor and hooks off, for the
+index, every ref (replace refs too), `git fsck` and the git status of the checkouts next to this one.
+It hashes every file of the work tree, tracked, untracked and ignored alike, a `node_modules` below
+the root too, so neither git's stat cache, an index flag nor a `.gitignore` hides a change from it,
+and it lists a new file that git ignores. It compares the root `node_modules` package by package
+from the size, change time and mode of each file, and the `scripts` of `package.json`. It leaves out
+`.git`, log files and the caches. In what the checks write (`GENERATED` in the guard, the coverage and
+test reports) it hashes only the files a check loads from anywhere: a test or a mock there fails, and
+the rest are listed. It lists apart, for the main session to read: a file the build rewrites
+(`BUILD_OUTPUTS`, kept only when the change is meant), the files that steer the checks and the roles
+(`CLAUDE.md`, `package.json`, `package-lock.json`, `.claude/rules/`) and a change in the git status
+of the checkouts next to this one. It does not see other files outside the repository, a process a
+role left running or a push. The roles run with the session's credentials,
+so this is a guard against a role straying from its job, not a sandbox. The main session hands the
+work from one role to the next and does not write the code or the tests itself.
+`node --test .claude/hooks/role-guard.test.mjs` tests the guard. Changes to tests, docs or tooling alone skip the implementer.
+
+**Before prod**, the reviewer reads everything the version ships (`<previous tag>..HEAD`) and its
+verdict is saved word for word as `.claude/reviews/<version>.md`. `npm run check:review` (a step of
+`npm-publish-stable.yml`) refuses to publish without that record, without `Verdict: pass`, when its
+`Range:` does not run from the previous release (the highest stable version below this one on npm,
+and its tag) to the reviewed commit, or when anything but the release files (the CHANGELOG, the README, the review records
+and the `version` fields) changed after the commit it names. The record holds exactly one `Commit:`
+line with the full 40-character id, one `Verdict:` line and one `Range:` line. The workflow runs the
+check in a job of its own before anything of the release commit runs (no install, test or build),
+with Node and git alone, and only when the check is the same file in the reviewed commit; publishing
+waits for that job. A release commit that rewrites the workflow itself still runs its own workflow:
+a branch ruleset on `prod` on GitHub is what stops that. Merges to `main` are made locally, so their
+gate is the main session's rule: no merge before the reviewer's `pass` on the branch, with the
+verdict in the pull request. An alpha published from
+`main` is not gated.
+
 ## Release policy
 
-- `git push origin main` runs the checks and publishes an alpha while the `package.json` version is not on npm. `git push origin main:prod` publishes the stable release, tags it and creates the GitHub release.
+- `git push origin main` runs the checks and publishes an alpha while the `package.json` version is not on npm. `git push origin main:prod` publishes the stable release, tags it and creates the GitHub release. It needs the reviewer's record of that version (`.claude/reviews/<version>.md`).
 - The first version of the package is published by hand (Trusted Publishing cannot create a package); until it exists on npm, the alpha workflow skips the publish. After that, add the Trusted Publisher entry on npmjs.com.
 - **Only a patch bump may be released without asking.** A minor or major needs the maintainer's yes, and the maintainer picks the number.
 
