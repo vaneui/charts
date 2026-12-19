@@ -63,10 +63,12 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   in one smear, and a long first or last name ran past the edge of the card. `LineChart`,
   `AreaChart`, `BarChart`, `ComboChart` and `Heatmap` now name as many categories as fit their
   length, evenly spaced from the first, and fewer under a plot narrower than 480px or 220px (the
-  plot's width, so long row names that narrow it count). Each label ends in an ellipsis past the
-  room to its neighbours, and the first and last start or end at the plot's edge when they need the
-  room. A time axis (`x` of dates) does the same with its ticks. The tooltip, the live region and
-  the data table still name every category.
+  plot's width, so long row names that narrow it count). Each label sits over its own category,
+  centred on its bar, column or point, and ends in an ellipsis past the room to its neighbours.
+  Only the first and the last category's labels start or end at the plot's edge, when they need the
+  room, and the last label shown is left out at a width that leaves it too little room. A time axis
+  (`x` of dates) thins its ticks the same way and writes each label at its own time. The tooltip,
+  the live region and the data table still name every category.
 - Long names beside horizontal bars (`BarChart horizontal`) or heatmap rows took the whole width of
   the chart, leaving a plot of a few pixels with its value labels on top of each other. The name
   column now takes at most 40% of the chart and its names end in an ellipsis; every row is still

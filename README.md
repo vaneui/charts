@@ -86,7 +86,7 @@ Each chart fills the width of its container and takes its height from the size, 
 - `Gauge` takes one `value`, between `min` (0) and `max` (100).
 - `Sparkline` takes a list of numbers.
 
-The category labels under a plot fit its width without measuring anything: a wide plot names as many categories as fit their length, evenly spaced from the first (every 3rd of 30 daily bars), and a plot narrower than 480px or 220px names fewer. A label longer than the room to its neighbours ends in an ellipsis, and the first and last move inside the plot when they need the room. The tooltip, the live region and the data table name every category. Horizontal bars and heatmap rows name every row; their names take at most 40% of the chart's width and end in an ellipsis past it.
+The category labels under a plot fit its width without measuring anything: a wide plot names as many categories as fit their length, evenly spaced from the first (every 4th of 30 daily bars), and a plot narrower than 480px or 220px names fewer. Each label sits over its own category, centred on its bar, column or point, and a label longer than the room to its neighbours ends in an ellipsis. Only the first and the last category's labels start or end at the plot's edges, when they need the room, and the last label shown is left out at a width that leaves it too little room. The tooltip, the live region and the data table name every category. Horizontal bars and heatmap rows name every row; their names take at most 40% of the chart's width and end in an ellipsis past it.
 
 ### Props
 
