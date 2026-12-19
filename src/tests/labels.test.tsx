@@ -297,7 +297,9 @@ describe("every category label shown sits over its own category", () => {
 
 describe("time axis labels stay at their own time", () => {
   // A time axis names round times, not categories: each label is centred on its time, or starts
-  // or ends at it, at every width.
+  // or ends at it, at every width. An axis can repeat a text ("12:00 PM" on each of three days,
+  // "Jul" in each of two years), so the text alone does not say which tick a label names: its own
+  // tick is one with its text at its place, and no two labels shown at one width name the same tick.
   it.each([
     ["72 hours", Array.from({ length: 72 }, (_, i) => Date.UTC(2026, 11, 1, i))],
     ["28 days", Array.from({ length: 28 }, (_, i) => Date.UTC(2026, 2, 2 + i))],
@@ -306,16 +308,31 @@ describe("time axis labels stay at their own time", () => {
     const { container } = render(<LineChart data={times.map((t, i) => ({ time: new Date(t), v: 10 + (i % 7) }))} x="time" />);
     const t0 = times[0];
     const span = times[times.length - 1] - t0;
-    const ticks = timeAxis(times, GEOMETRY.md.ticks + 1).ticks;
+    const ticks = timeAxis(times, GEOMETRY.md.ticks + 1).ticks.map((t) => ({ text: t.text, at: ((t.time - t0) / span) * 100 }));
     const labels = xLabels(container);
     expect(labels.length).toBeGreaterThan(1);
+    const problems: string[] = [];
     for (const tier of [1, 2, 4] as Tier[]) {
+      const named = new Set<number>();
       for (const label of shownAt(labels, tier)) {
-        const tick = ticks.find((t) => t.text === label.textContent);
-        expect(tick).toBeDefined();
-        expect({ label: label.textContent, tier, at: placeAt(label, tier).pos }).toEqual({ label: label.textContent, tier, at: expect.closeTo(((tick!.time - t0) / span) * 100, 6) });
+        const text = label.textContent ?? "";
+        const { pos } = placeAt(label, tier);
+        const same = ticks.flatMap((t, k) => (t.text === text ? [k] : []));
+        // the same tolerance as expect.closeTo(at, 6)
+        const own = same.find((k) => !named.has(k) && pos !== undefined && Math.abs(ticks[k].at - pos) < 5e-7);
+        if (own !== undefined) {
+          named.add(own);
+          continue;
+        }
+        const where = pos === undefined ? "with no place" : `at ${fmt(pos)}%`;
+        problems.push(
+          same.length
+            ? `tier ${tier}: "${text}" ${where} is at none of its own times: "${text}" is at ${same.map((k) => `${fmt(ticks[k].at)}%${named.has(k) ? " (named by another label)" : ""}`).join(", ")}`
+            : `tier ${tier}: "${text}" ${where} names no tick`,
+        );
       }
     }
+    expect(problems).toEqual([]);
   });
 });
 
