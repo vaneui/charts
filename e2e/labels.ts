@@ -88,3 +88,112 @@ export function findStubs(selector: string) {
   }
   return stubs;
 }
+
+/** A chart whose x axis names categories: its id, how it draws a category, and the categories in order. */
+export interface CategoryChart {
+  id: string;
+  /** `slots`: bars, whose category is the band the keyboard highlights; `cells`: a heatmap's columns; `points`: a line's or an area's points */
+  kind: "slots" | "cells" | "points";
+  names: string[];
+}
+
+/**
+ * The charts under `selector` whose x labels name categories: every label is a name in the chart's
+ * data table (a row name, or a column name of a heatmap). Time axes and value axes name other
+ * things and are left out. Runs in the page like `findLabelProblems`.
+ */
+export function categoryCharts(selector: string): CategoryChart[] {
+  const out: CategoryChart[] = [];
+  for (const root of Array.from(document.querySelectorAll(`${selector} .vane-chart[data-testid]`))) {
+    const labels = Array.from(root.querySelectorAll(".vane-chart-xlabel")).map((l) => l.textContent ?? "");
+    if (!labels.length || !root.querySelector('.vane-chart-plot[role="application"]')) continue;
+    const heatmap = root.classList.contains("vane-chart-heatmap");
+    const names = heatmap
+      ? Array.from(root.querySelectorAll("table thead th")).slice(1).map((th) => th.textContent ?? "")
+      : Array.from(root.querySelectorAll('table tbody th[scope="row"]')).map((th) => th.textContent ?? "");
+    if (!labels.every((l) => names.includes(l))) continue;
+    out.push({ id: root.getAttribute("data-testid")!, kind: heatmap ? "cells" : root.querySelector(".vane-chart-bar") ? "slots" : "points", names });
+  }
+  return out;
+}
+
+/** Where a category lies across the plot, in px from the plot's left edge: a slot, or a point (`from` = `to`). */
+export interface CategoryPlace {
+  from: number;
+  to: number;
+}
+
+/**
+ * Where the chart draws its active category, in px from the plot's left edge: the band behind a
+ * category's bars, the cell of a heatmap (with the gap around it), or the dot on a line. Runs in the
+ * chart's root element (`locator.evaluate(activePlace, kind)`).
+ */
+export function activePlace(root: Element, kind: CategoryChart["kind"]): CategoryPlace | null {
+  const plot = root.querySelector(".vane-chart-plot")!.getBoundingClientRect();
+  const el = root.querySelector(kind === "slots" ? ".vane-chart-band" : kind === "cells" ? ".vane-chart-cell[data-active]" : ".vane-chart-dot[data-active]");
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (kind === "points") return { from: r.left + r.width / 2 - plot.left, to: r.left + r.width / 2 - plot.left };
+  const gap = kind === "cells" ? 1 : 0;
+  return { from: r.left - gap - plot.left, to: r.right + gap - plot.left };
+}
+
+/**
+ * Category labels shown somewhere other than over their own category. A category's place runs
+ * evenly from the first's to the last's: on bars and cells its slot, on a line the stretch nearer
+ * its own point than any other. Each label's middle must lie in its own category's place; only the
+ * first category's label may start at the plot's start instead, and only the last's may end at its
+ * end. Runs in the page like `findLabelProblems`.
+ */
+export function findLabelsOffTheirCategory({ chart, first, last, width }: { chart: CategoryChart; first: CategoryPlace; last: CategoryPlace; width: number }) {
+  const problems: string[] = [];
+  const root = document.querySelector(`[data-testid="${chart.id}"]`)!;
+  const plot = root.querySelector(".vane-chart-plot")!.getBoundingClientRect();
+  const n = chart.names.length;
+  const points = chart.kind === "points";
+  const step = points ? (n > 1 ? (last.from - first.from) / (n - 1) : plot.width) : (last.to - first.from) / n;
+  const placeOf = (i: number) =>
+    points ? { from: first.from + i * step - step / 2, to: first.from + i * step + step / 2 } : { from: first.from + i * step, to: first.from + (i + 1) * step };
+  const nameAt = (x: number) => chart.names[Math.max(0, Math.min(n - 1, points ? Math.round((x - first.from) / step) : Math.floor((x - first.from) / step)))];
+  const px = (v: number) => Math.round(v * 10) / 10;
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>(".vane-chart-xlabel"))) {
+    if (getComputedStyle(el).display === "none") continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1) continue;
+    const text = el.textContent ?? "";
+    const i = chart.names.indexOf(text);
+    const left = r.left - plot.left;
+    const right = r.right - plot.left;
+    const middle = (left + right) / 2;
+    // the ends of the plot belong to the first and the last category: a label flush with one names it
+    const atStart = Math.abs(left) <= 0.5;
+    const atEnd = Math.abs(right - plot.width) <= 0.5;
+    if (atStart && i !== 0) problems.push(`${chart.id} at ${width}px: "${text}" starts at the plot's start, where "${chart.names[0]}" is`);
+    if (atEnd && i !== n - 1) problems.push(`${chart.id} at ${width}px: "${text}" ends at the plot's end, where "${chart.names[n - 1]}" is`);
+    if ((atStart && i === 0) || (atEnd && i === n - 1)) continue;
+    const own = placeOf(i);
+    if (middle < own.from - 0.5 || middle > own.to + 0.5) {
+      problems.push(
+        `${chart.id} at ${width}px: "${text}" spans ${px(left)} to ${px(right)}px of a ${px(plot.width)}px plot; its middle is over "${nameAt(middle)}", not its own ${points ? "point" : "slot"} (${px(own.from)} to ${px(own.to)}px)`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * Category labels of ten characters or fewer that end in an ellipsis. A short name is shown whole or
+ * left out: cut, it reads as another category ("Day 26" as "Day 2", "Dec 29" as "Dec 2"). Runs in
+ * the page like `findLabelProblems`.
+ */
+export function findCutShortNames({ ids, width }: { ids: string[]; width: number }) {
+  const cut: string[] = [];
+  for (const id of ids) {
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(`[data-testid="${id}"] .vane-chart-xlabel`))) {
+      const text = el.textContent ?? "";
+      if (text.length > 10 || getComputedStyle(el).display === "none" || el.offsetParent === null) continue;
+      if (el.scrollWidth > el.clientWidth + 1) cut.push(`${id} at ${width}px: "${text}" is cut to ${el.clientWidth}px of ${el.scrollWidth}px`);
+    }
+  }
+  return cut;
+}

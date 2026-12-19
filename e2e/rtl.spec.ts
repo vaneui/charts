@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { box, chart, expect, test } from "./base";
-import { findLabelProblems } from "./labels";
+import { activePlace, categoryCharts, findCutShortNames, findLabelProblems, findLabelsOffTheirCategory, findStubs } from "./labels";
+import type { CategoryChart } from "./labels";
 import { findSpills } from "./spills";
 
 // Right-to-left pages. A chart's plots, tracks and scales run left to right in every direction,
@@ -21,6 +22,43 @@ async function hoverCentre(page: Page, mark: Locator) {
   await mark.scrollIntoViewIfNeeded();
   const b = await box(mark);
   await page.mouse.move(centreX(b), centreY(b));
+}
+
+// The widths the category labels are checked at: a phone's (every card as wide as the screen), a
+// card that leaves the plots just over 220px and just over 480px (the narrowest each set of labels
+// is fitted for), and the cards of a dashboard.
+const LABEL_WIDTHS = [
+  { name: "a 320px phone", viewport: 320, card: "auto" },
+  { name: "a 375px phone", viewport: 375, card: "auto" },
+  { name: "300px cards", viewport: 1280, card: "300px" },
+  { name: "560px cards", viewport: 1280, card: "560px" },
+  { name: "600px cards", viewport: 1280, card: "600px" },
+  { name: "1000px cards", viewport: 1280, card: "1000px" },
+  { name: "1300px cards", viewport: 1400, card: "1300px" },
+];
+
+/** The charts with a category axis that must be among those checked at every width. */
+const CATEGORY_CHARTS = ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "bar", "combo", "heatmap", "line"];
+
+/** Where the chart draws its first and its last category, from the keyboard: Home and End. */
+async function categoryEnds(page: Page, c: CategoryChart) {
+  const root = chart(page, c.id);
+  const plot = root.locator('[role="application"]');
+  await plot.focus();
+  const at = async (key: "Home" | "End", i: number) => {
+    await page.keyboard.press(key);
+    if (c.kind === "cells") await expect(root.locator(".vane-chart-cell").nth(i), `${c.id}: ${key}`).toHaveAttribute("data-active", "");
+    // the live region reads the category first (a custom tooltip has no title of its own)
+    else await expect(root.locator('[aria-live="polite"]'), `${c.id}: ${key}`).toHaveText(new RegExp(`^${c.names[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:`));
+    const place = await root.evaluate(activePlace, c.kind);
+    if (!place) throw new Error(`${c.id}: ${key} shows no category`);
+    return place;
+  };
+  const first = await at("Home", 0);
+  const last = await at("End", c.names.length - 1);
+  await page.keyboard.press("Escape");
+  await plot.blur();
+  return { first, last };
 }
 
 for (const dir of ["ltr", "rtl"] as const) {
@@ -114,6 +152,35 @@ for (const dir of ["ltr", "rtl"] as const) {
       expect(Math.abs(ends[0].x - blocks[0].x), "Nov 1 starts under the first block").toBeLessThan(2);
       expect(Math.abs(ends[1].x + ends[1].width - (blocks[29].x + blocks[29].width)), "Nov 30 ends under the last block").toBeLessThan(2);
     });
+
+    // Each category label names the category under it: the middle of a label lies in its own
+    // category's slot (bars, a heatmap's columns) or nearer its own point than any other (lines,
+    // areas). Only the first and the last category own the ends of the plot. Long axes thin their
+    // labels, and a label that ended at the plot's end then sat under the bars of later days.
+    for (const { name, viewport, card } of LABEL_WIDTHS) {
+      test(`every category label shown sits over its own category, with ${name}`, async ({ page }) => {
+        test.setTimeout(120_000);
+        await page.setViewportSize({ width: viewport, height: 900 });
+        await page.addStyleTag({ content: `[data-fixture] { width: ${card} !important; }` });
+        await page.evaluate(() => document.fonts.ready);
+        const charts = await page.evaluate(categoryCharts, "[data-fixture]");
+        expect(charts.map((c) => c.id)).toEqual(expect.arrayContaining(CATEGORY_CHARTS));
+        const width = card === "auto" ? viewport : parseInt(card);
+        const problems: string[] = [];
+        for (const c of charts) {
+          const { first, last } = await categoryEnds(page, c);
+          problems.push(...(await page.evaluate(findLabelsOffTheirCategory, { chart: c, first, last, width })));
+        }
+        // and, as before, no label runs out of its chart, covers another or is cut to a stub, and a
+        // short name is never cut to another one
+        expect([
+          ...problems,
+          ...(await page.evaluate(findLabelProblems, "[data-fixture]")),
+          ...(await page.evaluate(findStubs, "[data-fixture]")),
+          ...(await page.evaluate(findCutShortNames, { ids: charts.map((c) => c.id), width })),
+        ]).toEqual([]);
+      });
+    }
 
     test("scales put their ends where the marks put them", async ({ page }) => {
       // the gauge fills from the left: its minimum is written on the left

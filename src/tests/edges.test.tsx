@@ -9,15 +9,24 @@ import { niceTicks, tickFormatter } from "../core";
 const ticksOf = (container: HTMLElement) => Array.from(container.querySelectorAll(".vane-chart-tick")).map((t) => t.textContent ?? "");
 const live = (container: HTMLElement) => container.querySelector('[aria-live="polite"]') as HTMLElement;
 
-/** Fails the test on any console.error, which is how React reports duplicate keys. */
-function noConsoleErrors() {
-  const spy = jest.spyOn(console, "error").mockImplementation(() => {});
-  return () => {
-    const calls = spy.mock.calls.map((c) => String(c[0]));
-    spy.mockRestore();
-    expect(calls).toEqual([]);
-  };
-}
+// Every case fails on any console.error, which is how React reports duplicate keys, invalid
+// nesting, NaN in a style and state set outside act(): data at an edge must render cleanly.
+let consoleError: jest.SpyInstance;
+beforeEach(() => {
+  consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  const calls = consoleError.mock.calls.map((c) => c.map(String).join(" "));
+  consoleError.mockRestore();
+  expect(calls).toEqual([]);
+});
+
+it("a console.error in a case fails it", () => {
+  // the check above is what holds every case below to a clean render: it must see an error
+  console.error("probe");
+  expect(consoleError).toHaveBeenCalledTimes(1);
+  consoleError.mockClear();
+});
 
 describe("values far below 1", () => {
   const tiny: [string, number[]][] = [
@@ -35,7 +44,6 @@ describe("values far below 1", () => {
   });
 
   it.each(tiny)("%s write a different label on every tick, with no React key errors", (_, values) => {
-    const done = noConsoleErrors();
     for (const chart of [
       <LineChart key="l" data={values.map((v, i) => ({ d: `D${i}`, v }))} x="d" />,
       <BarChart key="b" data={values.map((v, i) => ({ d: `D${i}`, v }))} x="d" />,
@@ -47,7 +55,6 @@ describe("values far below 1", () => {
       expect(new Set(labels).size).toBe(labels.length);
       unmount();
     }
-    done();
   });
 
   it.each(tiny)("%s are not written as 0 in the tooltip text and the table", (_, values) => {
