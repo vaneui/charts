@@ -101,7 +101,7 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 | `stacked` | area, bar, combo | Series on top of each other, so the top is the total; bar losses go below zero |
 | `horizontal` | bar | Bars that run left to right |
 | `highlight` | bar, combo, sparkline | The index of the bar the story is about; the others take a muted step of the colour, still 3:1 on the card |
-| `dots` | line, combo | A dot on every point |
+| `dots` | line, area, combo | A dot on every point |
 | `area` `bars` | sparkline | A fill under the line, or bars instead of a line |
 | `noGradient` | area | A flat fill |
 | `logScale` | line, area, scatter | A log scale on the value axis, for data that grows by multiples; values at or below zero are left out |
