@@ -23,16 +23,17 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 ### Fixed
 
 - A printed chart keeps its data. Bars, heatmap cells, status blocks, segments, bar list bars,
-  scatter points, spark bars, shaded ranges and legend keys are drawn as backgrounds, which a
-  browser leaves out of a printout unless the page asks for exact colours. So `BarChart`,
-  `FunnelChart`, `Heatmap`, `ScatterChart`, `SegmentedBar`, `StatusTracker`, `BarList` and a
-  `Sparkline` of `bars` printed their axes and labels with no marks, and a `ComboChart` printed
-  its lines without its bars. The charts drawn in SVG (the lines and areas of `LineChart` and
-  `AreaChart`, the ring of `DonutChart`, the arc of `Gauge`, the line of a `Sparkline`) printed
-  their marks and lost only what they draw as backgrounds: legend keys and shaded ranges. The
-  chart roots (`LineChart`, `AreaChart`, `BarChart`, `ComboChart`,
-  `ScatterChart`, `DonutChart`, `SegmentedBar`, `FunnelChart`, `Heatmap`, `StatusTracker`,
-  `BarList`, `Sparkline`, `Gauge`) now set `print-color-adjust: exact`.
+  scatter points, spark bars, the point dots (`dots` on `LineChart`, `AreaChart` and
+  `ComboChart`, and the end dot of a line `Sparkline`), shaded ranges and legend keys are drawn as
+  backgrounds, which a browser leaves out of a printout unless the page asks for exact colours.
+  So `BarChart`, `FunnelChart`, `Heatmap`, `ScatterChart`, `SegmentedBar`, `StatusTracker` and
+  `BarList` printed their axes and labels with no marks, a `Sparkline` of `bars` printed nothing,
+  and a `ComboChart` printed its lines without its bars or dots. The marks drawn in SVG (the lines
+  and areas of `LineChart` and `AreaChart`, the ring of `DonutChart`, the arc of `Gauge`, the line
+  of a `Sparkline`) printed, and those charts lost only what they draw as backgrounds: their
+  dots, legend keys and shaded ranges. The chart roots (`LineChart`, `AreaChart`, `BarChart`,
+  `ComboChart`, `ScatterChart`, `DonutChart`, `SegmentedBar`, `FunnelChart`, `Heatmap`,
+  `StatusTracker`, `BarList`, `Sparkline`, `Gauge`) now set `print-color-adjust: exact`.
 - Charts on a right-to-left page (`dir="rtl"`) point at the right item. `StatusTracker` and
   `SegmentedBar` laid out their blocks and parts from the right while the pointer, the arrow keys
   and the tooltip counted from the left, so hovering Nov 1 named Nov 30 and hovering Europe named
