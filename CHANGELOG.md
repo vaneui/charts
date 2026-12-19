@@ -12,12 +12,25 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 `2026-12-19`
 
+### Changed
+
+- A `ScatterChart` thins its x value labels by the width of its plot instead of the whole chart,
+  like the category labels of the other charts: every 2nd hides below a 360px plot and all but
+  every 4th below a 220px one. Before, they thinned below a 400px and a 240px chart, as 0.3.0
+  said, so y axis labels that narrow the plot did not count, and a chart with `noYAxis` between
+  361 and 400px wide hid every 2nd label that it now shows.
+
 ### Fixed
 
 - A printed chart keeps its data. Bars, heatmap cells, status blocks, segments, bar list bars,
-  scatter points, spark bars and legend keys are drawn as backgrounds, which a browser leaves out
-  of a printout unless the page asks for exact colours, so every chart printed its axes and
-  labels with no marks. The chart roots (`LineChart`, `AreaChart`, `BarChart`, `ComboChart`,
+  scatter points, spark bars, shaded ranges and legend keys are drawn as backgrounds, which a
+  browser leaves out of a printout unless the page asks for exact colours. So `BarChart`,
+  `FunnelChart`, `Heatmap`, `ScatterChart`, `SegmentedBar`, `StatusTracker`, `BarList` and a
+  `Sparkline` of `bars` printed their axes and labels with no marks, and a `ComboChart` printed
+  its lines without its bars. The charts drawn in SVG (the lines and areas of `LineChart` and
+  `AreaChart`, the ring of `DonutChart`, the arc of `Gauge`, the line of a `Sparkline`) printed
+  their marks and lost only what they draw as backgrounds: legend keys and shaded ranges. The
+  chart roots (`LineChart`, `AreaChart`, `BarChart`, `ComboChart`,
   `ScatterChart`, `DonutChart`, `SegmentedBar`, `FunnelChart`, `Heatmap`, `StatusTracker`,
   `BarList`, `Sparkline`, `Gauge`) now set `print-color-adjust: exact`.
 - Charts on a right-to-left page (`dir="rtl"`) point at the right item. `StatusTracker` and
@@ -40,9 +53,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   apart (compact ones too: 100,100 and 100,200 no longer both read "100K") unless `format` sets
   digits of its own (`LineChart`, `AreaChart`, `BarChart`, `ComboChart`, `ScatterChart`; values in
   every chart's tooltip and table).
-- A `LineChart` of counts that start at 0 no longer pads its axis below zero: it wrote a -20 tick
-  under a chart of sign-ups. The room under the lowest value stops at zero, as on a
-  `ScatterChart`; `min` still sets a lower end.
+- A `LineChart` no longer pads its axis across zero. It wrote a -20 tick under a chart of
+  sign-ups that start at 0, and a 10 tick over a chart of losses that end at 0 (0, -12, -30).
+  The room under the lowest value and over the highest one now stops at zero, as on a
+  `ScatterChart`; `min` and `max` still set the ends.
 - On a log scale a reference line at zero or below was drawn along the top of the plot, labelled
   with its value ("Zero 0"). A reference line the axis has no place for is now left out
   (`LineChart`, `ScatterChart`).
