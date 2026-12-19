@@ -40,9 +40,9 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   apart (compact ones too: 100,100 and 100,200 no longer both read "100K") unless `format` sets
   digits of its own (`LineChart`, `AreaChart`, `BarChart`, `ComboChart`, `ScatterChart`; values in
   every chart's tooltip and table).
-- A `LineChart` (and the lines of a `ComboChart` through it) of counts that start at 0 no longer
-  pads its axis below zero: it wrote a -20 tick under a chart of sign-ups. The room under the
-  lowest value stops at zero, as on a `ScatterChart`; `min` still sets a lower end.
+- A `LineChart` of counts that start at 0 no longer pads its axis below zero: it wrote a -20 tick
+  under a chart of sign-ups. The room under the lowest value stops at zero, as on a
+  `ScatterChart`; `min` still sets a lower end.
 - On a log scale a reference line at zero or below was drawn along the top of the plot, labelled
   with its value ("Zero 0"). A reference line the axis has no place for is now left out
   (`LineChart`, `ScatterChart`).
