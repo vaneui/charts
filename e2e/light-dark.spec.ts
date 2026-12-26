@@ -141,7 +141,10 @@ const PLACES: Place[] = [
   // All but one: --color-bg-raised, which @vaneui/ui declares in its dark rule alone and unsets only
   // on a light data-theme, comes through the host from the dark page, so the cards there paint the
   // dark raised step (neutral-900) under the light scheme's text. A known gap of @vaneui/ui, pinned at
-  // its measured value: their text, and the tokens a chart reads, are those of a light page.
+  // its measured value. The charts there draw a light page's palette, ink and grid, all but
+  // --chart-surface: it reads --color-bg-raised, so it follows the card's dark background, and the
+  // rings it draws around dots and points and the halo behind reference line labels match the card
+  // (checked below).
   { name: "a shadow root on a host with no data-theme, in a dark page", root: "dark", shadow: "none", like: "a page with no data-theme", cardsGap: "background 23, 23, 23, 255", scheme: "light" },
   { name: 'seeds on :root of a data-theme="dark" page, in a shadow root on a data-theme="light" host', root: "dark", shadow: "light", seed: "root", like: 'seeds on :root of a data-theme="dark" page, in a data-theme="light" island', scheme: "light" },
 ];
@@ -441,8 +444,123 @@ for (const place of PLACES) {
         expect(got).toEqual(want);
       });
     }
+
+    // Where the cards paint a background a light page's would not (the pinned gap), the charts on them
+    // still draw a light page's ink and grid, but --chart-surface, which draws the rings around dots
+    // and points and the halo behind reference line labels, is the card's background as drawn: a ring
+    // in a light page's surface colour would draw a white circle around every dot and point there.
+    if (place.cardsGap) {
+      test("the rings and halos of every chart are the card under it, and its ink and grid a light page's", async ({ page, harnessPage }) => {
+        const like = PLACES.find((p) => p.name === place.like && !p.shadow)!;
+        await load(page, harnessPage, like);
+        const light = (await surfaces(page)).roots;
+        await load(page, harnessPage, place);
+        const { roots, rings } = await surfaces(page);
+        // the cards here are the gap's, not the light page's
+        expect(Object.values(roots).filter((r) => r.under === place.cardsGap!.replace(/^background /, "")).length).toBeGreaterThan(10);
+        const off = [
+          ...Object.entries(roots)
+            .filter(([, r]) => r.surface !== r.under)
+            .map(([at, r]) => `${at}: --chart-surface ${r.surface}, on ${r.under}`),
+          ...rings.filter((r) => r.colors.length === 0 || r.colors.some((c) => c !== roots[r.root]?.under)).map((r) => `${r.at}: ${r.colors.join(" | ")}, on ${roots[r.root]?.under}`),
+        ];
+        expect(off).toEqual([]);
+        // dots, points and reference line labels are all there
+        expect(["dot", "point", "ref-label"].filter((kind) => !rings.some((r) => r.kind === kind))).toEqual([]);
+        expect(Object.keys(roots).sort()).toEqual(Object.keys(light).sort());
+        const ink = (rs: typeof roots) => Object.fromEntries(Object.entries(rs).map(([at, r]) => [at, `ink ${r.ink}, grid ${r.grid}`]));
+        expect(ink(roots)).toEqual(ink(light));
+      });
+    }
   });
 }
+
+/**
+ * Where each chart is drawn: every chart root, by fixture and place among the roots in it, with the
+ * background of the nearest element around it that paints one (its card) and the --chart-surface,
+ * --vane-chart-ink and --chart-grid it has; and the colours of the rings around its dots and points
+ * (the first box-shadow) and of the halo behind its reference line labels (every text-shadow). As
+ * drawn (r, g, b, a), in the page, or in the shadow tree the fixtures are in.
+ */
+const surfaces = (page: Page) =>
+  page.evaluate(() => {
+    const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
+    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const rgba = (color: string) => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "transparent";
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data].join(", ");
+    };
+    // the colours of a shadow list, outermost functions only (a computed colour is always one)
+    const colorsIn = (value: string) => {
+      const out: string[] = [];
+      const re = /(?:rgba?|hsla?|hwb|oklab|oklch|lab|lch|color-mix|color)\(/g;
+      for (let m = re.exec(value); m; m = re.exec(value)) {
+        let depth = 0;
+        let end = m.index + m[0].length - 1;
+        for (; end < value.length; end++) {
+          if (value[end] === "(") depth++;
+          else if (value[end] === ")" && --depth === 0) break;
+        }
+        out.push(value.slice(m.index, end + 1));
+        re.lastIndex = end + 1;
+      }
+      return out;
+    };
+    // a data-theme set after the first render starts the cards' colour transitions: read where they end
+    for (const animation of scope.getAnimations()) if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+    const charts = Array.from(scope.querySelectorAll(".vane-chart, .vane-chart-spark, .vane-chart-gauge")).filter((root) => !root.closest("table, .vane-chart-tip"));
+    const at = new Map<Element, string>();
+    const seen: Record<string, number> = {};
+    for (const root of charts) {
+      const fixture = root.closest("[data-fixture]")?.getAttribute("data-fixture") ?? "?";
+      at.set(root, `${fixture} ${root.className.split(" ")[0]} ${(seen[fixture] = (seen[fixture] ?? -1) + 1)}`);
+    }
+    // the card: the nearest element around the chart that paints a background
+    const under = (root: Element) => {
+      for (let el = root.parentElement; el; el = el.parentElement) {
+        const background = rgba(getComputedStyle(el).backgroundColor);
+        if (!background.endsWith(", 0")) return background;
+      }
+      return "none";
+    };
+    const rings: { at: string; kind: string; root: string; colors: string[] }[] = [];
+    const kinds: [kind: string, selector: string, property: "boxShadow" | "textShadow"][] = [
+      ["dot", ".vane-chart-dot", "boxShadow"],
+      ["point", ".vane-chart-point", "boxShadow"],
+      ["ref-label", ".vane-chart-ref-label", "textShadow"],
+    ];
+    for (const [kind, selector, property] of kinds) {
+      const count: Record<string, number> = {};
+      for (const el of Array.from(scope.querySelectorAll(selector))) {
+        const root = at.get(el.closest(".vane-chart, .vane-chart-spark, .vane-chart-gauge")!);
+        if (!root) continue;
+        const colors = colorsIn(getComputedStyle(el)[property]).map(rgba);
+        rings.push({ at: `${root} ${kind} ${(count[root] = (count[root] ?? -1) + 1)}`, kind, root, colors: property === "boxShadow" ? colors.slice(0, 1) : colors });
+      }
+    }
+    const cardOf = new Map(charts.map((root) => [root, under(root)]));
+    // a probe per token in each root, all in place before the first read
+    const probes = charts.map((root) =>
+      Object.fromEntries(
+        ["--chart-surface", "--vane-chart-ink", "--chart-grid"].map((name) => {
+          const span = document.createElement("span");
+          span.style.backgroundColor = `var(${name})`;
+          root.append(span);
+          return [name, span];
+        }),
+      ),
+    );
+    const roots: Record<string, { under: string; surface: string; ink: string; grid: string }> = {};
+    charts.forEach((root, i) => {
+      const value = (name: string) => rgba(getComputedStyle(probes[i][name]).backgroundColor);
+      roots[at.get(root)!] = { under: cardOf.get(root)!, surface: value("--chart-surface"), ink: value("--vane-chart-ink"), grid: value("--chart-grid") };
+    });
+    for (const spans of probes) for (const span of Object.values(spans)) span.remove();
+    return { roots, rings };
+  });
 
 /**
  * The background and text colour of every fixture card, by fixture, as drawn (r, g, b, a): the
