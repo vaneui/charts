@@ -23,19 +23,16 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   now declare the light colours as plain values, and the light and dark pairs apply only on a
   chart inside or on a dark or system `data-theme` and a light one below the root, where
   `color-scheme` is set, the seed colours included. A browser without `light-dark()` (Safari
-  before 17.5, Chrome before 123, Firefox before 120) drew only the warning colour and the app's
-  seed colours, as given, on those light pages, whether or not the app compiles the stylesheet,
-  and now draws the light ones; inside or on a `data-theme` that sets `color-scheme` (a dark or
-  system one, a light one below the root, or a shadow host with any of them) it still draws only
-  the warning and seed colours from the stylesheet as written. A page
-  whose own CSS sets `color-scheme` where `@vaneui/ui` sets none, such as
-  `:root { color-scheme: light dark }` on a system that prefers dark, or a theme of the app's own
-  (`data-theme="ocean"`) given `color-scheme: dark`, drew the dark chart colours on the light
-  `@vaneui/ui` cards, and a chart in a shadow root whose host has no `data-theme`, inside a dark
-  `data-theme` (the page or a wrapper), followed the dark `color-scheme` it inherits; the charts
-  there now draw the light colours, as the cards do, and in the shadow root as its `@vaneui/ui`
-  text does (its cards keep the dark raised background there, which `@vaneui/ui` lets through the
-  host, and the default light colours keep 3:1 on it).
+  before 17.5, Chrome before 123, Firefox before 120), which drew most of the palette as no colour
+  on those light pages, now draws the light colours there too. A page whose own CSS sets
+  `color-scheme` where `@vaneui/ui` sets none, such as `:root { color-scheme: light dark }` on a
+  system that prefers dark, or a theme of the app's own (`data-theme="ocean"`) given
+  `color-scheme: dark`, drew the dark chart colours on the light `@vaneui/ui` cards, and a chart
+  in a shadow root whose host has no `data-theme`, inside a dark `data-theme` (the page or a
+  wrapper), followed the dark `color-scheme` it inherits; the charts there now draw the light
+  colours, as the cards do, and in the shadow root as its `@vaneui/ui` text does (its cards keep
+  the dark raised background there, which `@vaneui/ui` lets through the host, and the default
+  light colours keep 3:1 on it).
 
 ## 0.4.0
 
