@@ -231,7 +231,7 @@ On a filled surface (a `filled` Card or Section of any appearance) the marks sit
 
 A heatmap shades one colour from a light tint to the full colour, with the scale under the cells. A status tracker uses the status colours (`success`, `warning`, `danger`) and a gray for no data, and names each state in its tooltip and table, so colour is never the only cue.
 
-Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper switches every chart. The charts draw their light colours as plain values and switch with `light-dark()` only inside a dark or system `data-theme` (or a light one below the root), where `@vaneui/ui` sets `color-scheme`, so they keep their colours when an app's bundler compiles `light-dark()` for older browsers (Next.js does by default).
+Dark mode follows `@vaneui/ui`: `data-theme="dark"` on `<html>` or a wrapper switches every chart. The charts draw their light colours as plain values and switch with `light-dark()` only inside a dark or system `data-theme` (or a light one below the root), where `@vaneui/ui` sets `color-scheme`, so they keep their colours when an app's bundler compiles `light-dark()` for older browsers (Next.js does by default). A chart in a shadow root follows its host's `data-theme` (through `:host`), as the `@vaneui/ui` tokens there do, and draws the light colours on a host with none.
 
 A printed chart keeps its colours: the charts set `print-color-adjust: exact`, because bars, cells, blocks, segments, points and keys are drawn as backgrounds, which a browser otherwise leaves out of a printout.
 
