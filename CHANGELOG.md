@@ -8,6 +8,23 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+### Fixed
+
+- Charts keep their colours when an app's bundler compiles `light-dark()` for browsers without it
+  (lightningcss with older targets, as Next.js does by default). Such a build rewrites each light
+  and dark pair of the palette into two variables that only a rule setting `color-scheme` sets,
+  and `@vaneui/ui` sets it on `data-theme` elements alone. So on a page with no `data-theme`, or
+  with `data-theme="light"` on `<html>`, every pair was no colour and the marks that read one drew
+  nothing: bars, lines, areas, points, dots, donut and segmented bar parts, bar list bars, spark
+  lines and bars, heatmap cells and scales, gauge values, shaded ranges, legend keys, the dimmed
+  bars of `highlight` and the success and danger blocks of a `StatusTracker`. Slots 5 and 6
+  and the warning colour, the same in light and dark, still drew, so a `DonutChart` showed only
+  its pink and green parts. Dark pages and dark `data-theme` islands drew right. The chart roots
+  now declare the light colours as plain values, and the light and dark pairs apply only on a
+  chart inside or on a dark or system `data-theme` and a light one below the root, where
+  `color-scheme` is set, the seed colours included. A browser without `light-dark()`, which such
+  a build is for, drew no colours on those light pages either, and now draws the light ones.
+
 ## 0.4.0
 
 `2026-12-19`

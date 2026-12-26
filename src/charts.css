@@ -9,20 +9,21 @@
 .vane-chart-gauge {
   /* The series palette: 8 hues in a fixed order, checked for colour-blind separation in light and
      dark. Slot 1 follows the accent seed, so a re-seeded app keeps its brand colour first. The
-     slots read the --vane-chart-c* values, which a filled surface mixes (below). */
-  --vane-chart-c1: var(--vane-chart-seed-accent, light-dark(#155dfc, #2b7fff));
-  --vane-chart-c2: light-dark(#ff6900, #f54900);
-  --vane-chart-c3: light-dark(#00bba7, #009689);
-  --vane-chart-c4: light-dark(#fe9a00, #e17100);
-  --vane-chart-c5: light-dark(#f6339a, #f6339a);
-  --vane-chart-c6: light-dark(#00a63e, #00a63e);
-  --vane-chart-c7: light-dark(#7f22fe, #8e51ff);
-  --vane-chart-c8: light-dark(#e7000b, #fb2c36);
+     slots read the --vane-chart-c* values, which a filled surface mixes (below). These are the
+     light steps, as plain colours; the dark steps are in the next rule, with the light ones again. */
+  --vane-chart-c1: var(--vane-chart-seed-accent, #155dfc);
+  --vane-chart-c2: #ff6900;
+  --vane-chart-c3: #00bba7;
+  --vane-chart-c4: #fe9a00;
+  --vane-chart-c5: #f6339a;
+  --vane-chart-c6: #00a63e;
+  --vane-chart-c7: #7f22fe;
+  --vane-chart-c8: #e7000b;
   /* Status marks follow the seed colours; one step lighter in dark, so a line clears 3:1 on a dark card. */
-  --vane-chart-success: var(--vane-chart-seed-success, light-dark(oklch(59.6% 0.145 163.225), oklch(69.6% 0.17 162.48)));
-  --vane-chart-danger: var(--vane-chart-seed-danger, light-dark(oklch(57.7% 0.245 27.325), oklch(63.7% 0.237 25.331)));
+  --vane-chart-success: var(--vane-chart-seed-success, oklch(59.6% 0.145 163.225));
+  --vane-chart-danger: var(--vane-chart-seed-danger, oklch(57.7% 0.245 27.325));
   --vane-chart-warning: var(--vane-chart-seed-warning, oklch(76.9% 0.188 70.08));
-  --vane-chart-info: var(--vane-chart-seed-info, light-dark(oklch(60.9% 0.126 221.723), oklch(71.5% 0.143 215.221)));
+  --vane-chart-info: var(--vane-chart-seed-info, oklch(60.9% 0.126 221.723));
   /* A seed as given, where the browser cannot shift its lightness (see the @supports below). */
   --vane-chart-seed-accent: var(--seed-accent);
   --vane-chart-seed-success: var(--seed-success);
@@ -52,7 +53,8 @@
   --chart-surface: var(--color-bg-raised, var(--color-bg-primary));
   /* The gray that dimmed bars and monochrome steps mix with: 3:1 on the card in light and dark,
      so a mark that carries data never fades below it. */
-  --chart-muted: light-dark(oklch(66% 0 0), oklch(52% 0 0));
+  --vane-chart-muted: oklch(66% 0 0);
+  --chart-muted: var(--vane-chart-muted);
   --vane-chart-list-radius: calc(6px * var(--br-scale, 1));
   /* A heatmap cell with no value */
   --vane-chart-empty: color-mix(in oklab, var(--vane-chart-ink) 5%, transparent);
@@ -62,14 +64,53 @@
   print-color-adjust: exact;
 }
 
+/* The light and the dark step of each colour, as light-dark() pairs, only on a chart inside or on
+   an element that @vaneui/ui gives a color-scheme: a dark or a system data-theme, and a light one
+   below the root. Elsewhere (no data-theme, or data-theme="light" on <html>) the page is light and
+   the plain light steps above apply. A build that compiles light-dark() for browsers without it
+   (lightningcss with older targets, as Next.js does by default) turns each pair into two variables
+   that only a rule setting color-scheme sets; with no such rule above the chart the pair is no
+   colour, which is why the pairs are kept to these places. Keep the light steps equal to the
+   plain ones above. */
+:where([data-theme="dark"], [data-theme="system"], [data-theme="light"]:not(:root)) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
+:where([data-theme="dark"], [data-theme="system"], [data-theme="light"]:not(:root)):is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
+:host([data-theme="dark"]) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
+:host([data-theme="system"]) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
+:host([data-theme="light"]) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge) {
+  --vane-chart-c1: var(--vane-chart-seed-accent, light-dark(#155dfc, #2b7fff));
+  --vane-chart-c2: light-dark(#ff6900, #f54900);
+  --vane-chart-c3: light-dark(#00bba7, #009689);
+  --vane-chart-c4: light-dark(#fe9a00, #e17100);
+  --vane-chart-c5: light-dark(#f6339a, #f6339a);
+  --vane-chart-c6: light-dark(#00a63e, #00a63e);
+  --vane-chart-c7: light-dark(#7f22fe, #8e51ff);
+  --vane-chart-c8: light-dark(#e7000b, #fb2c36);
+  --vane-chart-success: var(--vane-chart-seed-success, light-dark(oklch(59.6% 0.145 163.225), oklch(69.6% 0.17 162.48)));
+  --vane-chart-danger: var(--vane-chart-seed-danger, light-dark(oklch(57.7% 0.245 27.325), oklch(63.7% 0.237 25.331)));
+  --vane-chart-info: var(--vane-chart-seed-info, light-dark(oklch(60.9% 0.126 221.723), oklch(71.5% 0.143 215.221)));
+  --vane-chart-muted: light-dark(oklch(66% 0 0), oklch(52% 0 0));
+}
+
 /* A seed is the app's colour as given, which may be too dark for a dark card (a navy brand) or too
    light for a light one (a pale yellow): marks draw it at a lightness that keeps 3:1 on the card in
    each scheme, at most 0.6 in light and at least 0.62 in dark, and leave a seed that has it as is.
-   Without a seed the expressions are invalid and the palette above applies. */
+   Without a seed the expressions are invalid and the palette above applies. As above, the light
+   lightness comes first as a plain colour, and the pairs only where a rule sets color-scheme. */
 @supports (color: light-dark(oklch(from red min(l, 0.6) c h), oklch(from red max(l, 0.62) c h))) {
   .vane-chart,
   .vane-chart-spark,
   .vane-chart-gauge {
+    --vane-chart-seed-accent: oklch(from var(--seed-accent) min(l, 0.6) c h);
+    --vane-chart-seed-success: oklch(from var(--seed-success) min(l, 0.6) c h);
+    --vane-chart-seed-danger: oklch(from var(--seed-danger) min(l, 0.6) c h);
+    --vane-chart-seed-warning: oklch(from var(--seed-warning) min(l, 0.6) c h);
+    --vane-chart-seed-info: oklch(from var(--seed-info) min(l, 0.6) c h);
+  }
+  :where([data-theme="dark"], [data-theme="system"], [data-theme="light"]:not(:root)) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
+  :where([data-theme="dark"], [data-theme="system"], [data-theme="light"]:not(:root)):is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
+  :host([data-theme="dark"]) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
+  :host([data-theme="system"]) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
+  :host([data-theme="light"]) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge) {
     --vane-chart-seed-accent: light-dark(oklch(from var(--seed-accent) min(l, 0.6) c h), oklch(from var(--seed-accent) max(l, 0.62) c h));
     --vane-chart-seed-success: light-dark(oklch(from var(--seed-success) min(l, 0.6) c h), oklch(from var(--seed-success) max(l, 0.62) c h));
     --vane-chart-seed-danger: light-dark(oklch(from var(--seed-danger) min(l, 0.6) c h), oklch(from var(--seed-danger) max(l, 0.62) c h));
