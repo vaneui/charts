@@ -27,9 +27,11 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   page whose own CSS sets `color-scheme` where `@vaneui/ui` sets none, such as
   `:root { color-scheme: light dark }` on a system that prefers dark, or a theme of the app's own
   (`data-theme="ocean"`) given `color-scheme: dark`, drew the dark chart colours on the light
-  `@vaneui/ui` cards, and a chart in a shadow root whose host has no `data-theme`, in a dark page,
-  followed the dark `color-scheme` it inherits; the charts there now draw the light colours, as
-  the cards do, and in the shadow root as its `@vaneui/ui` text and tokens do.
+  `@vaneui/ui` cards, and a chart in a shadow root whose host has no `data-theme`, inside a dark
+  `data-theme` (the page or a wrapper), followed the dark `color-scheme` it inherits; the charts
+  there now draw the light colours, as the cards do, and in the shadow root as its `@vaneui/ui`
+  text does (its cards keep the dark raised background there, which `@vaneui/ui` lets through the
+  host, and the default light colours keep 3:1 on it).
 
 ## 0.4.0
 
