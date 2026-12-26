@@ -24,9 +24,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   chart inside or on a dark or system `data-theme` and a light one below the root, where
   `color-scheme` is set, the seed colours included. A browser without `light-dark()` (Safari
   before 17.5, Chrome before 123, Firefox before 120) drew no colours on those light pages either,
-  whether or not the app compiles the stylesheet, and now draws the light ones; inside a dark
-  `data-theme` it still draws none from the stylesheet as written. A page whose own CSS sets
-  `color-scheme` where `@vaneui/ui` sets none, such as
+  whether or not the app compiles the stylesheet, and now draws the light ones; inside or on a
+  `data-theme` that sets `color-scheme` (a dark or system one, a light one below the root, or a
+  shadow host with any of them) it still draws none from the stylesheet as written. A page
+  whose own CSS sets `color-scheme` where `@vaneui/ui` sets none, such as
   `:root { color-scheme: light dark }` on a system that prefers dark, or a theme of the app's own
   (`data-theme="ocean"`) given `color-scheme: dark`, drew the dark chart colours on the light
   `@vaneui/ui` cards, and a chart in a shadow root whose host has no `data-theme`, inside a dark
