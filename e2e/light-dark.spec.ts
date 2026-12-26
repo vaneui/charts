@@ -9,9 +9,9 @@ import { lower } from "./lowering";
 // skip that block); and only the rules that set color-scheme set those two variables: @vaneui/ui
 // sets it on data-theme elements alone. Where no rule sets them (a page with no data-theme, a light
 // <html>) the pair is "A B", no colour, and every mark that reads it drew nothing. Each place a page
-// can put a chart is checked here, in the page itself and in a shadow root: the palette has the
-// values it declares for the scheme there, every mark has a colour, and on the compiled page every
-// mark has the colour the same page draws with light-dark() as written.
+// can put a chart is checked here, in the page itself, in a shadow root and with a data-theme on the
+// chart itself: the palette has the values it declares for the scheme there, every mark has a colour,
+// and on the compiled page every mark has the colour the same page draws with light-dark() as written.
 
 /** The compiled page (see lowering.ts and fixtures/vite.config.ts). */
 const LOWERED = "/lowered.html";
@@ -95,7 +95,17 @@ type Place = {
    * data-theme ("none": a host with no data-theme)
    */
   shadow?: "light" | "dark" | "system" | "none";
-  /** for a shadow place: the place in the page itself whose @vaneui/ui cards the cards in the shadow tree draw as */
+  /**
+   * data-theme on every chart root itself (.vane-chart, .vane-chart-spark, .vane-chart-gauge) and on
+   * nothing around it, as `<LineChart data-theme="dark">` renders: a chart passes the attributes it
+   * does not read to its root, as it does the fixtures' data-testid
+   */
+  chart?: "light" | "dark" | "system";
+  /**
+   * for a shadow place: the place in the page itself whose @vaneui/ui cards the cards in the shadow
+   * tree draw as; for a chart place: the place with the same data-theme around the charts instead (on
+   * <html>, or on the cards where the page has a data-theme of its own), whose charts these draw as
+   */
   like?: string;
   /** for a shadow place: the background the cards there paint instead of the one in `like`, a known gap of @vaneui/ui */
   cardsGap?: string;
@@ -147,10 +157,22 @@ const PLACES: Place[] = [
   // (checked below).
   { name: "a shadow root on a host with no data-theme, in a dark page", root: "dark", shadow: "none", like: "a page with no data-theme", cardsGap: "background 23, 23, 23, 255", scheme: "light" },
   { name: 'seeds on :root of a data-theme="dark" page, in a shadow root on a data-theme="light" host', root: "dark", shadow: "light", seed: "root", like: 'seeds on :root of a data-theme="dark" page, in a data-theme="light" island', scheme: "light" },
+  // A data-theme on a chart itself (`<LineChart data-theme="dark">`) is the app asking for that chart
+  // in that scheme. @vaneui/ui gives every element with a data-theme its scheme and tokens, the chart
+  // root too, and nothing around it: the cards there carry no data-theme and draw as in the same place
+  // without it, while each chart draws as with that data-theme around it (the place named by `like`):
+  // its palette, its ink, grid and surface, and its seeds (checked below with the cards). The rules that
+  // match a chart inside a data-theme do not match these: without one for the chart root itself, the
+  // charts on a page with no data-theme draw the light palette under the dark ink, and a light page's
+  // seeds where a chart in a dark page draws the dark ones.
+  { name: 'data-theme="dark" on the charts of a page with no data-theme', chart: "dark", like: 'data-theme="dark" on <html>', scheme: "dark" },
+  { name: 'data-theme="system" on the charts of a page with no data-theme, on a system that prefers dark', chart: "system", prefers: "dark", like: 'data-theme="system" on <html>, on a system that prefers dark', scheme: "dark" },
+  { name: 'data-theme="light" on the charts of a dark page', root: "dark", chart: "light", like: 'a data-theme="light" island in a dark page', scheme: "light" },
+  { name: 'seeds on :root of a page with no data-theme, on data-theme="dark" charts', chart: "dark", seed: "root", like: 'seeds on :root of a data-theme="dark" page', scheme: "dark" },
 ];
 
 /** The light page whose seeded tokens every other light place with seeds must match. */
-const SEED_REFERENCE = PLACES.find((p) => p.seed && !p.root && !p.island && !p.app && !p.prefers && !p.shadow)!;
+const SEED_REFERENCE = PLACES.find((p) => p.seed && !p.root && !p.island && !p.app && !p.prefers && !p.shadow && !p.chart)!;
 
 /**
  * @vaneui/ui 1.15 sets color-scheme on data-theme="system" (and on a :host with it), and 1.14 a
@@ -211,23 +233,31 @@ async function load(page: Page, path: string, place: Place, seeds: Record<string
     expect(charts.page).toBe(0);
     expect(charts.shadow).toBeGreaterThan(10);
   }
-  await page.evaluate(
-    ({ root, island, seed, seeds }) => {
+  const themed = await page.evaluate(
+    ({ root, island, chart, seed, seeds }) => {
       const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
       if (root) document.documentElement.dataset.theme = root;
       if (island) for (const card of Array.from(scope.querySelectorAll<HTMLElement>("[data-fixture]"))) card.dataset.theme = island;
+      // on the chart roots, where a chart puts the data-testid it is given: a data-theme prop goes the same way
+      const roots = chart ? Array.from(scope.querySelectorAll<HTMLElement>(".vane-chart, .vane-chart-spark, .vane-chart-gauge")) : [];
+      for (const el of roots) el.dataset.theme = chart!;
       const target = seed === "root" ? document.documentElement : seed === "wrapper" ? scope.getElementById("root") : null;
       if (target) for (const [name, value] of Object.entries(seeds)) target.style.setProperty(`--seed-${name}`, value);
+      return { roots: roots.length, withoutTestId: roots.filter((el) => !el.closest("table, .vane-chart-tip") && !el.hasAttribute("data-testid")).length };
     },
-    { root: place.root ?? null, island: place.island ?? null, seed: place.seed ?? null, seeds },
+    { root: place.root ?? null, island: place.island ?? null, chart: place.chart ?? null, seed: place.seed ?? null, seeds },
   );
+  if (place.chart) {
+    expect(themed.roots).toBeGreaterThan(40);
+    expect(themed.withoutTestId).toBe(0);
+  }
   const scheme = (selector: string) =>
     page.evaluate((s) => {
       const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
       return getComputedStyle(scope.querySelector(s) ?? document.querySelector(s)!).colorScheme;
     }, selector);
   const standIns: string[] = [];
-  const system = place.root === "system" ? "html" : place.island === "system" ? "[data-fixture]" : null;
+  const system = place.root === "system" ? "html" : place.island === "system" ? "[data-fixture]" : place.chart === "system" ? ".vane-chart" : null;
   if (system && (await scheme(system)) !== "light dark") standIns.push(STAND_INS.system);
   if (place.shadow === "system" && (await scheme("[data-shadow-host]")) !== "light dark") standIns.push(STAND_INS.host);
   if (place.print) {
@@ -472,12 +502,66 @@ for (const place of PLACES) {
         expect(ink(roots)).toEqual(ink(light));
       });
     }
+
+    // With a data-theme on the charts themselves the cards carry none, so the cards check reads the
+    // other way round: the data-theme reaches nothing around the charts (the cards draw as in the same
+    // place without it), and the charts draw in the scheme it gives their own root, as in the place
+    // named by `like`, which has that data-theme around them. The palette is held above to the values
+    // it declares; here the ink, grid and surface each chart reads from @vaneui/ui at its root, and the
+    // seeds, whose lightness each scheme sets apart: a chart with a dark data-theme that took a light
+    // page's seeds would draw a dark one (a navy brand) as given, too dark for its scheme's dark card.
+    // The charts straight on a fill (the eight filled Cards of the `filled` fixture) are left out of the
+    // ink, grid and surface: @vaneui/ui makes any element with a data-theme an island that starts over
+    // (`[data-theme]` sets --text-color and --bg-color again), so a chart with one on a fill reads its
+    // scheme's page text and background where the same chart in `like` reads the fill's.
+    if (place.chart) {
+      test("the cards draw as without the data-theme on the charts, and the charts as with it around them", async ({ page, harnessPage }) => {
+        const like = PLACES.find((p) => p.name === place.like && !p.chart && !p.shadow);
+        expect(like?.scheme).toBe(place.scheme);
+        expect(like?.seed).toBe(place.seed);
+        type Roots = Awaited<ReturnType<typeof surfaces>>["roots"];
+        const drawnAs = (roots: Roots, onFill: Set<string>) =>
+          Object.fromEntries(Object.entries(roots).filter(([at]) => !onFill.has(at)).map(([at, r]) => [at, `ink ${r.ink}, grid ${r.grid}, surface ${r.surface}`]));
+        const seeded = (tokens: Token[]) => tokens.filter((t) => SEEDED.has(t.at.split(" ")[1]));
+        const { chart, ...without } = place;
+        expect(chart).toBeTruthy();
+        await load(page, harnessPage, without);
+        const cardsWithout = await cards(page);
+        await load(page, harnessPage, like!);
+        const around = (await surfaces(page)).roots;
+        const onFill = new Set(Object.entries(around).filter(([, r]) => r.fill).map(([at]) => at));
+        expect(onFill.size).toBe(8);
+        const want = { charts: drawnAs(around, onFill), seeds: seeded((await read(page, place.scheme)).tokens) };
+        await load(page, harnessPage, place);
+        const got = await cards(page);
+        expect(Object.keys(got).length).toBeGreaterThan(10);
+        expect(got).toEqual(cardsWithout);
+        const charts = (await surfaces(page)).roots;
+        expect(Object.keys(charts).sort()).toEqual(Object.keys(around).sort());
+        expect(drawnAs(charts, onFill)).toEqual(want.charts);
+        if (place.seed) {
+          // the seeds there are the dark step: none is drawn as a light page with the same seeds draws it
+          await load(page, harnessPage, SEED_REFERENCE);
+          const light = seeded((await read(page, "light")).tokens);
+          expect(want.seeds.filter((t, i) => near(t.got, light[i].got, 0)).map((t) => `${t.at}: ${t.written}`)).toEqual([]);
+          await load(page, harnessPage, place);
+          const seeds = seeded((await read(page, place.scheme)).tokens);
+          expect(seeds.map((t) => t.at)).toEqual(want.seeds.map((t) => t.at));
+          const off: string[] = [];
+          seeds.forEach((t, i) => {
+            if (!near(t.got, want.seeds[i].got, 0)) off.push(`${t.at}: ${t.written}, not ${want.seeds[i].written}`);
+          });
+          expect(off).toEqual([]);
+        }
+      });
+    }
   });
 }
 
 /**
  * Where each chart is drawn: every chart root, by fixture and place among the roots in it, with the
- * background of the nearest element around it that paints one (its card) and the --chart-surface,
+ * background of the nearest element around it that paints one (its card), whether it sits on a fill
+ * (the nearest element around it with a variant is a filled one) and the --chart-surface,
  * --vane-chart-ink and --chart-grid it has; and the colours of the rings around its dots and points
  * (the first box-shadow) and of the halo behind its reference line labels (every text-shadow). As
  * drawn (r, g, b, a), in the page, or in the shadow tree the fixtures are in.
@@ -553,10 +637,11 @@ const surfaces = (page: Page) =>
         }),
       ),
     );
-    const roots: Record<string, { under: string; surface: string; ink: string; grid: string }> = {};
+    const roots: Record<string, { under: string; fill: boolean; surface: string; ink: string; grid: string }> = {};
     charts.forEach((root, i) => {
       const value = (name: string) => rgba(getComputedStyle(probes[i][name]).backgroundColor);
-      roots[at.get(root)!] = { under: cardOf.get(root)!, surface: value("--chart-surface"), ink: value("--vane-chart-ink"), grid: value("--chart-grid") };
+      const fill = root.parentElement?.closest("[data-variant]")?.getAttribute("data-variant") === "filled";
+      roots[at.get(root)!] = { under: cardOf.get(root)!, fill, surface: value("--chart-surface"), ink: value("--vane-chart-ink"), grid: value("--chart-grid") };
     });
     for (const spans of probes) for (const span of Object.values(spans)) span.remove();
     return { roots, rings };
