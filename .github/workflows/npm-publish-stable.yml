@@ -83,7 +83,7 @@ jobs:
   build-and-publish:
     needs: review
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       # contents: write — required to push the version tag and create the GitHub release
       contents: write

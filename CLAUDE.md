@@ -35,14 +35,14 @@ src/
 ├── index.ts       # barrel
 ├── charts.css     # tokens (--chart-1..8, status, grid) and all chart layout; built to dist/charts.css
 └── tests/         # jest: core, cartesian, simple charts, explore, props leaks, server render, package shape
-e2e/               # Playwright specs (render, charts, a11y, hydration, visual screenshots) + fixtures page (prebuilt and Tailwind builds of @vaneui/ui)
+e2e/               # Playwright specs (render, charts, a11y, hydration, light-dark, visual screenshots) + fixtures pages (prebuilt and Tailwind builds of @vaneui/ui, and the Tailwind build with the published stylesheet compiled without light-dark())
 playground/        # vite dashboard
 ```
 
 ## Rules
 
 - **VaneUI props, not Tailwind classes.** Use `Text`, `Row`, `Col`, `Card` with their boolean props. The chart's own elements carry only `vane-chart-*` classes styled in `src/charts.css`: a consumer's Tailwind build never scans this package, so a utility class here would not exist in their CSS (the e2e `tailwind` project checks this).
-- **Every colour is a token** (`--chart-*` or a `@vaneui/ui` `--color-*`). Declare chart tokens on `.vane-chart, .vane-chart-spark, .vane-chart-gauge` (every chart root), never on `:root`. The palette order is checked for colour-blind separation in light and dark; changing it means re-running that check and the e2e colour tests.
+- **Every colour is a token** (`--chart-*` or a `@vaneui/ui` `--color-*`). Declare chart tokens on `.vane-chart, .vane-chart-spark, .vane-chart-gauge` (every chart root), never on `:root`. A colour with a light and a dark step is a plain light value there and a `light-dark()` pair only in the rule for the `data-theme` elements that set `color-scheme` (dark, system, light below the root): an app's bundler that compiles `light-dark()` for older browsers turns a pair anywhere else into no colour (`e2e/light-dark.spec.ts`, the `lowered` project). The palette order is checked for colour-blind separation in light and dark; changing it means re-running that check and the e2e colour tests.
 - **No measuring.** Geometry is percentages on a 0..100 SVG box plus HTML positioned in percent, so the server markup is final and nothing reads layout in script except the pointer position in `explore.ts`.
 - **"use client".** The rollup plugin adds `"use client"` to every module that imports `react` at runtime: the chart entries, `lineArea` and `explore`. `index`, `core`, `frame` and `cartesian` import no `react` (only the JSX runtime) and stay server modules; keep hooks out of them. `scripts/check-dist.mjs` checks both lists in `dist`. `format` as `Intl.NumberFormat` options works from a Server Component; a function does not cross to the client.
 - **Props never leak to the DOM.** Every chart prop is in `CHART_PROP_KEYS` or consumed explicitly; `props.test.tsx` fails on a leak. A new prop goes in the matching interface in `core.ts` or the chart file, with JSDoc, in the README props table and in the CHANGELOG.

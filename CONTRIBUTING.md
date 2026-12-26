@@ -35,7 +35,11 @@ npm run playground                # a dashboard of every chart at http://localho
   elements carry only `vane-chart-*` classes, styled in `src/charts.css`; never add a Tailwind
   class to them, because a consumer's Tailwind build does not scan this package.
 - Every colour is a token: a `--chart-*` variable or a `@vaneui/ui` `--color-*` token, so dark mode,
-  seeds and high contrast reach the charts without code.
+  seeds and high contrast reach the charts without code. A colour with a light and a dark step is
+  a plain light value on the chart roots, and a `light-dark()` pair only in the rule for the
+  `data-theme` elements that set `color-scheme`: a bundler that compiles `light-dark()` for older
+  browsers turns a pair anywhere else into no colour (`e2e/light-dark.spec.ts`, on a third
+  fixtures page, `lowered.html`, that compiles the published stylesheet that way).
 
 ## Checks
 
@@ -43,7 +47,7 @@ npm run playground                # a dashboard of every chart at http://localho
 npm test               # type-check + unit tests
 npm run build          # bundles, types, stylesheet, then scripts/check-dist.mjs
 npm run check:package  # publint + attw on the packed tarball (after a build)
-npm run test:e2e       # browser tests: prebuilt and Tailwind builds of @vaneui/ui, screenshots
+npm run test:e2e       # browser tests: prebuilt and Tailwind builds of @vaneui/ui, the stylesheet compiled without light-dark(), screenshots
 npm run size           # gzip size per entry
 ```
 

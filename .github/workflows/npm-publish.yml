@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: read
       # id-token: write — npm trusted publishing (OIDC), no NPM_TOKEN needed
