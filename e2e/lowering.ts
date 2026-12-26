@@ -7,7 +7,7 @@ import { transform } from "lightningcss";
  * variables only where a rule declares color-scheme. Tailwind's own lightningcss pass leaves
  * light-dark() as written; the app's bundler is what rewrites it (vaneui.com: Tailwind, then Next.js).
  *
- * lightningcss comes with Tailwind (`@tailwindcss/node`) and Vite; it is no dependency of its own.
+ * lightningcss is a devDependency, pinned to the version Tailwind's build (`@tailwindcss/node`) pins.
  */
 export const NEXT_TARGETS = { chrome: 111 << 16, edge: 111 << 16, firefox: 111 << 16, safari: (16 << 16) | (4 << 8) };
 
