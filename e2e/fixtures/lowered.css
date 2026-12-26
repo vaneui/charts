@@ -1,8 +1,9 @@
 /* What an app's bundler hands the browser when its CSS targets browsers without light-dark(): the
    Tailwind consumer build of @vaneui/ui with the published charts stylesheet after it (an app's
    `@import "@vaneui/charts/css"`), the whole sheet then compiled by lightningcss with the targets
-   Next.js uses by default. vite.config.ts does the compiling (`loweredCss`). Every light-dark()
+   Next.js uses by default. vite.config.ts does the compiling (`loweredCss`). Each light-dark()
    pair becomes `var(--lightningcss-light, A) var(--lightningcss-dark, B)`, and only the rules that
-   set color-scheme set those two variables. */
+   set color-scheme set those two variables; the pairs inside `@supports (color: light-dark(...))`
+   (the seed pairs of charts.css) are left as written, for the browsers that read that block. */
 @import "./tailwind-output.css";
 @import "../../dist/charts.css";

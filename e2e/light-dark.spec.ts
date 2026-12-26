@@ -1,13 +1,15 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./base";
+import { expect, rgbOf, test } from "./base";
 import { lower } from "./lowering";
 
 // The palette is declared as light-dark() pairs. An app whose bundler compiles light-dark() for
-// browsers without it (Next.js by default, and lowered.html here) gets every pair as
-// `var(--lightningcss-light, A) var(--lightningcss-dark, B)`, and only the rules that set
-// color-scheme set those two variables: @vaneui/ui sets it on data-theme elements alone. Where no rule
-// sets them (a page with no data-theme, a light <html>) the pair is "A B", no colour, and every mark
-// that reads it drew nothing. Each place a page can put a chart is checked here: the palette has the
+// browsers without it (Next.js by default, and lowered.html here) gets each pair as
+// `var(--lightningcss-light, A) var(--lightningcss-dark, B)`, except the seed pairs inside
+// `@supports (color: light-dark(...))`, which it leaves as written (the browsers it compiles for
+// skip that block); and only the rules that set color-scheme set those two variables: @vaneui/ui
+// sets it on data-theme elements alone. Where no rule sets them (a page with no data-theme, a light
+// <html>) the pair is "A B", no colour, and every mark that reads it drew nothing. Each place a page
+// can put a chart is checked here, in the page itself and in a shadow root: the palette has the
 // values it declares for the scheme there, every mark has a colour, and on the compiled page every
 // mark has the colour the same page draws with light-dark() as written.
 
@@ -36,6 +38,21 @@ const PALETTE: Record<string, [light: string, dark: string]> = {
 const SEEDED = new Set(["--chart-1", "--chart-success", "--chart-danger", "--chart-warning", "--chart-info"]);
 /** Dark and light seeds, so the lightness a chart gives each one differs between the schemes. */
 const SEEDS = { accent: "#7c3aed", success: "#14532d", danger: "#fbcfe8", warning: "#fde047", info: "#0891b2" };
+/**
+ * Seeds all far lighter than the light step's cap (OKLCH lightness 0.6): pale violet, green, red,
+ * yellow and cyan, each at 0.8 or more. The light step changes every one of them, so a light step
+ * written with another cap shows on each seed, where a seed darker than the cap (the accent and
+ * success above) is drawn as given under any cap.
+ */
+const LIGHT_SEEDS = { accent: "#c4b5fd", success: "#86efac", danger: "#fca5a5", warning: "#fde047", info: "#67e8f9" };
+/** The seed each seeded token follows. */
+const SEED_OF: Record<string, keyof typeof SEEDS> = {
+  "--chart-1": "accent",
+  "--chart-success": "success",
+  "--chart-danger": "danger",
+  "--chart-warning": "warning",
+  "--chart-info": "info",
+};
 /** A chart root of each kind (.vane-chart, .vane-chart-spark, .vane-chart-gauge), whose tokens are read. */
 const ROOTS = ["line", "spark", "gauge"];
 
@@ -72,6 +89,16 @@ type Place = {
   seed?: "root" | "wrapper";
   /** the app's own CSS, after the stylesheets (compiled with them on the compiled page) */
   app?: string;
+  /**
+   * the fixture cards in a shadow root that adopts the page's stylesheets (on the compiled page the
+   * compiled ones), as in an app that renders its charts in a web component, on a host with this
+   * data-theme ("none": a host with no data-theme)
+   */
+  shadow?: "light" | "dark" | "system" | "none";
+  /** for a shadow place: the place in the page itself whose @vaneui/ui cards the cards in the shadow tree draw as */
+  like?: string;
+  /** for a shadow place: the background the cards there paint instead of the one in `like`, a known gap of @vaneui/ui */
+  cardsGap?: string;
   /** the scheme the charts draw in there */
   scheme: "light" | "dark";
 };
@@ -103,46 +130,109 @@ const PLACES: Place[] = [
   { name: 'seeds on :root of a data-theme="system" page, on a system that prefers light', root: "system", prefers: "light", seed: "root", scheme: "light" },
   { name: "seeds on :root of a page whose own CSS sets color-scheme: light dark, on a system that prefers dark", app: ":root { color-scheme: light dark; }", prefers: "dark", seed: "root", scheme: "light" },
   { name: 'a data-theme="dark" page in print', root: "dark", print: true, scheme: "light" },
+  // A stylesheet in a shadow root sees the page around the host only through :host(), so a chart in a
+  // shadow tree draws in the scheme of its host's data-theme, as the @vaneui/ui cards in it do (checked
+  // below with the cards).
+  { name: 'a shadow root on a data-theme="dark" host, in a page with no data-theme', shadow: "dark", like: 'data-theme="dark" on <html>', scheme: "dark" },
+  { name: 'a shadow root on a data-theme="light" host, in a dark page', root: "dark", shadow: "light", like: 'a data-theme="light" island in a dark page', scheme: "light" },
+  { name: 'a shadow root on a data-theme="system" host, in a page with no data-theme, on a system that prefers dark', shadow: "system", prefers: "dark", like: 'data-theme="system" on <html>, on a system that prefers dark', scheme: "dark" },
+  // With no data-theme on the host, the @vaneui/ui tokens in the shadow tree are the light ones it
+  // declares on :host, whatever the page around it, and the charts there draw the light palette too.
+  // All but one: --color-bg-raised, which @vaneui/ui declares in its dark rule alone and unsets only
+  // on a light data-theme, comes through the host from the dark page, so the cards there paint the
+  // dark raised step (neutral-900) under the light scheme's text. A known gap of @vaneui/ui, pinned at
+  // its measured value: their text, and the tokens a chart reads, are those of a light page.
+  { name: "a shadow root on a host with no data-theme, in a dark page", root: "dark", shadow: "none", like: "a page with no data-theme", cardsGap: "background 23, 23, 23, 255", scheme: "light" },
+  { name: 'seeds on :root of a data-theme="dark" page, in a shadow root on a data-theme="light" host', root: "dark", shadow: "light", seed: "root", like: 'seeds on :root of a data-theme="dark" page, in a data-theme="light" island', scheme: "light" },
 ];
 
 /** The light page whose seeded tokens every other light place with seeds must match. */
-const SEED_REFERENCE = PLACES.find((p) => p.seed && !p.root && !p.island && !p.app && !p.prefers)!;
+const SEED_REFERENCE = PLACES.find((p) => p.seed && !p.root && !p.island && !p.app && !p.prefers && !p.shadow)!;
 
 /**
- * @vaneui/ui 1.15 sets color-scheme on data-theme="system", and 1.14 a light one on a dark page in
- * print. The installed @vaneui/ui may predate them; then the place gets the rule those versions
- * declare, compiled like the rest of the page, so the charts meet what an app on a current
- * @vaneui/ui has.
+ * @vaneui/ui 1.15 sets color-scheme on data-theme="system" (and on a :host with it), and 1.14 a
+ * light one on a dark page in print. The installed @vaneui/ui may predate them; then the place gets
+ * the rule those versions declare, compiled like the rest of the page, so the charts meet what an
+ * app on a current @vaneui/ui has.
  */
 const STAND_INS = {
   system: ':root[data-theme="system"], [data-theme="system"] { color-scheme: light dark; }',
+  host: ':host([data-theme="system"]) { color-scheme: light dark; }',
   print: '@media print { :root[data-theme="dark"], [data-theme="dark"], :root[data-theme="system"], [data-theme="system"] { color-scheme: light; } }',
 };
 
-/** Opens a harness page and puts the charts in the place. */
-async function load(page: Page, path: string, place: Place) {
+/**
+ * Moves the fixtures into a shadow root, as an app that renders its charts in a web component does.
+ * The shadow root adopts each of the page's stylesheets as the page has it (on the compiled page,
+ * compiled), and the host takes the data-theme. Returns the charts left in the page and in the
+ * shadow tree.
+ */
+const intoShadowRoot = (page: Page, theme: NonNullable<Place["shadow"]>) =>
+  page.evaluate(async (theme) => {
+    const root = document.getElementById("root")!;
+    const host = document.createElement("div");
+    host.setAttribute("data-shadow-host", "");
+    if (theme !== "none") host.dataset.theme = theme;
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.adoptedStyleSheets = await Promise.all(
+      Array.from(document.styleSheets, async (s) => {
+        const sheet = new CSSStyleSheet({ baseURL: s.href ?? document.baseURI });
+        await sheet.replace(s.href ? await (await fetch(s.href)).text() : (s.ownerNode?.textContent ?? ""));
+        return sheet;
+      }),
+    );
+    root.replaceWith(host);
+    shadow.append(root);
+    return { page: document.querySelectorAll(".vane-chart").length, shadow: shadow.querySelectorAll(".vane-chart").length };
+  }, theme);
+
+/** The app's own CSS, added to the page and, as a page's stylesheet, to the shadow root that adopts them. */
+const addCss = async (page: Page, css: string) => {
+  await page.addStyleTag({ content: css });
+  await page.evaluate((text) => {
+    const shadow = document.querySelector("[data-shadow-host]")?.shadowRoot;
+    if (!shadow) return;
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
+  }, css);
+};
+
+/** Opens a harness page and puts the charts in the place, with the seeds given where it sets them. */
+async function load(page: Page, path: string, place: Place, seeds: Record<string, string> = SEEDS) {
   await page.emulateMedia({ media: "screen", colorScheme: place.prefers ?? "light", reducedMotion: "reduce" });
   await page.goto(path);
   await expect(page.locator(".vane-chart").first()).toBeVisible();
+  if (place.shadow) {
+    const charts = await intoShadowRoot(page, place.shadow);
+    expect(charts.page).toBe(0);
+    expect(charts.shadow).toBeGreaterThan(10);
+  }
   await page.evaluate(
     ({ root, island, seed, seeds }) => {
+      const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
       if (root) document.documentElement.dataset.theme = root;
-      if (island) for (const card of Array.from(document.querySelectorAll<HTMLElement>("[data-fixture]"))) card.dataset.theme = island;
-      const target = seed === "root" ? document.documentElement : seed === "wrapper" ? document.getElementById("root") : null;
+      if (island) for (const card of Array.from(scope.querySelectorAll<HTMLElement>("[data-fixture]"))) card.dataset.theme = island;
+      const target = seed === "root" ? document.documentElement : seed === "wrapper" ? scope.getElementById("root") : null;
       if (target) for (const [name, value] of Object.entries(seeds)) target.style.setProperty(`--seed-${name}`, value);
     },
-    { root: place.root ?? null, island: place.island ?? null, seed: place.seed ?? null, seeds: SEEDS },
+    { root: place.root ?? null, island: place.island ?? null, seed: place.seed ?? null, seeds },
   );
-  const scheme = (selector: string) => page.evaluate((s) => getComputedStyle(document.querySelector(s)!).colorScheme, selector);
+  const scheme = (selector: string) =>
+    page.evaluate((s) => {
+      const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
+      return getComputedStyle(scope.querySelector(s) ?? document.querySelector(s)!).colorScheme;
+    }, selector);
   const standIns: string[] = [];
   const system = place.root === "system" ? "html" : place.island === "system" ? "[data-fixture]" : null;
   if (system && (await scheme(system)) !== "light dark") standIns.push(STAND_INS.system);
+  if (place.shadow === "system" && (await scheme("[data-shadow-host]")) !== "light dark") standIns.push(STAND_INS.host);
   if (place.print) {
     await page.emulateMedia({ media: "print" });
     if ((await scheme("html")) !== "light") standIns.push(STAND_INS.print);
   }
   // the app's own rules come with its stylesheet, through the same compiler on the compiled page
-  for (const css of [...standIns, ...(place.app ? [place.app] : [])]) await page.addStyleTag({ content: path === LOWERED ? lower(css) : css });
+  for (const css of [...standIns, ...(place.app ? [place.app] : [])]) await addCss(page, path === LOWERED ? lower(css) : css);
 }
 
 /**
@@ -173,7 +263,8 @@ async function withoutLightDark(page: Page) {
         if ("cssRules" in rule) walk(rule as CSSGroupingRule);
       }
     };
-    for (const sheet of Array.from(document.styleSheets)) walk(sheet);
+    const shadow = document.querySelector("[data-shadow-host]")?.shadowRoot;
+    for (const sheet of [...Array.from(document.styleSheets), ...(shadow?.adoptedStyleSheets ?? [])]) walk(sheet);
   });
 }
 
@@ -225,10 +316,12 @@ async function read(page: Page, scheme: "light" | "dark"): Promise<{ marks: Reco
         return out;
       };
 
+      // the page, or the shadow tree the fixtures are in
+      const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
       const marks: Record<string, { kind: string; colors: (number[] | null)[]; written: string[] }> = {};
       for (const [kind, selector, property] of kinds) {
         const seen: Record<string, number> = {};
-        for (const el of Array.from(document.querySelectorAll(selector))) {
+        for (const el of Array.from(scope.querySelectorAll(selector))) {
           const root = el.closest(".vane-chart, .vane-chart-spark, .vane-chart-gauge");
           if (!root || el.closest("table, .vane-chart-tip")) continue;
           const chart = root.closest("[data-testid]")?.getAttribute("data-testid") ?? "?";
@@ -244,7 +337,7 @@ async function read(page: Page, scheme: "light" | "dark"): Promise<{ marks: Reco
         Object.keys(expected).map((name) => {
           const probe = document.createElement("span");
           probe.style.color = `var(${name})`;
-          document.querySelector(`[data-testid="${id}"]`)!.append(probe);
+          scope.querySelector(`[data-testid="${id}"]`)!.append(probe);
           return { at: `${id} ${name}`, name, probe };
         }),
       );
@@ -328,12 +421,36 @@ for (const place of PLACES) {
         expect(await cards(page)).toEqual(want);
       });
     }
+
+    // In a shadow tree the @vaneui/ui cards take their scheme from the host (its data-theme, which the
+    // page's rules match and :host() in the stylesheets the tree adopts), and the charts must draw in
+    // the scheme the cards there draw in: the one of the place in the page itself named by `like`,
+    // whose cards draw as these (but for a pinned gap of @vaneui/ui).
+    // A chart that followed the color-scheme it inherits drew the dark palette in a shadow tree with no
+    // data-theme on its host in a dark page, where the cards draw the light scheme's text.
+    if (place.shadow) {
+      test("the cards in the shadow tree draw as in the place in the page itself the charts are held to", async ({ page, harnessPage }) => {
+        const like = PLACES.find((p) => p.name === place.like && !p.shadow);
+        expect(like?.scheme).toBe(place.scheme);
+        await load(page, harnessPage, like!);
+        let want = await cards(page);
+        if (place.cardsGap) want = Object.fromEntries(Object.entries(want).map(([id, drawn]) => [id, drawn.replace(/^background \d+, \d+, \d+, \d+/, place.cardsGap!)]));
+        await load(page, harnessPage, place);
+        const got = await cards(page);
+        expect(Object.keys(got).length).toBeGreaterThan(10);
+        expect(got).toEqual(want);
+      });
+    }
   });
 }
 
-/** The background and text colour of every fixture card, by fixture, as drawn (r, g, b, a): the compiled page may write one colour another way. */
-const cards = (page: Page) =>
+/**
+ * The background and text colour of every fixture card, by fixture, as drawn (r, g, b, a): the
+ * compiled page may write one colour another way. In the page, or in the shadow tree the fixtures are in.
+ */
+const cards = (page: Page): Promise<Record<string, string>> =>
   page.evaluate(() => {
+    const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
     const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
     const rgba = (color: string) => {
       ctx.clearRect(0, 0, 1, 1);
@@ -342,7 +459,9 @@ const cards = (page: Page) =>
       return [...ctx.getImageData(0, 0, 1, 1).data].join(", ");
     };
     return Object.fromEntries(
-      Array.from(document.querySelectorAll<HTMLElement>("[data-fixture]")).map((card) => {
+      Array.from(scope.querySelectorAll<HTMLElement>("[data-fixture]")).map((card) => {
+        // a data-theme set after the first render starts the cards' colour transitions: read where they end
+        for (const animation of card.getAnimations()) animation.finish();
         const s = getComputedStyle(card);
         return [card.dataset.fixture, `background ${rgba(s.backgroundColor)}, text ${rgba(s.color)}`];
       }),
@@ -351,27 +470,42 @@ const cards = (page: Page) =>
 
 // A seed's light step is written twice: as a plain colour on the chart roots (a page with no
 // data-theme, a light <html>) and as the light side of the seed's light-dark() pair (a light island,
-// a light system). The palette is checked against the values it declares, but a seed's colour is
-// derived from the seed, so the light places with seeds are held to the page with no data-theme.
+// a light system, a light shadow host). The palette is checked against the values it declares, but a
+// seed's colour is derived from the seed, so the light places with seeds are held to the page with no
+// data-theme. With seeds darker than the light step's cap the two can differ in the cap and still
+// agree, as each draws such a seed as given; seeds lighter than the cap show any difference.
 test.describe("a seed's light step", () => {
-  test("every light place with seeds draws each seed as a page with no data-theme does", async ({ page, harnessPage }) => {
-    const seeded = async (place: Place) => {
-      await load(page, harnessPage, place);
-      return (await read(page, "light")).tokens.filter((t) => SEEDED.has(t.at.split(" ")[1]));
-    };
-    const want = await seeded(SEED_REFERENCE);
-    // the seeds are there: each seeded token is off the palette it replaces
-    expect(want.filter((t) => near(t.got, t.want, 0)).map((t) => `${t.at}: ${t.written}`)).toEqual([]);
-    const places = PLACES.filter((p) => p.seed && p.scheme === "light" && p !== SEED_REFERENCE);
-    // a light island, a light system and a color-scheme of the app's own are among them
-    expect([places.some((p) => p.island === "light"), places.some((p) => p.root === "system"), places.some((p) => !!p.app)]).toEqual([true, true, true]);
-    const off: string[] = [];
-    for (const place of places) {
-      const got = await seeded(place);
-      got.forEach((t, i) => {
-        if (t.at !== want[i].at || !near(t.got, want[i].got, 0)) off.push(`${place.name}, ${t.at}: ${t.written}, not ${want[i].written}`);
-      });
-    }
-    expect(off).toEqual([]);
-  });
+  const SETS = [
+    { what: "dark and light seeds", seeds: SEEDS, allLighter: false },
+    { what: "seeds all lighter than the light step's cap", seeds: LIGHT_SEEDS, allLighter: true },
+  ];
+  for (const { what, seeds, allLighter } of SETS) {
+    test(`every light place with ${what} draws each seed as a page with no data-theme does`, async ({ page, harnessPage }) => {
+      const seeded = async (place: Place) => {
+        await load(page, harnessPage, place, seeds);
+        return (await read(page, "light")).tokens.filter((t) => SEEDED.has(t.at.split(" ")[1]));
+      };
+      const want = await seeded(SEED_REFERENCE);
+      // the seeds are there: each seeded token is off the palette it replaces
+      expect(want.filter((t) => near(t.got, t.want, 0)).map((t) => `${t.at}: ${t.written}`)).toEqual([]);
+      if (allLighter) {
+        // the light step changes every seed: none is drawn as given
+        const given = Object.fromEntries(await Promise.all(Object.entries(seeds).map(async ([name, value]) => [name, await rgbOf(page, value)] as const)));
+        const asGiven = want.filter((t) => near(t.got?.slice(0, 3) ?? null, given[SEED_OF[t.at.split(" ")[1]]], 2));
+        expect(asGiven.map((t) => `${t.at}: ${t.written}`)).toEqual([]);
+      }
+      const places = PLACES.filter((p) => p.seed && p.scheme === "light" && p !== SEED_REFERENCE);
+      // a light island, a light system, a color-scheme of the app's own and a light shadow host are among them
+      const kinds = [places.some((p) => p.island === "light"), places.some((p) => p.root === "system"), places.some((p) => !!p.app), places.some((p) => p.shadow === "light")];
+      expect(kinds).toEqual([true, true, true, true]);
+      const off: string[] = [];
+      for (const place of places) {
+        const got = await seeded(place);
+        got.forEach((t, i) => {
+          if (t.at !== want[i].at || !near(t.got, want[i].got, 0)) off.push(`${place.name}, ${t.at}: ${t.written}, not ${want[i].written}`);
+        });
+      }
+      expect(off).toEqual([]);
+    });
+  }
 });
