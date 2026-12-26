@@ -23,7 +23,11 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   now declare the light colours as plain values, and the light and dark pairs apply only on a
   chart inside or on a dark or system `data-theme` and a light one below the root, where
   `color-scheme` is set, the seed colours included. A browser without `light-dark()`, which such
-  a build is for, drew no colours on those light pages either, and now draws the light ones.
+  a build is for, drew no colours on those light pages either, and now draws the light ones. A
+  page whose own CSS sets `color-scheme` where `@vaneui/ui` sets none, such as
+  `:root { color-scheme: light dark }` on a system that prefers dark, or a theme of the app's own
+  (`data-theme="ocean"`) given `color-scheme: dark`, drew the dark chart colours on the light
+  `@vaneui/ui` cards; the charts there now draw the light colours, as the cards do.
 
 ## 0.4.0
 
