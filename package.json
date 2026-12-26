@@ -1,6 +1,6 @@
 {
   "name": "@vaneui/charts",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Minimal React charts with the VaneUI boolean props API: line, area, bar, combo, scatter, donut, funnel, heatmap, gauge, sparkline, bar list and status tracker, drawn in plain SVG and HTML.",
   "author": "VaneUI <hello@vaneui.com> (https://vaneui.com)",
   "license": "MIT",

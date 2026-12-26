@@ -8,6 +8,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+## 0.4.1
+
+`2026-12-26`
+
 ### Fixed
 
 - Charts keep their colours when an app's bundler compiles `light-dark()` for browsers without it
