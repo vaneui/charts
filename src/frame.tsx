@@ -296,7 +296,10 @@ function placeStyle(label: AxisLabel): CSSProperties {
 export function Frame(props: FrameProps) {
   const g = GEOMETRY[props.size];
   const text = { xs: g.text === "xs", sm: g.text === "sm" };
-  const longest = props.yLabels.reduce((a, l) => (l.text.length > a.length ? l.text : a), "");
+  // The column of labels beside the plot is as wide as its widest label (up to its max-width): a
+  // hidden copy of every label, one to a line, sizes it, since the label with the most characters is
+  // not always the widest ("Mon" and "Wed", "1.5M" and "500K").
+  const sizes = Array.from(new Set(props.yLabels.map((l) => l.text))).flatMap((t, i) => (i ? [<br key={i} />, t] : [t]));
   return (
     <figure
       {...props.rootProps}
@@ -310,7 +313,7 @@ export function Frame(props: FrameProps) {
         {props.showY && (
           <div className="vane-chart-y" aria-hidden="true" data-rows={props.rowLabels ? "" : undefined}>
             <Text tag="span" {...text} className="vane-chart-sizer">
-              {longest}
+              {sizes}
             </Text>
             {props.yLabels.map((label, i) => (
               <Text key={i} tag="span" tertiary {...text} className="vane-chart-tick" style={{ top: `${label.pos}%` }}>

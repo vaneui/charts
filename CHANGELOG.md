@@ -25,6 +25,15 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ### Fixed
 
+- An axis label that fits its room is no longer cut short. The column of labels beside the plot
+  (the values, and the row names of horizontal bars and a heatmap) holds the widest label, not the
+  one with the most letters: `Wed` was cut to `W…` beside `Mon`, `500K` beside `1.5M`, and `Max`,
+  `Will` and `Mo` beside `Jill`. The labels under the plot get room by the width of their letters
+  rather than their count, so wide ones (tabular digits, capitals) no longer end in an ellipsis
+  where narrow ones of as many letters would fit: 14 years on a 560px card and `WEDNESDAY` on a
+  600px one were cut by a pixel or two. A name of 10 characters or fewer is shown whole or left
+  out at that width, so a plot may show every other one where it showed each; narrow letters
+  (month names) leave room for more labels on plots narrower than 480px.
 - The README said `--chart-muted` could be set on a wrapper around a chart, which changed
   nothing: every chart declares it on its own root. It now says to set it on the chart itself (in
   its `style`, or in a rule for a `className` given to it).

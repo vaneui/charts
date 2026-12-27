@@ -191,6 +191,7 @@
      ellipsis, so the plot keeps the rest */
   max-width: 40cqi;
 }
+/* a hidden copy of every label, one to a line, so the column is as wide as its widest label */
 .vane-chart-sizer {
   display: block;
   visibility: hidden;
