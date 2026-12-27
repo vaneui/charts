@@ -197,3 +197,118 @@ export function findCutShortNames({ ids, width }: { ids: string[]; width: number
   }
   return cut;
 }
+
+/**
+ * The widths the axis labels are checked at: a phone's (every card as wide as the screen), a card
+ * that leaves the plots just over 220px and just over 480px (the narrowest each set of labels is
+ * fitted for), and the cards of a dashboard. `card: "auto"` takes the screen's width.
+ */
+export const LABEL_WIDTHS = [
+  { name: "a 320px phone", viewport: 320, card: "auto" },
+  { name: "a 375px phone", viewport: 375, card: "auto" },
+  { name: "300px cards", viewport: 1280, card: "300px" },
+  { name: "560px cards", viewport: 1280, card: "560px" },
+  { name: "600px cards", viewport: 1280, card: "600px" },
+  { name: "1000px cards", viewport: 1280, card: "1000px" },
+  { name: "1300px cards", viewport: 1400, card: "1300px" },
+];
+
+/**
+ * Labels that end in an ellipsis although the room they may take holds them whole. A label is cut
+ * when its text is wider than its box, by any amount: the ellipsis shows for a fraction of a pixel
+ * too, so the text is measured whole (on a line of its own in the label's font, outside the chart)
+ * rather than read from the rounded `scrollWidth`.
+ *
+ * - `y`: the labels beside the plot (value labels, and row names of horizontal bars and heatmaps).
+ *   Their column takes at most 40% of the chart (its own `max-width`, and 40% whatever that is):
+ *   a label no wider than that is shown whole, whichever label has the most characters.
+ * - `x`: the labels under the plot, category and time axes alike. A name of 10 characters or fewer
+ *   is shown whole or left out at that width; only a longer name may end in an ellipsis.
+ * - `list`: the names of a bar list. A name that fits its row beside the value is shown whole.
+ *
+ * Runs in the page like `findLabelProblems`, and changes nothing inside a chart while it measures.
+ */
+export function findCutLabels({ selector, kind, width }: { selector: string; kind: "y" | "x" | "list"; width: string }) {
+  const shown = (el: Element) => {
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (s.display === "none" || s.visibility === "hidden") return false;
+    }
+    return el.getBoundingClientRect().width > 0;
+  };
+  const px = (v: number) => Math.round(v * 100) / 100;
+  const nameOf = (el: Element) => el.closest("[data-testid]")?.getAttribute("data-testid") ?? el.className;
+
+  // Read every label first: its box, whether it overflows, and the room it may take.
+  type Label = { el: HTMLElement; box: number; overflows: boolean; room: (whole: (el: HTMLElement) => number) => number; why: (room: number) => string };
+  const labels: Label[] = [];
+  const read = (el: HTMLElement, room: Label["room"], why: Label["why"]) =>
+    labels.push({ el, box: el.getBoundingClientRect().width, overflows: el.scrollWidth > el.clientWidth, room, why });
+  if (kind === "y") {
+    for (const column of Array.from(document.querySelectorAll<HTMLElement>(`${selector} .vane-chart-y`))) {
+      if (!shown(column)) continue;
+      const chart = column.closest(".vane-chart")!.getBoundingClientRect().width;
+      const own = getComputedStyle(column).maxWidth;
+      const room = Math.min(own.endsWith("px") ? parseFloat(own) : Infinity, chart * 0.4);
+      for (const el of Array.from(column.querySelectorAll<HTMLElement>(".vane-chart-tick"))) {
+        if (shown(el)) read(el, () => room, (r) => `and the labels beside the plot may take ${px(r)}px`);
+      }
+    }
+  } else if (kind === "x") {
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(`${selector} .vane-chart-xlabel`))) {
+      if ((el.textContent ?? "").length > 10 || !shown(el)) continue;
+      read(el, () => Infinity, () => "and a name of 10 characters or fewer is shown whole or left out");
+    }
+  } else {
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(`${selector} .vane-chart-list-label`))) {
+      if (!shown(el)) continue;
+      const row = el.parentElement!;
+      const s = getComputedStyle(row);
+      const others = Array.from(row.children).filter((c): c is HTMLElement => c !== el && getComputedStyle(c).position !== "absolute");
+      const content = row.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      const gap = parseFloat(s.columnGap) || 0;
+      read(
+        el,
+        (whole) => content - others.reduce((sum, c) => sum + whole(c), 0) - gap * others.length,
+        (r) => `and its row holds ${px(r)}px beside the value`,
+      );
+    }
+  }
+
+  // Then measure each text whole: a copy in the label's font, on one line, outside every chart.
+  const FONT = ["font-family", "font-size", "font-weight", "font-style", "font-stretch", "font-variant-numeric", "font-variant-caps", "font-variant-ligatures",
+    "font-variant-east-asian", "font-variant-position", "font-variant-alternates", "font-feature-settings", "font-variation-settings", "font-kerning",
+    "font-optical-sizing", "font-synthesis", "letter-spacing", "word-spacing", "text-transform", "text-rendering", "padding-left", "padding-right", "direction", "unicode-bidi"];
+  const host = document.createElement("div");
+  host.style.cssText = "position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; visibility: hidden; pointer-events: none;";
+  const probes = new Map<HTMLElement, HTMLElement>();
+  const probe = (el: HTMLElement) => {
+    if (probes.has(el)) return;
+    const copy = document.createElement("span");
+    copy.textContent = el.textContent;
+    const s = getComputedStyle(el);
+    for (const prop of FONT) copy.style.setProperty(prop, s.getPropertyValue(prop));
+    copy.style.setProperty("position", "absolute");
+    copy.style.setProperty("white-space", "nowrap");
+    host.append(copy);
+    probes.set(el, copy);
+  };
+  for (const { el } of labels) {
+    probe(el);
+    if (kind === "list") for (const c of Array.from(el.parentElement!.children) as HTMLElement[]) if (c !== el) probe(c);
+  }
+  document.body.append(host);
+  const sizes = new Map(Array.from(probes, ([el, copy]) => [el, copy.getBoundingClientRect().width]));
+  host.remove();
+  const whole = (el: HTMLElement) => sizes.get(el) ?? 0;
+
+  const cut: string[] = [];
+  for (const { el, box, overflows, room, why } of labels) {
+    const full = whole(el);
+    const r = room(whole);
+    if ((full > box + 0.1 || overflows) && full <= r + 0.1) {
+      cut.push(`${nameOf(el)} with ${width}: "${el.textContent}" is cut to ${px(box)}px of its ${px(full)}px, ${why(r)}`);
+    }
+  }
+  return cut;
+}

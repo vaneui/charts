@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { box, chart, expect, test } from "./base";
-import { activePlace, categoryCharts, findCutShortNames, findLabelProblems, findLabelsOffTheirCategory, findStubs } from "./labels";
+import { LABEL_WIDTHS, activePlace, categoryCharts, findCutShortNames, findLabelProblems, findLabelsOffTheirCategory, findStubs } from "./labels";
 import type { CategoryChart } from "./labels";
 import { findSpills } from "./spills";
 
@@ -24,21 +24,8 @@ async function hoverCentre(page: Page, mark: Locator) {
   await page.mouse.move(centreX(b), centreY(b));
 }
 
-// The widths the category labels are checked at: a phone's (every card as wide as the screen), a
-// card that leaves the plots just over 220px and just over 480px (the narrowest each set of labels
-// is fitted for), and the cards of a dashboard.
-const LABEL_WIDTHS = [
-  { name: "a 320px phone", viewport: 320, card: "auto" },
-  { name: "a 375px phone", viewport: 375, card: "auto" },
-  { name: "300px cards", viewport: 1280, card: "300px" },
-  { name: "560px cards", viewport: 1280, card: "560px" },
-  { name: "600px cards", viewport: 1280, card: "600px" },
-  { name: "1000px cards", viewport: 1280, card: "1000px" },
-  { name: "1300px cards", viewport: 1400, card: "1300px" },
-];
-
 /** The charts with a category axis that must be among those checked at every width. */
-const CATEGORY_CHARTS = ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "bar", "combo", "heatmap", "line"];
+const CATEGORY_CHARTS = ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "bar", "combo", "heatmap", "line", "widths-years", "widths-caps"];
 
 /** Where the chart draws its first and its last category, from the keyboard: Home and End. */
 async function categoryEnds(page: Page, c: CategoryChart) {

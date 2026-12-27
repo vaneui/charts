@@ -97,6 +97,27 @@ export const uptime = Array.from({ length: 30 }, (_, i) => ({
 // Right-to-left names that end in a left-to-right word: each must read from its own first letter.
 const quarters = ["רבעון Q1", "רבעון Q2", "רבעון Q3", "רבעון Q4"].map((quarter, i) => ({ quarter, sales: 40 - i * 8 }));
 
+// Labels whose widest is not their longest. Beside the plot: "Jill" has the most letters and is the
+// narrowest of the names, and a value axis that reads 1.5M, 1M, 500K, 0 has "500K" wider than
+// "1.5M". Under it: years in tabular digits and weekdays in capitals, wider than most text of as many
+// letters.
+const reps = ["Jill", "Max", "Will", "Mo"].map((rep, i) => ({ rep, deals: [14, 22, 9, 17][i] }));
+const repWeeks = reps.map(({ rep }, r) => {
+  const row: Record<string, string | number> = { rep };
+  for (let w = 1; w <= 6; w++) row[`w${w}`] = ((r * 5 + w * 3) % 11) + 2;
+  return row;
+});
+const weeks = Array.from({ length: 6 }, (_, i) => ({ key: `w${i + 1}`, label: `W${i + 1}` }));
+const signups = [200000, 380000, 610000, 840000, 1100000, 1400000].map((users, i) => ({ month: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"][i], users }));
+const contracts = [
+  { seats: 12, arr: 120000 },
+  { seats: 40, arr: 480000 },
+  { seats: 75, arr: 910000 },
+  { seats: 120, arr: 1400000 },
+];
+const years = Array.from({ length: 14 }, (_, i) => ({ year: String(2013 + i), revenue: 20 + i * 3 }));
+const weekdays = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"].map((day, i) => ({ day, visits: [120, 180, 150, 210, 190, 90, 70][i] }));
+
 /** A fixed-width card, so the geometry the specs measure does not depend on the viewport. */
 function Fixture({ id, width = 600, children }: { id: string; width?: number; children: ReactNode }) {
   return (
@@ -258,6 +279,15 @@ function Fixtures() {
         <BarChart data-testid="bidi-horizontal" data={quarters} x="quarter" horizontal />
         <FunnelChart data-testid="bidi-funnel" data={quarters.map((q) => ({ label: q.quarter, value: q.sales }))} />
       </Fixture>
+      <Fixture id="label-widths">
+        <BarChart data-testid="widths-horizontal" data={reps} x="rep" horizontal />
+        <Heatmap data-testid="widths-heatmap" data={repWeeks} y="rep" columns={weeks} />
+        <LineChart data-testid="widths-line" data={signups} x="month" />
+        <BarChart data-testid="widths-bar" data={signups} x="month" />
+        <ScatterChart data-testid="widths-scatter" data={contracts} x="seats" y="arr" />
+        <BarChart data-testid="widths-years" data={years} x="year" />
+        <BarChart data-testid="widths-caps" data={weekdays} x="day" />
+      </Fixture>
       <Phone />
       <Stress />
       <Clicks />
@@ -358,6 +388,14 @@ export function mount() {
   if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
   if (params.get("dir") === "rtl") document.documentElement.dir = "rtl";
   if (params.get("seed")) document.documentElement.style.setProperty("--seed-accent", params.get("seed"));
+  // Every card at one width from the first paint (`auto`: the screen's), so nothing is measured
+  // half way through a resize.
+  const cards = params.get("cards");
+  if (cards && /^(auto|\d+px)$/.test(cards)) {
+    const style = document.createElement("style");
+    style.textContent = `[data-fixture] { width: ${cards} !important; }`;
+    document.head.append(style);
+  }
   const app = (
     <ThemeProvider>
       <Fixtures />
