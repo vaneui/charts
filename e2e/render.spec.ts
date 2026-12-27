@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { box, chart, css, elementPixels, expect, pixels, rgbOf, test } from "./base";
+import { distance, VISIONS } from "./color-vision";
 
 // Colours the palette promises: slot 1 in light and dark, and a seed that replaces it.
 const BLUE_LIGHT = "rgb(21, 93, 252)";
@@ -21,7 +22,20 @@ test.describe("colours", () => {
   test("the second series takes slot 2", async ({ page, open }) => {
     await open();
     const lines = chart(page, "line").locator(".vane-chart-line");
-    expect(await lines.nth(1).evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(255, 105, 0)");
+    // the colour --chart-2 holds in the chart, however the palette writes it
+    const slot2 = await chart(page, "line").evaluate((root) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--chart-2)";
+      root.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    const second = await rgbOf(page, await css(lines.nth(1), "stroke"));
+    const first = await rgbOf(page, await css(lines.nth(0), "stroke"));
+    const expected = await rgbOf(page, slot2);
+    expect(second, `the second line is rgb(${second}), --chart-2 is rgb(${expected})`).toEqual(expected);
+    expect(second).not.toEqual(first);
   });
 
   test("an appearance colours a one-series chart", async ({ page, open }) => {
@@ -68,17 +82,9 @@ test.describe("colours", () => {
     });
   }
 
-  // WCAG 1.4.11 asks 3:1 against the card for marks a reader needs. Every chart also has a data
-  // table, its legend names each series, and forced colours give each one a pattern, so a fainter
-  // slot is not the only way to read a chart; it is still kept from getting fainter unnoticed.
-  // Light slots 2, 3 and 4 and the warning colour are under 3:1 on a white card (palette order
-  // checked for colour-blind separation), pinned at their measured values.
-  const KNOWN_LOW_MARK_CONTRAST: Record<string, number> = {
-    "light --chart-2": 2.89,
-    "light --chart-3": 2.42,
-    "light --chart-4": 2.13,
-    "light --chart-warning": 2.13,
-  };
+  // WCAG 1.4.11 asks 3:1 against the card for marks a reader needs, and the README promises it for
+  // every mark that carries data: every palette slot and status colour, and the muted gray, in light
+  // and in dark, with no exception (light slots 2, 3 and 4 and the warning colour were under it).
   for (const theme of ["light", "dark"]) {
     test(`every palette slot and status colour stands out from the card in ${theme}`, async ({ page, open }) => {
       await open(theme === "dark" ? "?theme=dark" : "");
@@ -113,9 +119,47 @@ test.describe("colours", () => {
         return out;
       }, tokens);
       const tooFaint = Object.entries(measured)
-        .filter(([name, value]) => value < (KNOWN_LOW_MARK_CONTRAST[`${theme} ${name}`] ?? 3) - 0.05)
+        .filter(([, value]) => value < 3)
         .map(([name, value]) => `${name}: ${value}`);
       expect(tooFaint).toEqual([]);
+    });
+  }
+
+  // A mark shows its series by its colour alone: the legend and the data table name the series, but
+  // not on the plot. With typical vision and the three dichromacies simulated (color-vision.ts:
+  // Machado 2009, OKLab distance times 100), two colours under 5 apart read as one. The first four slots are the colours
+  // of every chart with up to four series, so each of them reads apart from the other three; every
+  // slot reads apart from the one after it, and slot 8 from slot 1, where the ring of an eight-part
+  // donut closes. The default palette, in light and dark: a seed is the app's own colour.
+  const APART = 5;
+  for (const theme of ["light", "dark"]) {
+    test(`the first four slots and every two neighbours read apart with colour vision deficiencies in ${theme}`, async ({ page, open }) => {
+      await open(theme === "dark" ? "?theme=dark" : "");
+      const slots = await chart(page, "line").evaluate((root) => {
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        return [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+          const probe = document.createElement("span");
+          probe.style.color = `var(--chart-${n})`;
+          root.append(probe);
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = getComputedStyle(probe).color;
+          ctx.fillRect(0, 0, 1, 1);
+          probe.remove();
+          return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        });
+      });
+      // each pair once, as slot indexes from 0
+      const pairs = new Map<string, [number, number]>();
+      const pair = (a: number, b: number) => pairs.set(`${Math.min(a, b)}-${Math.max(a, b)}`, [Math.min(a, b), Math.max(a, b)]);
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) pair(i, j);
+      for (let i = 0; i < 8; i++) pair(i, (i + 1) % 8);
+      const alike: string[] = [];
+      for (const vision of VISIONS)
+        for (const [a, b] of pairs.values()) {
+          const d = distance(slots[a], slots[b], vision);
+          if (d < APART) alike.push(`${vision}: --chart-${a + 1} rgb(${slots[a]}) and --chart-${b + 1} rgb(${slots[b]}) ${d.toFixed(1)} apart`);
+        }
+      expect(alike).toEqual([]);
     });
   }
 
