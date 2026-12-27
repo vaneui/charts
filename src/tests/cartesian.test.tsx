@@ -98,10 +98,11 @@ describe("LineChart", () => {
   });
 
   it("hides category labels evenly on narrow plots, more on narrower ones, and keeps the first", () => {
-    const data = Array.from({ length: 12 }, (_, i) => ({ m: `M${i}`, v: i }));
+    // names short enough to fit whole on the narrowest wide plot (480px), so a wide plot shows each
+    const data = Array.from({ length: 12 }, (_, i) => ({ m: `${i}`, v: i }));
     const { container } = render(<LineChart data={data} x="m" />);
     const labels = Array.from(container.querySelectorAll(".vane-chart-xlabel"));
-    expect(labels).toHaveLength(12);
+    expect(labels.map((l) => l.textContent)).toEqual(data.map((d) => d.m));
     const thin = labels.map((l) => l.getAttribute("data-thin"));
     // shown below 480px: no thin or thin 4; below 220px: no thin
     const mid = thin.flatMap((t, i) => (t !== "2" ? [i] : []));
