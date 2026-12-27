@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { box, chart, css, elementPixels, expect, pixels, rgbOf, test } from "./base";
 import { distance, VISIONS } from "./color-vision";
+import { PALETTE } from "./palette";
 
 // Colours the palette promises: slot 1 in light and dark, and a seed that replaces it.
 const BLUE_LIGHT = "rgb(21, 93, 252)";
@@ -160,6 +161,130 @@ test.describe("colours", () => {
           if (d < APART) alike.push(`${vision}: --chart-${a + 1} rgb(${slots[a]}) and --chart-${b + 1} rgb(${slots[b]}) ${d.toFixed(1)} apart`);
         }
       expect(alike).toEqual([]);
+    });
+  }
+
+  // The checks above read the tokens, so a mark could still draw a colour other than its slot's (a
+  // series that reads the wrong slot, a rule that paints one kind of mark, a colour written out), and
+  // the screenshots would not show it: moving light slot 2 one step in lightness (#ff6900 to #f54900)
+  // changes no pixel past their threshold. Every mark of a series is drawn in the colour charts.css
+  // declares for its slot in the scheme, the slot of the series' place in the chart (data-pattern, the
+  // place the forced-colours patterns follow), in each chart drawn in the default palette with more
+  // than one series: lines, area fills, bars, donut and segmented bar parts, points and legend keys.
+  // And a one-series chart in its appearance's colour, a status block in its status's.
+  const SERIES_MARKS: [kind: string, selector: string, property: "background" | "stroke"][] = [
+    ["lines", ".vane-chart-line[data-pattern]", "stroke"],
+    ["bars", ".vane-chart-bar[data-pattern]:not([data-dim])", "background"],
+    ["donut parts", ".vane-chart-segment[data-pattern]", "stroke"],
+    ["segmented bar parts", ".vane-chart-split-part[data-pattern]", "background"],
+    ["points", ".vane-chart-point[data-pattern]", "background"],
+    ["legend keys", ".vane-chart-key[data-pattern]", "background"],
+  ];
+  const PALETTE_CHARTS = ["line", "area-stacked", "toggle", "bar-grouped", "bar-stacked", "bar-stacked-up", "combo", "scatter", "donut", "donut-plain", "split", "split-inline", "split-plain"];
+  for (const theme of ["light", "dark"] as const) {
+    test(`every mark is drawn in the colour charts.css declares for its slot in ${theme}`, async ({ page, open }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await open(theme === "dark" ? "?theme=dark" : "");
+      const declared = Object.fromEntries(Object.entries(PALETTE).map(([name, pair]) => [name, pair[theme === "light" ? 0 : 1]]));
+      const drawn = await page.evaluate(
+        ({ charts, kinds, declared }) => {
+          const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+          const rgba = (color: string) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = "rgba(0, 0, 0, 0)";
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+          };
+          // the colours of a gradient, outermost functions only
+          const colorsIn = (value: string) => {
+            const out: string[] = [];
+            const re = /(?:rgba?|hsla?|hwb|oklab|oklch|lab|lch|color-mix|color)\(/g;
+            for (let m = re.exec(value); m; m = re.exec(value)) {
+              let depth = 0;
+              let end = m.index + m[0].length - 1;
+              for (; end < value.length; end++) {
+                if (value[end] === "(") depth++;
+                else if (value[end] === ")" && --depth === 0) break;
+              }
+              out.push(value.slice(m.index, end + 1));
+              re.lastIndex = end + 1;
+            }
+            return out;
+          };
+          // the colours that show, as written
+          const colorsOf = (el: Element, property: "background" | "stroke" | "stop-color") => {
+            const s = getComputedStyle(el);
+            const written = property === "background" ? [s.backgroundColor, ...colorsIn(s.backgroundImage)] : [s.getPropertyValue(property)];
+            return written.filter((c) => rgba(c)[3] > 0);
+          };
+          const off: string[] = [];
+          const found = new Set<string>();
+          const slots = new Set<number>();
+          const statuses = new Set<string>();
+          let marks = 0;
+          const check = (at: string, el: Element, property: "background" | "stroke" | "stop-color", token: string) => {
+            marks++;
+            const want = rgba(declared[token]);
+            const colors = colorsOf(el, property);
+            if (colors.length === 0) off.push(`${at}: no colour, ${token} is ${declared[token]}`);
+            for (const color of colors) {
+              const got = rgba(color);
+              if (got.some((v, i) => Math.abs(v - want[i]) > 2)) off.push(`${at}: ${color}, ${token} is ${declared[token]} (rgba ${want})`);
+            }
+          };
+          const slotOf = (el: Element) => (Number(el.getAttribute("data-pattern")) % 8) + 1;
+          const inChart = (el: Element) => !el.closest("table, .vane-chart-tip");
+          for (const id of charts) {
+            const root = document.querySelector(`[data-testid="${id}"]`);
+            if (!root) {
+              off.push(`${id}: no chart`);
+              continue;
+            }
+            const own = new Set<number>();
+            for (const [kind, selector, property] of kinds) {
+              Array.from(root.querySelectorAll(selector))
+                .filter(inChart)
+                .forEach((el, n) => {
+                  const slot = slotOf(el);
+                  found.add(kind);
+                  own.add(slot);
+                  slots.add(slot);
+                  check(`${id} ${kind} ${n} (slot ${slot})`, el, property, `--chart-${slot}`);
+                });
+            }
+            if (own.size < 2) off.push(`${id}: its marks take ${own.size} slot(s), not one per series`);
+            // an area fill is the gradient of the line drawn along its top, the line of the same series
+            const areas = Array.from(root.querySelectorAll(".vane-chart-area")).filter(inChart);
+            const lines = Array.from(root.querySelectorAll(".vane-chart-line[data-pattern]")).filter(inChart);
+            if (areas.length && areas.length !== lines.length) off.push(`${id}: ${areas.length} area fills for ${lines.length} lines`);
+            areas.forEach((area, n) => {
+              const ref = /url\("?#([^")]+)"?\)/.exec(getComputedStyle(area).fill)?.[1];
+              const stops = ref ? Array.from(root.querySelectorAll(`#${CSS.escape(ref)} stop`)) : [];
+              if (stops.length === 0) off.push(`${id} area fill ${n}: no gradient`);
+              const slot = lines[n] ? slotOf(lines[n]) : 0;
+              found.add("area fills");
+              stops.forEach((stop, k) => check(`${id} area fill ${n} stop ${k} (slot ${slot})`, stop, "stop-color", `--chart-${slot}`));
+            });
+          }
+          // a one-series chart in its appearance (line-lg is danger), a status block in its status
+          for (const line of Array.from(document.querySelectorAll('[data-testid="line-lg"] .vane-chart-line')).filter(inChart)) check("line-lg (danger) line", line, "stroke", "--chart-danger");
+          for (const block of Array.from(document.querySelectorAll('[data-testid="tracker"] .vane-chart-block[data-status]')).filter(inChart)) {
+            const status = block.getAttribute("data-status")!;
+            if (status === "neutral") continue;
+            statuses.add(status);
+            check(`tracker ${status} block`, block, "background", `--chart-${status}`);
+          }
+          return { off, found: [...found], slots: [...slots].sort(), statuses: [...statuses].sort(), marks };
+        },
+        { charts: PALETTE_CHARTS, kinds: SERIES_MARKS, declared },
+      );
+      // every kind of mark is there, in the first four slots, and every status a block can show
+      expect([...SERIES_MARKS.map(([kind]) => kind), "area fills"].filter((kind) => !drawn.found.includes(kind))).toEqual([]);
+      expect(drawn.slots).toEqual([1, 2, 3, 4]);
+      expect(drawn.statuses).toEqual(["danger", "success", "warning"]);
+      expect(drawn.marks).toBeGreaterThan(100);
+      expect(drawn.off).toEqual([]);
     });
   }
 
