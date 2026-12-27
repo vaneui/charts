@@ -223,11 +223,24 @@ On a right-to-left page (`dir="rtl"`) the plots, tracks and scales still run lef
 
 ### Colours
 
-The series palette is eight CSS variables, `--chart-1` to `--chart-8`, declared on the charts with a light and a dark step each. The order was checked for colour-blind separation in both modes. Slot 1 follows `--seed-accent`, so an app that seeds its accent colour gets it as the first series colour, and the status colours follow `--seed-success`, `--seed-danger`, `--seed-warning` and `--seed-info`. A seed too light for a light card or too dark for a dark one is drawn lighter or darker, keeping its hue, so a mark keeps 3:1 on the card (in browsers with relative colours; others draw the seed as given). Set a series colour with an appearance name (`color: "danger"`), a slot (`color: 3`) or any CSS colour.
+The series palette is eight CSS variables, `--chart-1` to `--chart-8`, declared on the charts with a light and a dark step each:
+
+| Slot | Light | Dark |
+| --- | --- | --- |
+| `--chart-1` | `#155dfc` | `#2b7fff` |
+| `--chart-2` | `#f54900` | `#f54900` |
+| `--chart-3` | `#009689` | `#00bba7` |
+| `--chart-4` | `#bb4d00` | `#fe9a00` |
+| `--chart-5` | `#f6339a` | `#f6339a` |
+| `--chart-6` | `#00a63e` | `#00a63e` |
+| `--chart-7` | `#7f22fe` | `#8e51ff` |
+| `--chart-8` | `#e7000b` | `#fb2c36` |
+
+Every slot, every status colour (`--chart-success`, `--chart-danger`, `--chart-warning`, `--chart-info`) and `--chart-muted` reaches 3:1 on the card in light and dark. The first four slots, the colours of a chart with up to four series, read apart from each other, and every slot from the next (slot 8 from slot 1, where a donut's ring closes), with typical vision and with protanopia, deuteranopia and tritanopia simulated, in both modes; the colour tests in `e2e/render.spec.ts` check both. Slot 1 follows `--seed-accent`, so an app that seeds its accent colour gets it as the first series colour, and the status colours follow `--seed-success`, `--seed-danger`, `--seed-warning` and `--seed-info`. A seed too light for a light card or too dark for a dark one is drawn lighter or darker, keeping its hue, so a mark keeps 3:1 on the card (in browsers with relative colours; others draw the seed as given). Set a series colour with an appearance name (`color: "danger"`), a slot (`color: 3`) or any CSS colour.
 
 On a filled surface (a `filled` Card or Section of any appearance) the marks sit on the fill: every slot and status colour takes a quarter of its hue over the surface's text colour, which keeps 3:1 on each `@vaneui/ui` fill in light and dark, and the grid, outlines, reference lines and focus ring take the text colour. The hover card takes the fill too, so its keys match the marks. The series are told apart less by colour there, so put a chart of many series on an outline surface; an outline Card inside a fill draws the full palette again.
 
-`monochrome` steps run from the appearance towards the text colour down to a muted step, and `highlight` mutes the other bars. Both mix the colour with `--chart-muted`, a gray at 3:1 on the card in light and dark, so every step, every dimmed bar and their keys keep the 3:1 that marks carrying data need. Set `--chart-muted` on a chart or a wrapper to change it.
+`monochrome` steps run from the appearance towards the text colour down to a muted step, and `highlight` mutes the other bars. Both mix the colour with `--chart-muted`, a gray at 3:1 on the card in light and dark, so every step, every dimmed bar and their keys keep the 3:1 that marks carrying data need. Every chart declares `--chart-muted` on its own root, so a value on a wrapper does not reach it: set it on the chart itself, in its `style` or in a rule for a `className` you give it, after the chart stylesheet.
 
 A heatmap shades one colour from a light tint to the full colour, with the scale under the cells. A status tracker uses the status colours (`success`, `warning`, `danger`) and a gray for no data, and names each state in its tooltip and table, so colour is never the only cue.
 

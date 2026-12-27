@@ -51,8 +51,10 @@ npm run test:e2e       # browser tests: prebuilt and Tailwind builds of @vaneui/
 npm run size           # gzip size per entry
 ```
 
-Run all of them before a pull request. A change to the palette needs the colour-blind check run
-again on light and dark, and the e2e colour checks updated.
+Run all of them before a pull request. A change to the palette is checked by the colour tests in
+`e2e/render.spec.ts`: every slot and status colour at 3:1 on the card, and the first four slots and
+every two neighbours apart with typical vision and simulated protanopia, deuteranopia and
+tritanopia (`e2e/color-vision.ts`), in light and dark.
 
 Locally the browser tests run in Chromium. CI also runs them in WebKit and Firefox
 (`E2E_ALL_BROWSERS=1 npm run test:e2e` does the same where those browsers are installed), and

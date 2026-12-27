@@ -8,6 +8,27 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+### Changed
+
+- Every series colour and status colour now reaches 3:1 on the card in light and dark, as marks
+  that carry data need. On a light card the orange, teal and amber series (slots 2, 3 and 4) and
+  the warning colour were too faint (2.89, 2.42, 2.13 and 2.13:1): they are now a darker orange
+  (`#f54900`, 3.60:1), a darker teal (`#009689`, 3.67:1), a dark amber (`#bb4d00`, 5.03:1) and a
+  darker amber for warning (`oklch(66.6% 0.179 58.318)`, 3.20:1), so the degraded blocks of a
+  `StatusTracker` and a `warning` chart on a light card are darker too. In dark, series 3 and 4
+  are lighter (`#00bba7` and `#fe9a00`), so the first four series read apart for colour-blind
+  readers: series 2 and 4 were 1.5 apart under deuteranopia, where they read as one colour, and
+  series 1 and 3 4.9 apart under tritanopia. Each of the first four series and every two
+  neighbours are now at least 5 apart (in OKLab, times 100) with typical vision, protanopia,
+  deuteranopia and tritanopia, in light and dark. Slots 1 and 5 to 8, and the warning colour in
+  dark, keep their colours.
+
+### Fixed
+
+- The README said `--chart-muted` could be set on a wrapper around a chart, which changed
+  nothing: every chart declares it on its own root. It now says to set it on the chart itself (in
+  its `style`, or in a rule for a `className` given to it).
+
 ## 0.4.1
 
 `2026-12-26`
