@@ -182,11 +182,12 @@ const oneDay = [{ date: new Date(Date.UTC(2026, 10, 1)), visits: 420 }];
 // alone, the 10th point, at 69% of the plot; over five minutes on an xs chart, the same point at
 // 90%, too near the plot's end for its label to centre on it on a phone.
 const every30s = (count: number) => Array.from({ length: count }, (_, i) => ({ time: new Date(Date.UTC(2026, 0, 1, 0, 5, 30 + i * 30)), requests: 300 + ((i * 53) % 170) }));
-// Every five minutes from 1:30:30 AM to 2:30 AM in New York on the night its clocks go back (the
-// first point at 1:30:30 AM daylight time, the others from 1:35 AM standard time, as the clock runs
-// 1:30 AM twice): the axis names 2:00 AM, the 19th point, at 75% of the plot, and 2:30 AM at its
-// end. A plot narrower than about 313px, a phone's or a 300px card's, shows 2:00 AM alone, past the
-// middle of the plot, inside it and over its point (e2e/rtl.spec.ts, phone.spec.ts).
+// A point at 1:30:30 AM, then one every five minutes from 1:35 to 2:30 AM, in New York on the night
+// its clocks go back (the first six points from 1:30:30 to 1:55 AM daylight time, the others from
+// 1:00 AM standard time, as the clock runs from 1:00 to 2:00 AM twice): the axis names 2:00 AM, the
+// 19th point, at 75% of the plot, and 2:30 AM at its end. A plot narrower than about 313px, a
+// phone's or a 300px card's, shows 2:00 AM alone, past the middle of the plot, inside it and over
+// its point (e2e/rtl.spec.ts, phone.spec.ts).
 const nightClocksGoBack = [Date.UTC(2026, 10, 1, 5, 30, 30), ...Array.from({ length: 24 }, (_, i) => Date.UTC(2026, 10, 1, 5, 35 + i * 5))].map((t, i) => ({
   time: new Date(t),
   requests: 300 + ((i * 53) % 170),
