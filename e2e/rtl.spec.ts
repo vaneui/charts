@@ -25,7 +25,7 @@ async function hoverCentre(page: Page, mark: Locator) {
 }
 
 /** The charts with a category axis that must be among those checked at every width. */
-const CATEGORY_CHARTS = ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "bar", "combo", "heatmap", "line", "widths-years", "widths-caps"];
+const CATEGORY_CHARTS = ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "stress-long-bar", "stress-long-line", "stress-long-heatmap", "bar", "combo", "heatmap", "line", "widths-years", "widths-caps"];
 
 /** Where the chart draws its first and its last category, from the keyboard: Home and End. */
 async function categoryEnds(page: Page, c: CategoryChart) {

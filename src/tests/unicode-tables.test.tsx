@@ -35,9 +35,12 @@ const charts = (names: string[]): [string, ReactElement][] => {
   ];
 };
 
-/** Each category label of the markup: its text and every attribute but its class. */
+/** Each category label of the markup: its text, its slot's point and rooms, and every attribute of the label but its class. */
 function labelsOf(markup: string): string[] {
-  return Array.from(markup.matchAll(/<span ([^>]*\bvane-chart-xlabel\b[^>]*)>([^<]*)/g), ([, attributes, text]) => `${text}: ${attributes.replace(/class="[^"]*" ?/, "")}`);
+  return Array.from(
+    markup.matchAll(/(?:<span class="vane-chart-xslot" style="([^"]*)">)?<span ([^>]*\bvane-chart-xlabel\b[^>]*)>([^<]*)/g),
+    ([, slot, attributes, text]) => `${text}: ${slot ?? ""} ${attributes.replace(/class="[^"]*" ?/, "")}`,
+  );
 }
 
 /** Changes `String.prototype[name]` while `run` runs. */

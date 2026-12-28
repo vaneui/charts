@@ -71,6 +71,9 @@ export function findLabelProblems(selector: string) {
  */
 export function findStubs(selector: string) {
   const stubs: string[] = [];
+  // Every label is read first, then every probe is put in and measured at once: one layout of the
+  // page for all of them, where a probe put in and taken out per label laid the page out each time.
+  const cut: { el: HTMLElement; text: string; width: number; probe: HTMLSpanElement }[] = [];
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(`${selector} :is(.vane-chart-xlabel, .vane-chart-tick)`))) {
     const s = getComputedStyle(el);
     if (s.display === "none" || el.offsetParent === null) continue;
@@ -79,13 +82,18 @@ export function findStubs(selector: string) {
     const probe = document.createElement("span");
     probe.textContent = text.length > 3 ? `${text.slice(0, 3)}\u2026` : text;
     probe.style.cssText = `font-family: ${s.fontFamily}; font-size: ${s.fontSize}; font-weight: ${s.fontWeight}; letter-spacing: ${s.letterSpacing}; white-space: nowrap; position: absolute; visibility: hidden;`;
-    document.body.append(probe);
+    cut.push({ el, text, width: el.clientWidth, probe });
+  }
+  const probes = document.createElement("div");
+  probes.append(...cut.map((c) => c.probe));
+  document.body.append(probes);
+  for (const { el, text, width, probe } of cut) {
     const least = probe.getBoundingClientRect().width;
-    probe.remove();
-    if (el.clientWidth < least - 0.5) {
-      stubs.push(`${el.closest("[data-testid]")?.getAttribute("data-testid")}: "${text}" cut to ${el.clientWidth}px, ${Math.ceil(least)}px needed for its first letters`);
+    if (width < least - 0.5) {
+      stubs.push(`${el.closest("[data-testid]")?.getAttribute("data-testid")}: "${text}" cut to ${width}px, ${Math.ceil(least)}px needed for its first letters`);
     }
   }
+  probes.remove();
   return stubs;
 }
 

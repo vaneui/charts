@@ -42,6 +42,41 @@ describe("server rendering", () => {
     expect(a).toBe(b);
   });
 
+  it("writes the same axis labels and plans on every render, whatever Math.random and the clock say", () => {
+    // The browser hydrates the server's labels and the widths at which they change: a label planned
+    // differently on the client would be a hydration mismatch, and a different plan per request a
+    // page that changes its labels on every load.
+    const month = Array.from({ length: 30 }, (_, i) => ({ day: `Dec ${i + 1}`, orders: 40 + ((i * 17) % 23) }));
+    const many = Array.from({ length: 200 }, (_, i) => ({ point: `Day ${i + 1}`, load: 50 + (i % 7) }));
+    const hourly = Array.from({ length: 72 }, (_, i) => ({ time: new Date(Date.UTC(2026, 11, 1, i)), requests: 300 + ((i * 53) % 170) }));
+    const names = ["Enterprise annual plan", "Business monthly plan", "Professional with add-ons"].map((plan, i) => ({ plan, revenue: [48100, 32400, 17800][i] }));
+    const columns = Array.from({ length: 24 }, (_, h) => ({ key: `${h}`, label: `${h}:00` }));
+    const cells: Record<string, string | number>[] = [{ row: "A", ...Object.fromEntries(columns.map((c, i) => [c.key, i])) }];
+    const charts = [
+      <BarChart key="bar" data={month} x="day" />,
+      <AreaChart key="area" data={many} x="point" />,
+      <LineChart key="time" data={hourly} x="time" />,
+      <BarChart key="names" data={names} x="plan" lg />,
+      <Heatmap key="heatmap" data={cells} y="row" columns={columns} />,
+    ];
+    const plans = (html: string) => html.match(/--vane-chart-w\d+:[^;"]*/g) ?? [];
+    for (const chart of charts) {
+      const first = renderToString(chart);
+      expect(plans(first).length).toBeGreaterThan(0);
+      expect(renderToString(chart)).toBe(first);
+      const random = jest.spyOn(Math, "random").mockReturnValue(0.987654);
+      const now = jest.spyOn(Date, "now").mockReturnValue(Date.UTC(2031, 5, 15, 12));
+      try {
+        const other = renderToString(chart);
+        expect(plans(other)).toEqual(plans(first));
+        expect(other).toBe(first);
+      } finally {
+        random.mockRestore();
+        now.mockRestore();
+      }
+    }
+  });
+
   it("writes dates in UTC by default, whatever the server's time zone", () => {
     const daily = [0, 1, 2].map((d) => ({ day: new Date(Date.UTC(2026, 2, 1 + d)), n: d }));
     const html = renderToString(<BarChart data={daily} x="day" />);

@@ -398,6 +398,17 @@ const stepsLong = ["Visited the pricing page", "Started a free trial", "Invited 
 );
 const partsLong = longNames.slice(0, 4).map((label, i) => ({ label, value: [48, 26, 16, 10][i] }));
 const citiesLong = cities.map((c) => ({ ...c, region: `${c.region} metropolitan areas` }));
+// 30 and 200 categories named with 26 to 29 characters each, under the plot and beside it.
+const longBases = ["Enterprise annual billing", "Business monthly invoices", "Professional seats add-on", "Starter plan, small teams", "Education and nonprofits", "Legacy grandfathered tier"];
+const longCategory = (i: number) => `${longBases[i % longBases.length]} ${i + 1}`;
+const long30 = Array.from({ length: 30 }, (_, i) => ({ name: longCategory(i), orders: 40 + ((i * 17) % 23), returns: 5 + ((i * 7) % 9) }));
+const long200 = Array.from({ length: 200 }, (_, i) => ({ name: longCategory(i), load: 50 + Math.round(30 * Math.sin(i / 9)) + (i % 7) }));
+const long30Columns = long30.map((d, i) => ({ key: `c${i}`, label: d.name }));
+const long30Rows = ["North America and Canada", "Europe, Middle East and Africa"].map((region, r) => {
+  const row: Record<string, string | number> = { region };
+  for (const [i, { key }] of long30Columns.entries()) row[key] = ((i * 7 + r * 13) % 40) + 5;
+  return row;
+});
 
 /** Stress content: each chart with labels, at the card's width and at a phone's in the phone pass. */
 function Stress() {
@@ -424,6 +435,12 @@ function Stress() {
         <DonutChart data-testid="stress-donut" data={partsLong} />
         <SegmentedBar data-testid="stress-split" data={partsLong} />
         <BarList data-testid="stress-list" data={plansLong.map((d) => ({ label: d.plan, value: d.revenue }))} />
+      </Fixture>
+      <Fixture id="stress-long">
+        <BarChart data-testid="stress-long-bar" data={long30} x="name" />
+        <LineChart data-testid="stress-long-line" data={long200} x="name" />
+        <Heatmap data-testid="stress-long-heatmap" data={long30Rows} y="region" columns={long30Columns} />
+        <BarChart data-testid="stress-long-horizontal" data={long30} x="name" horizontal />
       </Fixture>
     </>
   );

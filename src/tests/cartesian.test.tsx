@@ -2,6 +2,7 @@ import { createRef } from "react";
 import { render, screen, within } from "@testing-library/react";
 import { AreaChart, BarChart, LineChart } from "../index";
 import { profit, revenue, visits } from "./data";
+import { fewerWhenWider, readAxis, shownAt } from "./xAxis";
 
 const plot = (container: HTMLElement) => container.querySelector(".vane-chart-plot") as HTMLElement;
 const lines = (container: HTMLElement) => Array.from(container.querySelectorAll("path.vane-chart-line"));
@@ -100,18 +101,21 @@ describe("LineChart", () => {
   it("hides category labels evenly on narrow plots, more on narrower ones, and keeps the first", () => {
     // twelve short names, M11 among them, fit a wide plot side by side: it shows each
     const data = Array.from({ length: 12 }, (_, i) => ({ m: `M${i}`, v: i }));
+    const names = data.map((d) => d.m);
     const { container } = render(<LineChart data={data} x="m" />);
-    const labels = Array.from(container.querySelectorAll(".vane-chart-xlabel"));
-    expect(labels.map((l) => l.textContent)).toEqual(data.map((d) => d.m));
-    const thin = labels.map((l) => l.getAttribute("data-thin"));
-    // shown below 480px: no thin or thin 4; below 220px: no thin
-    const mid = thin.flatMap((t, i) => (t !== "2" ? [i] : []));
-    const narrow = thin.flatMap((t, i) => (t === null ? [i] : []));
+    const axis = readAxis(container);
+    expect(axis.problems).toEqual([]);
+    const at = (width: number) => shownAt(axis, width).map((p) => names.indexOf(p.slot.text));
+    expect(at(600)).toEqual(names.map((_, i) => i));
+    const mid = at(300);
+    const narrow = at(150);
     expect(mid[0]).toBe(0);
     expect(narrow[0]).toBe(0);
     expect(mid.length).toBeLessThan(12);
     expect(narrow.length).toBeLessThan(mid.length);
     for (const shown of [mid, narrow]) for (let i = 2; i < shown.length; i++) expect(shown[i] - shown[i - 1]).toBe(shown[1] - shown[0]);
+    // and at no width does a narrower plot show more
+    expect(fewerWhenWider(axis)).toEqual([]);
   });
 
   it("passes HTML attributes and the ref to the figure", () => {
