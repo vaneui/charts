@@ -118,6 +118,44 @@ const contracts = [
 const years = Array.from({ length: 14 }, (_, i) => ({ year: String(2013 + i), revenue: 20 + i * 3 }));
 const weekdays = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"].map((day, i) => ({ day, visits: [120, 180, 150, 210, 190, 90, 70][i] }));
 
+// Category names that fit a wide plot whole, as many as the plot has room for: full weekday names,
+// years in tabular digits, month names in lower case and in capitals, weekdays in capitals, in
+// Japanese and abbreviated. Each set is drawn at several card widths by e2e/label-fit.spec.ts, which
+// checks that the chart shows as many of them as fit, not fewer.
+const fitData = (names: readonly string[], key: string) => names.map((name, i) => ({ [key]: name, value: 20 + ((i * 7) % 11) }));
+const fullDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const capsDays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+const shortDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const japaneseDays = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"];
+const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const yearColumns = years.map(({ year }) => ({ key: year, label: year }));
+const yearRows = ["North", "South", "East"].map((region, r) => {
+  const row: Record<string, string | number> = { region };
+  for (const { key } of yearColumns) row[key] = ((Number(key) * 3 + r * 5) % 13) + 2;
+  return row;
+});
+
+// Category names in other scripts, each with letters wider or narrower than Latin ones: Cyrillic in
+// lower case and in capitals (Ш, Ж, Щ and М are wider than most capitals), Greek, Arabic (joined
+// letters), Chinese and Korean (a full em each) and Devanagari (vowel signs that take room of their
+// own, and ones that do not). No name is cut, in Inter, in the wider bundled fonts and in whatever
+// font the machine draws the scripts Inter lacks with (e2e/whole-labels.spec.ts).
+const cyrillicMonths = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+const cyrillicCaps = ["ШАХТЫ", "ЖЕЛЕЗО", "ЩЕБЕНЬ", "МЕДЬ", "НИКЕЛЬ", "ШЕЛК", "ЖЕМЧУГ", "МРАМОР"];
+const greekMonths = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιούν", "Ιούλ", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
+const greekDays = ["ΔΕΥΤΕΡΑ", "ΤΡΙΤΗ", "ΤΕΤΑΡΤΗ", "ΠΕΜΠΤΗ", "ΠΑΡΑΣΚΕΥΗ", "ΣΑΒΒΑΤΟ", "ΚΥΡΙΑΚΗ"];
+const arabicMonths = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const chineseMonths = ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];
+const koreanDays = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"];
+const hindiMonths = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
+
+// Names whose room is close to their width: on a plot just over 220px (bars) and just over 480px
+// (a line) "REFERRER" has room for its width in Inter but not in a font with wider capitals, and
+// "Submitted" not in one with wider lower case letters. In every bundled font each is shown whole or
+// left out (e2e/whole-labels.spec.ts).
+const sources = ["REFERRER", "SEARCH", "SOCIAL", "EMAIL", "DIRECT", "PAID"];
+const states = ["Settled", "Queued", "Muted", "Limited", "Submitted", "Timed out"];
+
 /** A fixed-width card, so the geometry the specs measure does not depend on the viewport. */
 function Fixture({ id, width = 600, children }: { id: string; width?: number; children: ReactNode }) {
   return (
@@ -288,6 +326,31 @@ function Fixtures() {
         <BarChart data-testid="widths-years" data={years} x="year" />
         <BarChart data-testid="widths-caps" data={weekdays} x="day" />
       </Fixture>
+      <Fixture id="label-fit">
+        <BarChart data-testid="fit-days" data={fitData(fullDays, "day")} x="day" />
+        <BarChart data-testid="fit-years" data={years} x="year" />
+        <Heatmap data-testid="fit-years-heatmap" data={yearRows} y="region" columns={yearColumns} />
+        <LineChart data-testid="fit-months" data={fitData(monthNames, "month")} x="month" />
+        <LineChart data-testid="fit-months-caps" data={fitData(monthNames.map((m) => m.toUpperCase()), "month")} x="month" />
+        <BarChart data-testid="fit-caps" data={fitData(capsDays, "day")} x="day" />
+        <BarChart data-testid="fit-japanese" data={fitData(japaneseDays, "day")} x="day" />
+        <BarChart data-testid="fit-short" data={fitData(shortDays, "day")} x="day" />
+      </Fixture>
+      <Fixture id="label-scripts">
+        <BarChart data-testid="script-cyrillic" data={fitData(cyrillicMonths, "month")} x="month" />
+        <BarChart data-testid="script-cyrillic-caps" data={fitData(cyrillicCaps, "metal")} x="metal" />
+        <LineChart data-testid="script-greek" data={fitData(greekMonths, "month")} x="month" />
+        <BarChart data-testid="script-greek-caps" data={fitData(greekDays, "day")} x="day" />
+        <BarChart data-testid="script-arabic" data={fitData(arabicMonths, "month")} x="month" />
+        <BarChart data-testid="script-chinese" data={fitData(chineseMonths, "month")} x="month" />
+        <LineChart data-testid="script-korean" data={fitData(koreanDays, "day")} x="day" />
+        <BarChart data-testid="script-devanagari" data={fitData(hindiMonths, "month")} x="month" />
+      </Fixture>
+      <Fixture id="label-tight">
+        <BarChart data-testid="tight-sources-bar" data={fitData(sources, "source")} x="source" />
+        <LineChart data-testid="tight-sources-line" data={fitData(sources, "source")} x="source" />
+        <LineChart data-testid="tight-states-line" data={fitData(states, "state")} x="state" />
+      </Fixture>
       <Phone />
       <Stress />
       <Clicks />
@@ -388,6 +451,10 @@ export function mount() {
   if (params.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
   if (params.get("dir") === "rtl") document.documentElement.dir = "rtl";
   if (params.get("seed")) document.documentElement.style.setProperty("--seed-accent", params.get("seed"));
+  // The labels in one of the wider bundled fonts (fixtures.css) instead of Inter.
+  const fonts: Record<string, string> = { dejavu: "Fixture DejaVu Sans", liberation: "Fixture Liberation Sans" };
+  const font = fonts[params.get("font") ?? ""];
+  if (font) document.documentElement.style.setProperty("--font-sans", `"${font}", sans-serif`);
   // Every card at one width from the first paint (`auto`: the screen's), so nothing is measured
   // half way through a resize.
   const cards = params.get("cards");

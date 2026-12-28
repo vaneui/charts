@@ -312,3 +312,101 @@ export function findCutLabels({ selector, kind, width }: { selector: string; kin
   }
   return cut;
 }
+
+/**
+ * Category charts that show fewer labels under the plot than fit there. A label fits where its
+ * whole name, measured in the widest of `families` and `spare` times wider still, lies inside the
+ * plot, `gap` px or more from its neighbours: centred on its category (its slot's middle, or its
+ * point), or, for the first and the last category of bars and cells, starting or ending at the
+ * plot's edge when it needs the room, as on a line's first and last points. The chart shows evenly
+ * spaced labels from the first; every denser step (every label, or a smaller stride, without its
+ * last label when that one has too little room) that fits and holds more labels than the chart
+ * shows is reported. Where the chart puts a centred label is checked against the same places, so a
+ * wrong model of the axis fails too. Runs in the page like `findLabelProblems`, on the charts
+ * `categoryCharts` found.
+ */
+export function findTooFewLabels({ charts, families, spare, gap, width }: { charts: CategoryChart[]; families: string[]; spare: number; gap: number; width: string }) {
+  const problems: string[] = [];
+  const px = (v: number) => Math.round(v * 10) / 10;
+  const ordinal = (k: number) => (k === 1 ? "every label" : `every ${k}${k === 2 ? "nd" : k === 3 ? "rd" : "th"}`);
+  const FONT = ["font-size", "font-weight", "font-style", "font-stretch", "font-variant-numeric", "font-variant-caps", "font-variant-ligatures", "font-variant-east-asian",
+    "font-feature-settings", "font-variation-settings", "font-kerning", "font-optical-sizing", "letter-spacing", "word-spacing", "text-transform", "text-rendering"];
+  const host = document.createElement("div");
+  host.style.cssText = "position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; visibility: hidden; pointer-events: none;";
+
+  // every name in every font, measured whole in the labels' own text style, all at once
+  const probes = charts.map((chart) => {
+    const root = document.querySelector(`[data-testid="${chart.id}"]`)!;
+    const style = getComputedStyle(root.querySelector(".vane-chart-xlabel")!);
+    return chart.names.map((name) =>
+      families.map((family) => {
+        const copy = document.createElement("span");
+        copy.textContent = name;
+        for (const prop of FONT) copy.style.setProperty(prop, style.getPropertyValue(prop));
+        copy.style.setProperty("font-family", `"${family}", sans-serif`);
+        copy.style.setProperty("position", "absolute");
+        copy.style.setProperty("white-space", "nowrap");
+        host.append(copy);
+        return copy;
+      }),
+    );
+  });
+  document.body.append(host);
+  const widths = probes.map((names) => names.map((copies) => Math.max(...copies.map((c) => c.getBoundingClientRect().width))));
+  host.remove();
+
+  charts.forEach((chart, c) => {
+    const root = document.querySelector(`[data-testid="${chart.id}"]`)!;
+    const axis = root.querySelector(".vane-chart-x")!.getBoundingClientRect();
+    const plot = axis.width;
+    const n = chart.names.length;
+    const points = chart.kind === "points";
+    const at = (i: number) => (points ? (n > 1 ? (i * plot) / (n - 1) : plot / 2) : ((i + 0.5) * plot) / n);
+    const shown = Array.from(root.querySelectorAll<HTMLElement>(".vane-chart-xlabel")).filter((el) => {
+      for (let e: Element | null = el; e && e !== root; e = e.parentElement) if (getComputedStyle(e).display === "none") return false;
+      return el.getBoundingClientRect().width > 0;
+    });
+    const indexes = shown.map((el) => chart.names.indexOf(el.textContent ?? ""));
+
+    // the model of the axis: a label away from the plot's edges is centred on its category
+    shown.forEach((el, j) => {
+      const r = el.getBoundingClientRect();
+      const left = r.left - axis.left;
+      const right = r.right - axis.left;
+      if (left <= 0.5 || right >= plot - 0.5) return;
+      const middle = (left + right) / 2;
+      if (Math.abs(middle - at(indexes[j])) > 1.5) {
+        problems.push(`${chart.id} with ${width}: "${el.textContent}" is centred at ${px(middle)}px, not on its category at ${px(at(indexes[j]))}px of the ${px(plot)}px axis`);
+      }
+    });
+
+    const boxOf = (i: number): [number, number] => {
+      const w = widths[c][i] * spare;
+      if (points && n > 1 && i === 0) return [0, w];
+      if (points && n > 1 && i === n - 1) return [plot - w, plot];
+      let from = at(i) - w / 2;
+      let to = at(i) + w / 2;
+      if (!points && i === 0 && from < 0) [from, to] = [0, w];
+      if (!points && i === n - 1 && to > plot) [from, to] = [plot - w, plot];
+      return [from, to];
+    };
+    const fit = (list: number[]) =>
+      list.every((i, j) => {
+        const [from, to] = boxOf(i);
+        return from >= -0.5 && to <= plot + 0.5 && (j === 0 || from - boxOf(list[j - 1])[1] >= gap);
+      });
+    const stride = indexes.length > 1 ? indexes[1] - indexes[0] : n;
+    for (let step = 1; step < stride; step++) {
+      const every: number[] = [];
+      for (let i = 0; i < n; i += step) every.push(i);
+      const fitting = fit(every) ? every : every.length > 1 && fit(every.slice(0, -1)) ? every.slice(0, -1) : null;
+      if (!fitting || fitting.length <= shown.length) continue;
+      problems.push(
+        `${chart.id} with ${width}: the ${px(plot)}px axis shows ${shown.length} of ${n} labels (${shown.map((el) => el.textContent).join(", ")}), ` +
+          `but ${ordinal(step)} fits, ${fitting.length} (${fitting.map((i) => chart.names[i]).join(", ")}), each ${Math.round((spare - 1) * 100)}% wider than in the widest font and ${gap}px apart`,
+      );
+      break;
+    }
+  });
+  return problems;
+}

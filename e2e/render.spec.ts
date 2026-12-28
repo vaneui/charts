@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Locator } from "@playwright/test";
 import { box, chart, css, elementPixels, expect, pixels, rgbOf, test } from "./base";
 import { distance, VISIONS } from "./color-vision";
@@ -163,6 +164,54 @@ test.describe("colours", () => {
       expect(alike).toEqual([]);
     });
   }
+
+  // Two slots that are neither among the first four nor neighbours meet only in a chart of five or
+  // more series, and some of them read alike for colour-blind readers. Whoever picks a palette for
+  // such a chart needs to know which: the CHANGELOG (for the release that made them alike) or the
+  // README names each such pair of the light palette, with the vision it reads alike under. A palette
+  // change on a light card made slots 2 and 8 and slots 3 and 6 read alike under tritanopia and slots
+  // 4 and 8 under protanopia and deuteranopia, and the CHANGELOG said only that the first four and
+  // the neighbours read apart. Checked by the pair, not by its distance, so a palette change needs
+  // only the words to follow it.
+  test("the light slots that read alike for colour-blind readers are named in the CHANGELOG or the README", async ({ page, open }) => {
+    await open();
+    const slots = await chart(page, "line").evaluate((root) => {
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      return [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+        const probe = document.createElement("span");
+        probe.style.color = `var(--chart-${n})`;
+        root.append(probe);
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = getComputedStyle(probe).color;
+        ctx.fillRect(0, 0, 1, 1);
+        probe.remove();
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      });
+    });
+    const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+    const unreleased = changelog.slice(changelog.indexOf("## Unreleased"), changelog.indexOf("\n## ", changelog.indexOf("## Unreleased") + 1));
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    // a CHANGELOG entry or a README paragraph, on one line
+    const passages = [...unreleased.split(/\n(?=- )/), ...readme.split(/\n\s*\n/)].map((text) => text.replace(/\s+/g, " "));
+    const VISION_WORDS: Record<(typeof VISIONS)[number], RegExp> = {
+      typical: /\btypical vision\b/i,
+      protanopia: /\bprotanop/i,
+      deuteranopia: /\bdeuteranop/i,
+      tritanopia: /\btritanop/i,
+    };
+    const unnamed: string[] = [];
+    for (let a = 0; a < 8; a++)
+      for (let b = a + 1; b < 8; b++)
+        for (const vision of VISIONS) {
+          const d = distance(slots[a], slots[b], vision);
+          if (d >= APART) continue;
+          const pair = new RegExp(`\\b(?:${a + 1}\\s*(?:and|&|/)\\s*${b + 1}|${b + 1}\\s*(?:and|&|/)\\s*${a + 1})\\b`);
+          if (!passages.some((text) => /\blight\b/i.test(text) && VISION_WORDS[vision].test(text) && pair.test(text))) {
+            unnamed.push(`${vision}: slots ${a + 1} and ${b + 1}, ${d.toFixed(1)} apart in light`);
+          }
+        }
+    expect(unnamed).toEqual([]);
+  });
 
   // The checks above read the tokens, so a mark could still draw a colour other than its slot's (a
   // series that reads the wrong slot, a rule that paints one kind of mark, a colour written out), and
