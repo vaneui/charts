@@ -36,10 +36,25 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   out the narrowest plot that holds each set of labels evenly spaced from the first, and the
   stylesheet shows the set with the most labels the plot's width holds: of 30 daily bars named
   `Dec 1` to `Dec 30`, a plot 1400px wide names each and one 700px wide every other one, where
-  both named every 4th. The markup holds up to 40 labels, each in a `vane-chart-xslot` span with
-  its place and rooms, and the axis carries the widths at which the set changes (`--vane-chart-w1`
-  to `--vane-chart-w16`), in place of `data-thin`, `--vane-chart-at` and the `-2` and `-4`
-  variables of each step (the value labels of a scatter chart keep `data-thin`). An axis of more
+  both named every 4th. The markup of these labels changed: the categories of a line, area, bar or
+  combo chart, the columns of a heatmap and the dates of a time axis. It holds up to 40 labels, and
+  each `vane-chart-xlabel` now sits in a `vane-chart-xslot` span, which carries its point
+  (`--vane-chart-pos`, a number in percent of the axis) and how its room changes from each set to
+  the next sparser one (`--vane-chart-d1` up to `--vane-chart-d16`). The stylesheet works out its
+  room on the slot (`--vane-chart-room`), and `--vane-chart-reach` and `--vane-chart-cap` on the
+  first and the last label; the label itself has no `style`. The axis (`vane-chart-x`) carries the
+  narrowest plot each set but the sparsest shows on (`--vane-chart-w1` up to `--vane-chart-w15`).
+  `data-edge` now marks the label of the first category `start`, of the last one `end` and of an
+  only one `both` (of a time axis, the first and the last date), also where it stays centred on its
+  point; where the markup leaves out the last category or date, no label has `end`. Before, each
+  label sat straight in the axis with its place and room in its own `style` (`--vane-chart-at` and
+  `--vane-chart-room`, and below 480px and 220px `--vane-chart-at-2`, `--vane-chart-room-2`,
+  `--vane-chart-at-4` and `--vane-chart-room-4`), `data-thin` (`2` or `4`) hid it below 480px or
+  220px, `data-edge` (`start` or `end`) marked a label that started or ended at its place under a
+  wide plot instead of being centred on it, and `data-edge-2` and `data-edge-4` (`start`, `centre`
+  or `end`) gave its alignment below 480px and 220px. The value labels of a scatter chart and of
+  horizontal bars keep their markup: `--vane-chart-at`, `data-edge` at the ends of the axis and, on
+  a scatter chart, `data-thin` and `data-value`. An axis of more
   than 40 categories names every k-th category from the first, for the smallest k that names 40 or
   fewer, and leaves out the last one when it would be the 41st (of 41 days every one but the last,
   of 81 every 2nd but the last, of 200 every 5th), the same on every render. A plot shows all of
@@ -51,23 +66,27 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   label may end in an ellipsis. A character none of the three has counts as 1em (a Chinese or
   Arabic letter) or 1.25em and more (an emoji, an arrow or another symbol), and one that draws
   nothing (a combining accent, a joiner) as nothing, the same on the server and in the browser.
-- The entries whose charts fit category labels under the plot carry the tables of letter widths
-  the labels get their room from, about 4.7KB each, minified and gzipped with react and
-  `@vaneui/ui` left out (`npm run size`): the main entry grew from 19.1 to 23.9KB, `./line` and
-  `./area` from 10.1 to 14.8KB, `./bar` from 10.2 to 15.0KB, `./combo` from 10.3 to 15.1KB and
-  `./heatmap` from 6.0 to 10.7KB. The other entries, `./scatter` among them, carry none of it and
-  keep their size.
+- The entries whose charts fit category labels under the plot carry the tables of letter widths the
+  labels get their room from and the code that plans the labels with them, 4.7 to 4.8KB more each,
+  minified and gzipped with react and `@vaneui/ui` left out (`npm run size`): the main entry grew
+  from 19.1 to 23.9KB, `./line` and `./area` from 10.1 to 14.8KB, `./bar` from 10.2 to 15.0KB,
+  `./combo` from 10.3 to 15.1KB and `./heatmap` from 6.0 to 10.7KB. `./funnel` and `./scatter`
+  carry neither; they grew through the frame the x/y charts share, whose axis markup changed:
+  `./funnel` grew from 4.7 to 4.8KB (81 bytes) and `./scatter` by 73 bytes, which leaves it at
+  6.8KB. The stylesheet (`./css`) grew from 5.0 to 5.3KB. `./donut`, `./bar-list`, `./gauge`,
+  `./segmented-bar`, `./sparkline` and `./status-tracker` keep their size.
 
 ### Fixed
 
 - An axis label that fits its room is no longer cut short. The column of labels beside the plot
   (the values, and the row names of horizontal bars and a heatmap) holds the widest label, not the
   one with the most letters: `Wed` was cut to `W…` beside `Mon`, `500K` beside `1.5M`, and `Max`,
-  `Will` and `Mo` beside `Jill`. The labels under the plot get room by the width of their letters
-  rather than their count, so wide ones (tabular digits, capitals) no longer end in an ellipsis
-  where narrow ones of as many letters would fit: 14 years on a 560px card and `WEDNESDAY` on a
-  600px one were cut by a pixel or two. A name of 10 characters or fewer is shown whole or left
-  out at that width.
+  `Will` and `Mo` beside `Jill`. Its hidden `vane-chart-sizer` now holds a copy of every label, one
+  to a line, where it held the one with the most letters. The labels under the plot get room by the
+  width of their letters rather than their count, so wide ones (tabular digits, capitals) no longer
+  end in an ellipsis where narrow ones of as many letters would fit: 14 years on a 560px card and
+  `WEDNESDAY` on a 600px one were cut by a pixel or two. A name of 10 characters or fewer is shown
+  whole or left out at that width.
 - The README said `--chart-muted` could be set on a wrapper around a chart, which changed
   nothing: every chart declares it on its own root. It now says to set it on the chart itself (in
   its `style`, or in a rule for a `className` given to it).
