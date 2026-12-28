@@ -226,6 +226,11 @@ export function findLoneLabelProblems(root: Element, { mark, width }: { mark: nu
   const drawn = right - left;
   const problems: string[] = [];
   if (left < -0.5 || right > plot.width + 0.5) problems.push(`${at}: "${name}" spans ${px(left)} to ${px(right)}px, past the ends of the ${px(plot.width)}px plot`);
+  // the label's box, past its text too: a box that runs past the plot takes room beside the chart,
+  // where a phone's page then scrolls sideways
+  const from = box.left - plot.left;
+  const to = box.right - plot.left;
+  if (from < -0.5 || to > plot.width + 0.5) problems.push(`${at}: the box of "${name}" reaches ${px(from)} to ${px(to)}px, past the ends of the ${px(plot.width)}px plot`);
   if (full <= plot.width + 0.5) {
     if (cut) problems.push(`${at}: "${name}" is cut to ${px(drawn)}px of its ${px(full)}px, and the ${px(plot.width)}px plot holds it whole`);
   } else {

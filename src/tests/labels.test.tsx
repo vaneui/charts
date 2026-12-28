@@ -2,8 +2,28 @@ import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { AreaChart, BarChart, ComboChart, Heatmap, LineChart } from "../index";
 import { GEOMETRY, timeAxis } from "../core";
+import { CHARTS_CSS, compileMath, cssRules } from "./stylesheet";
 import type { Axis, Tick } from "./xAxis";
-import { MOST_NAMED, crowding, fewerWhenWider, fitsWhole, loneAt, mostThatFit, offCategoryAt, offTimeAt, ownPlace, promisedSets, readAxis, shownAt, unevenAt, widthOf, widthsOf } from "./xAxis";
+import {
+  MOST_NAMED,
+  crowding,
+  fewerWhenWider,
+  firstAloneAt,
+  fitsWhole,
+  labelRules,
+  loneAt,
+  mostThatFit,
+  offCategoryAt,
+  offTimeAt,
+  ownPlace,
+  promisedSets,
+  readAxis,
+  readLabelRules,
+  shownAt,
+  unevenAt,
+  widthOf,
+  widthsOf,
+} from "./xAxis";
 
 // Category labels are fitted to the plot without measuring it: the server works out which labels
 // a plot of each width has room for, and the stylesheet shows them from the plot's own width. These
@@ -33,13 +53,14 @@ const axisOf = (chart: ReactElement) => readAxis(render(chart).container);
 const textsAt = (axis: Axis, width: number) => shownAt(axis, width).map((p) => p.slot.text);
 
 /**
- * The ticks of a time axis over `times`, as LineChart lays them out at `size`: along the span of the
- * times, and a lone time in the middle of the plot, where the chart draws its one point.
+ * The ticks of a time axis over `times`, as LineChart lays them out at `size` in `timeZone`: along
+ * the span of the times, and a lone time in the middle of the plot, where the chart draws its one
+ * point.
  */
-function ticksOf(times: readonly number[], size: keyof typeof GEOMETRY = "md"): Tick[] {
+function ticksOf(times: readonly number[], size: keyof typeof GEOMETRY = "md", timeZone = "UTC"): Tick[] {
   const t0 = times[0];
   const span = times[times.length - 1] - t0;
-  return timeAxis(times, GEOMETRY[size].ticks + 1).ticks.map((t) => ({ text: t.text, at: span > 0 ? ((t.time - t0) / span) * 100 : 50 }));
+  return timeAxis(times, GEOMETRY[size].ticks + 1, "en-US", timeZone).ticks.map((t) => ({ text: t.text, at: span > 0 ? ((t.time - t0) / span) * 100 : 50 }));
 }
 
 type Kind = "slots" | "points";
@@ -548,6 +569,170 @@ describe("a chart that names one thing", () => {
     expect(own).toBeGreaterThan(300);
     expect(own).toBeLessThan(480);
     expect(few(widthsOf(axis).flatMap((w) => loneAt(axis, name, 50, w)))).toEqual([]);
+  });
+});
+
+// A time axis whose span starts just after a round time can put its first time past the middle of
+// the plot, where months are not all as long or a clock goes back: daily data from January 2 to
+// March 1 names Feb 1 at 52% of the plot and Mar 1 at its end, and data from 1:30:30 AM to 2:30 AM on
+// the night New York's clocks go back names 2:00 AM at 75% (an hour and a half after the start, as
+// the clock runs 1:30 AM twice, and half an hour before 2:30 AM at the end). A plot too narrow for
+// both labels shows the first alone: under the xs chart of those months a plot narrower than about
+// 79px, under the night's charts one narrower than about 313px (362px at lg), as wide as a phone's
+// plot. The first label then stays inside the plot, over its own point: centred on it, since the
+// plot's end belongs to the last label, and whole wherever the plot holds it so. A first label alone
+// could be as wide as the plot, centred on its point, so its box ran past the plot's end by as much
+// as its point lies past the middle (Feb 1's by 2% of every plot it showed alone on, 2:00 AM's by a
+// quarter of the plot, which made a phone's page scroll sideways), and text wider than twice its
+// point's distance to the end ran past the end.
+const winter = Array.from({ length: 59 }, (_, i) => Date.UTC(2026, 0, 2 + i));
+const lastBeforeMiddle = Array.from({ length: 61 * 24 }, (_, i) => Date.UTC(2026, 8, 1, i));
+const nightClocksGoBack = [Date.UTC(2026, 10, 1, 5, 30, 30), ...Array.from({ length: 24 }, (_, i) => Date.UTC(2026, 10, 1, 5, 35 + i * 5))];
+const firstPastMiddle = (
+  [
+    ["daily from January 2 to March 1, xs", winter, "UTC", "xs"],
+    ["from 1:30:30 AM to 2:30 AM the night New York's clocks go back, xs", nightClocksGoBack, "America/New_York", "xs"],
+    ["from 1:30:30 AM to 2:30 AM the night New York's clocks go back", nightClocksGoBack, "America/New_York", "md"],
+    ["from 1:30:30 AM to 2:30 AM the night New York's clocks go back, lg", nightClocksGoBack, "America/New_York", "lg"],
+  ] as const
+).flatMap(([what, times, timeZone, size]) =>
+  (
+    [
+      ["LineChart", (data: { t: Date; v: number }[]) => <LineChart data={data} x="t" dots timeZone={timeZone} {...{ [size]: true }} />],
+      ["AreaChart", (data: { t: Date; v: number }[]) => <AreaChart data={data} x="t" dots timeZone={timeZone} {...{ [size]: true }} />],
+    ] as const
+  ).map(([kind, make]) => [`${kind} ${what}`, times, timeZone, size, make(times.map((t, i) => ({ t: new Date(t), v: 10 + ((i * 7) % 5) })))] as const),
+);
+
+describe("a time axis whose first time is past the middle of the plot", () => {
+  it.each(firstPastMiddle)("%s: the first label, shown alone under a narrow plot, stays inside the plot over its own point", (_, times, timeZone, size, chart) => {
+    const axis = timeAxis(times, GEOMETRY[size].ticks + 1, "en-US", timeZone);
+    const ticks = ticksOf(times, size, timeZone);
+    // the premise: more than one round time, the first past the middle, at a point of the data
+    expect(axis.ticks.length).toBeGreaterThan(1);
+    expect(ticks[0].at).toBeGreaterThan(50);
+    const index = times.indexOf(axis.ticks[0].time);
+    expect(index).not.toBe(-1);
+    const { container } = render(chart);
+    const at = dotsOf(container)[index];
+    expect(at).toBeCloseTo(ticks[0].at, 3);
+    const read = readAxis(container);
+    expect(read.problems).toEqual([]);
+    const name = axis.ticks[0].text;
+    // the plots too narrow for any other set of labels, from 8px up: the first label alone names them
+    const alone = Math.min(...read.thresholds.values());
+    const narrow = widthsOf(read, 8, alone).filter((w) => w <= alone);
+    expect(narrow.length).toBeGreaterThan(20);
+    // from the narrowest plot that holds the first label whole, centred on its point, every label
+    // shown keeps its name whole, inside the plot and clear of the others
+    const holds = widthOf(name, read.slots[0].px) / (2 * (1 - at / 100));
+    expect(holds).toBeLessThan(alone);
+    expect({
+      "alone, inside the plot over its own point": few(narrow.flatMap((w) => firstAloneAt(read, name, at, w))),
+      "at its own time": few(widthsOf(read, 8).flatMap((w) => offTimeAt(read, ticks, w))),
+      "inside the plot, whole and clear of the others": few(crowding(read, widthsOf(read, holds))),
+      "no more labels on a narrower plot": few(fewerWhenWider(read, widthsOf(read, 8))),
+    }).toEqual({
+      "alone, inside the plot over its own point": [],
+      "at its own time": [],
+      "inside the plot, whole and clear of the others": [],
+      "no more labels on a narrower plot": [],
+    });
+  });
+
+  // The other end of the same mistake: the last of several times before the middle of the plot, as
+  // hourly data from September 1 to the last hour of October 31 puts Oct 1 at 49%. The label is
+  // marked by the plot's end, as the last, and never shown alone, so its room stays the room beside
+  // the first label: it stays inside the plot, over its own point.
+  it.each(
+    (
+      [
+        ["LineChart", (data: { t: Date; v: number }[]) => <LineChart data={data} x="t" dots xs />],
+        ["AreaChart", (data: { t: Date; v: number }[]) => <AreaChart data={data} x="t" dots xs />],
+      ] as const
+    ).map(([kind, make]) => [kind, make(lastBeforeMiddle.map((t, i) => ({ t: new Date(t), v: 10 + ((i * 7) % 5) })))] as const),
+  )("%s hourly from September 1 to the end of October 31, xs: the last label, before the middle, stays inside the plot over its own point", (_, chart) => {
+    const axis = timeAxis(lastBeforeMiddle, GEOMETRY.xs.ticks + 1);
+    const ticks = ticksOf(lastBeforeMiddle, "xs");
+    expect(axis.ticks.length).toBeGreaterThan(1);
+    expect(ticks[ticks.length - 1].at).toBeLessThan(50);
+    const index = lastBeforeMiddle.indexOf(axis.ticks[axis.ticks.length - 1].time);
+    expect(index).not.toBe(-1);
+    const { container } = render(chart);
+    expect(dotsOf(container)[index]).toBeCloseTo(ticks[ticks.length - 1].at, 3);
+    const read = readAxis(container);
+    expect(read.problems).toEqual([]);
+    const holds = widthOf(axis.ticks[0].text, read.slots[0].px) + 1;
+    expect({
+      "at its own time": few(widthsOf(read, 8).flatMap((w) => offTimeAt(read, ticks, w))),
+      "inside the plot, whole and clear of the others": few(crowding(read, widthsOf(read, holds))),
+      "no more labels on a narrower plot": few(fewerWhenWider(read, widthsOf(read, 8))),
+    }).toEqual({ "at its own time": [], "inside the plot, whole and clear of the others": [], "no more labels on a narrower plot": [] });
+  });
+
+  it("the night's axis of the e2e fixture names 2:00 AM alone, at 75% of the plot, on a phone's plot and 2:30 AM beside it on a 600px card's", () => {
+    // `lone-first` in e2e/fixtures/fixtures.tsx: on a 320px or 375px phone the plot is 207 to 262px
+    // wide, on a 300px card 219px, and on a 600px card 519px
+    const read = readAxis(render(<LineChart data={nightClocksGoBack.map((t, i) => ({ t: new Date(t), v: 300 + ((i * 53) % 170) }))} x="t" timeZone="America/New_York" />).container);
+    expect(read.slots[0].pos).toBeCloseTo(74.9, 1);
+    for (const w of [207, 219, 262]) expect(textsAt(read, w)).toEqual(["2:00 AM"]);
+    expect(textsAt(read, 519)).toEqual(["2:00 AM", "2:30 AM"]);
+  });
+});
+
+// The checks above lay the labels out by the stylesheet's own rules (`labelRules` in xAxis.ts), read
+// from src/charts.css, so a change to those rules reaches them; a rule they cannot read fails them,
+// rather than leaving them to lay the labels out by rules the stylesheet no longer has.
+describe("the layout the label checks read from the stylesheet", () => {
+  it("reads a rule for every data-edge the charts write", () => {
+    const { edges } = labelRules();
+    const written = new Set<string>();
+    const lateTick = every30s(330, 11);
+    for (const chart of [...charts.map((c) => c[1]), <BarChart data={[{ c: "Q1", v: 1 }]} x="c" />, <LineChart data={lateTick.map((t) => ({ t: new Date(t), v: 1 }))} x="t" xs />]) {
+      const { container, unmount } = render(chart);
+      for (const label of Array.from(container.querySelectorAll(".vane-chart-xslot > .vane-chart-xlabel[data-edge]"))) written.add(label.getAttribute("data-edge")!);
+      unmount();
+    }
+    expect(written.size).toBeGreaterThan(0);
+    for (const edge of written) expect(edges).toContain(edge);
+  });
+
+  it("works out CSS math as a browser does", () => {
+    const run = (src: string, values: Record<string, number> = {}, basis = 200) =>
+      compileMath(src, Object.fromEntries(Object.keys(values).map((k) => [k, k.endsWith("len") ? "length" : "number"])) as Record<string, "number" | "length">).run(basis, values);
+    expect(run("calc(var(--pos) * 2%)", { "--pos": 25 })).toBe(100);
+    expect(run("1px + 2 * 3px")).toBe(7);
+    expect(run("(1px + 2px) * 3")).toBe(9);
+    expect(run("max(0px, min(var(--len) - 4px, 50%, 100%))", { "--len": 30 })).toBe(26);
+    expect(run("clamp(0%, (100% - var(--w, 0px)) * 1000000, 1%)")).toBe(2);
+    expect(run("clamp(0%, (100% - var(--wlen, 0px)) * 1000000, 1%)", { "--wlen": 300 })).toBe(0);
+    expect(run("calc((100 - var(--pos)) * 1%)", { "--pos": 75 })).toBe(50);
+    expect(run("-50%")).toBe(-100);
+    for (const wrong of ["1px * 2px", "1px + 2", "10em", "2cqw", "var(--nothing)", "round(1px, 2px)", "1px 2px"]) expect(() => run(wrong)).toThrow();
+  });
+
+  it("fails on a rule for the labels it cannot read, rather than laying them out by the rules it can", () => {
+    const start = new Map([["data-edge", "start"]]);
+    const read = (more: string) => {
+      const rules = readLabelRules(cssRules(`${CHARTS_CSS}\n${more}`));
+      rules.placing(start);
+      rules.placing(new Map());
+    };
+    expect(() => read("")).not.toThrow();
+    for (const more of [
+      '.vane-chart-xslot > .vane-chart-xlabel[data-edge="start"] { margin-left: 2px; }',
+      ".vane-chart-xslot > .vane-chart-xlabel { min-width: 2cqw; }",
+      ".vane-chart-xslot > .vane-chart-xlabel { transform: rotate(10deg); }",
+      ".vane-chart-xlabel { white-space: normal; }",
+      "@media (max-width: 600px) { .vane-chart-xslot > .vane-chart-xlabel { left: 0; } }",
+      ".vane-chart-x .vane-chart-xlabel { left: 0; }",
+      ".vane-chart-xslot { padding-left: 2px; }",
+    ]) {
+      expect(() => read(more)).toThrow();
+    }
+    // and lays them out by a rule it can read, wherever the stylesheet puts it
+    const later = readLabelRules(cssRules(`${CHARTS_CSS}\n.vane-chart-xslot > .vane-chart-xlabel[data-edge="start"] { max-width: 10px; min-width: 0; }`));
+    expect(later.placing(start).maxWidth!(200, { "--vane-chart-pos": 75, "--vane-chart-room": 800 })).toBe(10);
   });
 });
 

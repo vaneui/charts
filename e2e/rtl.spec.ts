@@ -97,18 +97,27 @@ const LONE: { id: string; kind: CategoryChart["kind"]; point: number; title: Reg
   { id: "lone-tick-edge", kind: "points", point: 9, title: /12:10:00 AM$/ },
 ];
 
+/**
+ * A time axis whose first time lies past the middle of the plot (`lone-first` in the fixtures):
+ * 2:00 AM, the 19th point, at 75% of the plot, and 2:30 AM at its end, on the night New York's
+ * clocks go back. A phone's plot and a 300px card's are too narrow for both, so the axis shows 2:00
+ * AM alone, and the label holds to what a label of a chart of one thing holds to.
+ */
+const FIRST_ALONE: typeof LONE = [{ id: "lone-first", kind: "points", point: 18, title: /, 2:00:00 AM$/ }];
+const FIRST_ALONE_WIDTHS = LABEL_WIDTHS.filter((w) => w.card === "auto" || parseInt(w.card) <= 300);
+
 // A chart that names one thing writes one label, and the plot is all its own: the label sits over
 // the chart's one bar or point (the point at its time, on a time axis whose span holds one round
 // time), centred on it where it fits, inside the plot, whole while the plot holds it, and cut with
 // an ellipsis and its first letters kept when it is longer. The mark is read from the keyboard
 // (Home, then the right arrow), so the label is held to what the chart draws.
-async function checkLoneLabels(page: Page, { name, viewport, card }: (typeof LABEL_WIDTHS)[number]) {
+async function checkLoneLabels(page: Page, { name, viewport, card }: (typeof LABEL_WIDTHS)[number], charts = LONE) {
   await page.setViewportSize({ width: viewport, height: 900 });
   await page.addStyleTag({ content: `[data-fixture] { width: ${card} !important; }` });
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const problems: string[] = [];
-  for (const { id, kind, point, title } of LONE) {
+  for (const { id, kind, point, title } of charts) {
     const root = chart(page, id);
     const plot = root.locator('[role="application"]');
     await plot.focus();
@@ -236,6 +245,12 @@ for (const dir of ["ltr", "rtl"] as const) {
     for (const width of LABEL_WIDTHS) {
       test(`a chart of one category or one date names it once, over its mark, with ${width.name}`, async ({ page }) => {
         await checkLoneLabels(page, width);
+      });
+    }
+
+    for (const width of FIRST_ALONE_WIDTHS) {
+      test(`a time axis whose first time is past the middle names it alone, over its point and inside the plot, with ${width.name}`, async ({ page }) => {
+        await checkLoneLabels(page, width, FIRST_ALONE);
       });
     }
 

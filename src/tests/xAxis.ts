@@ -1,24 +1,26 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { textEm } from "../cartesian";
+import { CHARTS_CSS, CHARTS_RULES, compileLength } from "./stylesheet";
+import type { CssRule } from "./stylesheet";
 
 // The category and time labels under a plot, read from the markup, and where the stylesheet puts
-// them on a plot of a given width. jsdom has no layout, so this follows the rules of
-// `.vane-chart-xslot` in src/charts.css: the axis carries the width from which each plan of labels
-// shows (`--vane-chart-w1` for the densest; a plan without one shows at every width), and each
-// label's slot carries its point (`--vane-chart-pos`, in percent of the axis) and how its room
-// changes from each plan to the next denser one (`--vane-chart-dK`, in percent of the axis). The
-// stylesheet adds up the changes of the plans whose width the plot is wider than, and a label whose
-// room is above 0.1% shows. A centred label is as wide as its room less the gap, at most; the first
-// and the last category's labels (`data-edge`) may move off their point as far as the plot's edge.
-// The checks below take every label as wide as it may be, so text of any width stays where they
-// say, and read how wide a name is from `textEm`, which src/tests/label-width.test.ts holds to the
-// fonts the labels are drawn in.
+// them on a plot of a given width. jsdom has no layout, so this lays the labels out by the rules of
+// `.vane-chart-xslot` and its labels in src/charts.css, read from the stylesheet itself (see
+// `labelRules`): the axis carries the width from which each plan of labels shows
+// (`--vane-chart-w1` for the densest; a plan without one shows at every width), and each label's
+// slot carries its point (`--vane-chart-pos`, in percent of the axis) and how its room changes from
+// each plan to the next denser one (`--vane-chart-dK`, in percent of the axis). The stylesheet adds
+// up the changes of the plans whose width the plot is wider than (`roomAt`), and the slot, and its
+// label, show while the slot's width is above the width at which its container query hides the
+// label. Where the label sits in its slot and how wide it may be (its `left` or `right`, `min-width`,
+// `max-width`, `transform` and `text-align`, and the custom properties they read) are worked out
+// from the rules that apply to it, by its attributes (`data-edge`), so a change to those rules
+// reaches these checks without a change here; a rule or a value this cannot read throws. The checks
+// below take every label as wide as it may be, so text of any width stays where they say, and read
+// how wide a name is from `textEm`, which src/tests/label-width.test.ts holds to the fonts the
+// labels are drawn in.
 
 /** The space the stylesheet keeps between two labels, in px. */
 export const GAP = 4;
-/** A slot shows its label while the label's room is above this, in percent of the axis. */
-const SHOWN_ABOVE = 0.1;
 /** A name of this many characters or fewer is shown whole or left out; a longer one may end in an ellipsis. */
 const WHOLE_CHARS = 10;
 /** A name cut short keeps at least this many of its first characters. */
@@ -34,7 +36,135 @@ const EPS = 1e-6;
  */
 const PX = 0.03;
 
-const CSS = readFileSync(join(__dirname, "../charts.css"), "utf8");
+const CSS = CHARTS_CSS;
+
+// The rules that place a label in its slot
+
+/** A length of a label's or a slot's box, of what 100% is (in px) and the values it reads from its slot. */
+type Length = (basis: number, values: Readonly<Record<string, number>>) => number;
+
+/** What a slot label's box is made of, by the stylesheet's rules for it: null for `auto` or `none`. */
+interface Placing {
+  left: Length | null;
+  right: Length | null;
+  minWidth: Length | null;
+  maxWidth: Length | null;
+  /** A shift across, read against the label's own width */
+  shift: Length | null;
+  textAlign: string;
+}
+
+/** The custom properties a label reads from its slot: its point, in percent of the axis, and its room, which the plans give it. */
+const FROM_SLOT = { "--vane-chart-pos": "number", "--vane-chart-room": "length" } as const;
+
+/** Properties that move a box or change its width, or its text's. A rule that may apply to a label and sets one the model does not read throws. */
+const GEOMETRY = /^(left|right|inset|width|min-width|max-width|inline-size|min-inline-size|max-inline-size|transform|translate|scale|rotate|margin|padding|text-align|text-indent|position|white-space|overflow|text-overflow|border|box-sizing|letter-spacing|word-spacing|font|display|float|zoom|contain|container|direction|writing-mode)/;
+/** The label's own properties the model works out its box from. */
+const PLACING = new Set(["left", "right", "min-width", "max-width", "transform", "text-align"]);
+/** The label's properties the model takes as given: absolutely placed, on one line, its text cut at its box with an ellipsis. */
+const GIVEN: Record<string, RegExp> = { position: /^absolute$/, "white-space": /^nowrap$/, "overflow-x": /^(clip|hidden)$/, "text-overflow": /^ellipsis$/ };
+
+/** A label selector of the slot labels: its attribute filters, or null when it is no such selector. */
+function slotLabelSelector(selector: string): [string, string | undefined][] | null {
+  const m = /^(?:\.vane-chart-xslot ?> ?)?\.vane-chart-xlabel((?:\[[^\]]+\])*)$/.exec(selector);
+  if (!m) return null;
+  return Array.from(m[1].matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g), (a): [string, string | undefined] => [a[1], a[2]]);
+}
+
+const geometryOf = (rule: CssRule) => rule.declarations.filter((d) => GEOMETRY.test(d.property)).map((d) => `${d.property}: ${d.value}`);
+
+/**
+ * The rules of src/charts.css that place a category or time label in its slot, read once: the
+ * slot's width, the container query that hides a label whose slot is too narrow, and the label's
+ * own rules, which apply by the label's attributes. Throws on a rule that may apply to a slot label
+ * and moves or sizes it in a way this does not read, so the checks never lay labels out by rules
+ * the stylesheet no longer has.
+ */
+export const labelRules = (() => {
+  let read: ReturnType<typeof readLabelRules> | undefined;
+  return () => (read ??= readLabelRules(CHARTS_RULES));
+})();
+
+export function readLabelRules(rules: readonly CssRule[]) {
+  const label: { rule: CssRule; attrs: [string, string | undefined][]; specificity: number }[] = [];
+  let slotWidth: string | undefined;
+  let hideAt: number | undefined;
+  let container: string | undefined;
+  for (const rule of rules) {
+    for (const selector of rule.selectors) {
+      const atRule = rule.within.join(" ");
+      if (selector === ".vane-chart-xslot") {
+        if (atRule) throw new Error(`charts.css: a rule for the slot inside ${atRule}, which the model does not read`);
+        for (const d of rule.declarations) {
+          if (d.property === "width") slotWidth = d.value;
+          else if (d.property === "container") container = d.value;
+          else if (d.property === "left" && d.value !== "0") throw new Error(`charts.css: the slot's left is ${d.value}, and the model puts it at the axis's start`);
+          else if (d.property === "position" && d.value !== "absolute") throw new Error(`charts.css: the slot's position is ${d.value}`);
+          else if (GEOMETRY.test(d.property) && !["left", "position"].includes(d.property)) throw new Error(`charts.css: the slot's ${d.property} (${d.value}) is not read by the model`);
+        }
+        continue;
+      }
+      const attrs = slotLabelSelector(selector);
+      if (attrs) {
+        if (atRule) {
+          // the one at-rule the model reads: the container query that hides a label in a slot too narrow
+          const hide = /^@container vane-chart-label \(max-width: ([\d.]+)px\)$/.exec(atRule);
+          const display = rule.declarations.map((d) => `${d.property}: ${d.value}`).join("; ");
+          if (hide && !attrs.length && display === "display: none") hideAt = parseFloat(hide[1]);
+          else if (!/^@media print\b/.test(atRule) && geometryOf(rule).length) throw new Error(`charts.css: "${selector}" inside ${atRule} sets ${geometryOf(rule).join("; ")}, which the model does not read`);
+          continue;
+        }
+        label.push({ rule, attrs, specificity: 1 + (selector.includes("vane-chart-xslot") ? 1 : 0) + attrs.length });
+        for (const d of rule.declarations) {
+          if (GEOMETRY.test(d.property) && !PLACING.has(d.property) && !(d.property in GIVEN)) throw new Error(`charts.css: "${selector}" sets ${d.property}: ${d.value}, which the model does not read`);
+        }
+        continue;
+      }
+      // a selector the model cannot match to a slot label, which mentions one, must not place it
+      const valueLabel = /^\.vane-chart-x ?> ?\.vane-chart-xlabel(\[[^\]]+\])*$/.test(selector);
+      if (!valueLabel && /vane-chart-x(label|slot)\b/.test(selector) && geometryOf(rule).length && !/^@media print\b/.test(rule.within.join(" "))) {
+        throw new Error(`charts.css: "${selector}" sets ${geometryOf(rule).join("; ")}, and the model cannot tell which labels it applies to`);
+      }
+    }
+  }
+  if (!slotWidth) throw new Error("charts.css: no width for .vane-chart-xslot");
+  if (!container || !/^vane-chart-label \/ inline-size$/.test(container)) throw new Error(`charts.css: the slot is the container "${container}", and the model reads the queries of "vane-chart-label / inline-size"`);
+  if (hideAt === undefined) throw new Error("charts.css: no container query hides a label whose slot is too narrow");
+  const edges = new Set(label.flatMap(({ attrs }) => attrs.filter(([name, value]) => name === "data-edge" && value !== undefined).map(([, value]) => value!)));
+  const cache = new Map<string, Placing>();
+  /** The label's declarations, by the rules that apply to it: the weightier wins, and of two as weighty the later. */
+  const placing = (attributes: ReadonlyMap<string, string>): Placing => {
+    const applies = label.filter(({ attrs }) => attrs.every(([name, value]) => attributes.has(name) && (value === undefined || attributes.get(name) === value)));
+    const key = applies.map(({ rule }) => rule.order).join(",");
+    const known = cache.get(key);
+    if (known) return known;
+    const won = new Map<string, { value: string; weight: [number, number, number] }>();
+    for (const { rule, specificity } of applies) {
+      for (const d of rule.declarations) {
+        const weight: [number, number, number] = [d.important ? 1 : 0, specificity, rule.order];
+        const before = won.get(d.property)?.weight;
+        if (!before || weight[0] > before[0] || (weight[0] === before[0] && (weight[1] > before[1] || (weight[1] === before[1] && weight[2] >= before[2])))) won.set(d.property, { value: d.value, weight });
+      }
+    }
+    const value = (property: string) => won.get(property)?.value ?? "";
+    for (const [property, wanted] of Object.entries(GIVEN)) {
+      if (!wanted.test(value(property))) throw new Error(`charts.css: a slot label's ${property} is "${value(property)}", and the model reads it as ${wanted}`);
+    }
+    const vars = new Map(Array.from(won).flatMap(([property, { value }]) => (property.startsWith("--") ? [[property, value] as [string, string]] : [])));
+    const length = (src: string) => (src === "" || src === "auto" || src === "none" ? null : compileLength(src, FROM_SLOT, vars));
+    const result: Placing = {
+      left: length(value("left")),
+      right: length(value("right")),
+      minWidth: length(value("min-width")),
+      maxWidth: length(value("max-width")),
+      shift: shiftOf(value("transform") || "none", vars),
+      textAlign: value("text-align"),
+    };
+    cache.set(key, result);
+    return result;
+  };
+  return { slotWidth: compileLength(slotWidth, FROM_SLOT), hideAt, edges, placing };
+}
 /** The plans the stylesheet adds up: each K it reads as `--vane-chart-dK` times a step at `--vane-chart-wK`. */
 export const CSS_PLANS = new Set(
   Array.from(CSS.matchAll(/var\(\s*--vane-chart-d(\d+)\b[^)]*\)\s*\*\s*clamp\(\s*0%?\s*,\s*\(\s*100%\s*-\s*var\(\s*--vane-chart-w\1\b/g), (m) => Number(m[1])),
@@ -47,7 +177,10 @@ export interface Slot {
   pos: number;
   /** How its room changes in each plan K from the next sparser one, in percent of the axis */
   changes: Map<number, number>;
-  edge?: "start" | "end" | "both";
+  /** Its `data-edge`: the first or the last label of the axis, or none */
+  edge?: string;
+  /** The label's attributes, by which the stylesheet's rules apply to it */
+  attrs: Map<string, string>;
   /** Its text size, in px */
   px: number;
 }
@@ -100,10 +233,12 @@ export function readAxis(root: ParentNode): Axis {
       changes.set(Number(k[1]), parseFloat(value));
     }
     const edge = label.getAttribute("data-edge") ?? undefined;
-    if (edge !== undefined && edge !== "start" && edge !== "end" && edge !== "both") problems.push(`"${text}" has data-edge="${edge}"`);
+    if (edge !== undefined && !labelRules().edges.has(edge)) problems.push(`"${text}" has data-edge="${edge}", which no rule of the stylesheet places`);
+    if (label.hasAttribute("style")) problems.push(`"${text}" has a style of its own, which the model does not read`);
     const px = TEXT_PX[label.getAttribute("data-size") ?? ""];
     if (!px) problems.push(`"${text}" has no text size of xs or sm`);
-    slots.push({ text, pos: parseFloat(pos), changes, edge: edge as Slot["edge"], px: px ?? 12 });
+    const attrs = new Map(Array.from(label.attributes, (a) => [a.name, a.value] as [string, string]));
+    slots.push({ text, pos: parseFloat(pos), changes, edge, attrs, px: px ?? 12 });
   }
   return { thresholds, slots, problems };
 }
@@ -129,47 +264,59 @@ export interface Placed {
   box(t: number): { left: number; right: number };
 }
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
+/** Reads a `transform` the model can follow: none, or a shift across (`translateX()`, or `translate()` with no shift down). */
+function shiftOf(transform: string, vars: ReadonlyMap<string, string>): Length | null {
+  if (transform === "none") return null;
+  const m = /^translate(X)?\((.*)\)$/.exec(transform);
+  const args = m ? m[2].split(",").map((a) => a.trim()) : [];
+  if (!m || (m[1] ? args.length !== 1 : args.length > 2 || (args.length === 2 && !/^0(px|%)?$/.test(args[1])))) throw new Error(`charts.css: the model cannot follow transform: ${transform}`);
+  return compileLength(args[0], FROM_SLOT, vars);
+}
 
-/** Where the stylesheet puts a label of room `room` (percent) on a plot `width` px wide. */
-function place(slot: Slot, room: number, width: number): Placed {
+/** Each slot's declarations, read once. */
+const placings = new WeakMap<Slot, Placing>();
+
+/**
+ * Where the stylesheet puts a label of room `room` (percent of the axis) on a plot `width` px wide,
+ * or null where its slot hides it: by the label's own rules (`labelRules`), with `--vane-chart-pos`
+ * the slot's and `--vane-chart-room` the room the plans give it.
+ */
+function place(slot: Slot, room: number, width: number): Placed | null {
+  const rules = labelRules();
+  // the slot: its percentages read against the axis
+  const slotWidth = rules.slotWidth(width, { "--vane-chart-pos": slot.pos, "--vane-chart-room": (room * width) / 100 });
+  if (!(slotWidth > rules.hideAt)) return null;
+  // the label: its percentages read against the slot, which it inherits the room from as written
+  let p = placings.get(slot);
+  if (!p) placings.set(slot, (p = rules.placing(slot.attrs)));
+  const values = { "--vane-chart-pos": slot.pos, "--vane-chart-room": (room * slotWidth) / 100 };
+  const least = p.minWidth ? p.minWidth(slotWidth, values) : 0;
+  const most = p.maxWidth ? p.maxWidth(slotWidth, values) : Infinity;
+  const left = p.left ? p.left(slotWidth, values) : null;
+  const right = p.right ? p.right(slotWidth, values) : null;
+  const { shift, textAlign } = p;
   const x = (slot.pos * width) / 100;
-  const r = (room * width) / 100;
-  if (!slot.edge) {
-    // centred on its point, as wide as its room less the gap, and 1px clear of the plot's ends
-    const cap = Math.max(0, Math.min(r - GAP, 2 * x - 2, 2 * (width - x) - 2));
-    const box = (t: number) => {
-      const w = Math.min(t, cap);
-      return { left: x - w / 2, right: x + w / 2 };
-    };
-    return { slot, x, cap, ...box(Infinity), box };
-  }
-  // the first or the last label: a box from its point's mirror image past the plot's edge, at
-  // most as wide as its room less the gap, its text centred in it
-  const after = width - x;
-  const reach = slot.edge === "start" ? 2 * x : slot.edge === "end" ? 2 * after : 2 * Math.min(x, after);
-  const terms = [r - GAP, width];
-  if (slot.edge !== "end") terms.push(x + r / 2 - 2);
-  if (slot.edge !== "start") terms.push(after + r / 2 - 2);
-  const cap = Math.max(0, Math.min(...terms));
-  const least = Math.min(reach, cap);
-  const leftOf = (b: number) =>
-    slot.edge === "start" ? Math.max(0, x - cap / 2) : slot.edge === "end" ? width - Math.max(0, after - cap / 2) - b : clamp(x - cap / 2, 0, width - cap);
   const box = (t: number) => {
-    const b = clamp(t, least, cap);
-    const left = leftOf(b);
-    // text narrower than the box is centred in it; wider text fills it
+    // as wide as its text, within its least and its most width
+    const b = Math.max(least, Math.min(t, most));
+    let start = left !== null ? left : right !== null ? slotWidth - right - b : 0;
+    if (shift) start += shift(b, values);
+    // text narrower than the box sits by the box's text-align; wider text is cut at the box
     const shown = Math.min(t, b);
-    return { left: left + (b - shown) / 2, right: left + (b + shown) / 2 };
+    if (shown < b && textAlign !== "center" && textAlign !== "left" && textAlign !== "right") {
+      throw new Error(`charts.css: a label's box may be wider than its text, and its text-align is "${textAlign}"`);
+    }
+    const offset = textAlign === "center" ? (b - shown) / 2 : textAlign === "right" ? b - shown : 0;
+    return { left: start + offset, right: start + offset + shown };
   };
-  return { slot, x, cap, ...box(Infinity), box };
+  return { slot, x, cap: Math.max(least, most), ...box(Infinity), box };
 }
 
 /** The labels shown on a plot `width` px wide, in order along the axis. */
 export function shownAt(axis: Axis, width: number): Placed[] {
   return axis.slots.flatMap((slot) => {
-    const room = roomAt(axis, slot, width);
-    return room > SHOWN_ABOVE ? [place(slot, room, width)] : [];
+    const placed = place(slot, roomAt(axis, slot, width), width);
+    return placed ? [placed] : [];
   });
 }
 
@@ -430,6 +577,48 @@ export function loneAt(axis: Axis, name: string, at: number, width: number): str
       if (!atEnd || b.left > x + PX || b.right < x - PX) {
         problems.add(`${where}: ${text} spans ${fmt(b.left)} to ${fmt(b.right)}px, too wide to centre on its mark at ${fmt(x)}px and not moved to an end of the plot over it`);
       }
+    }
+  }
+  return [...problems];
+}
+
+/**
+ * What a reader cannot read under a plot too narrow for any label of an axis but its first, which
+ * the axis then shows alone: `name` is that label, and `at` where its mark lies along the axis, in
+ * percent (on a time axis the point at its time, which a span that starts just after a round time
+ * puts past the middle of the plot). The label stays inside the plot and over its mark, centred on
+ * it, or starting at the plot's start (the first label's own end) with its mark under it; the
+ * plot's end belongs to the axis's last label, which this plot leaves out. Its text is whole
+ * wherever the plot holds it centred on its mark, and cut with an ellipsis otherwise, keeping its
+ * first `KEPT_CHARS` letters wherever that room holds them. Text of every width up to twice the
+ * plot's is checked, so a font wider than the estimate is held to the same.
+ */
+export function firstAloneAt(axis: Axis, name: string, at: number, width: number): string[] {
+  const where = `at ${fmt(width)}px`;
+  const shown = shownAt(axis, width);
+  if (shown.length !== 1 || shown[0].slot.text !== name) {
+    return [`${where}: the axis shows ${shown.length} labels (${shown.map((p) => `"${p.slot.text}"`).join(", ")}), where "${name}" alone names the plot`];
+  }
+  const p = shown[0];
+  const x = (at * width) / 100;
+  // the widest text the plot holds centred on the mark
+  const centred = 2 * Math.min(x, width - x);
+  const own = widthOf(name, p.slot.px);
+  const first = widthOf(`${Array.from(name).slice(0, KEPT_CHARS).join("")}\u2026`, p.slot.px);
+  const problems = new Set<string>();
+  for (const t of [0.01, own / 4, own / 2, own, own * 1.25, centred / 2, centred, centred * 1.25, width / 2, width - 1, width, width * 1.5, width * 2]) {
+    const b = p.box(t);
+    const drawn = b.right - b.left;
+    const text = `"${name}" drawn ${fmt(t)}px wide`;
+    if (b.left < -EPS || b.right > width + EPS) problems.add(`${where}: ${text} reaches ${fmt(b.left)} to ${fmt(b.right)}px, past the ends of the plot`);
+    if (b.left > x + PX || b.right < x - PX) problems.add(`${where}: ${text} spans ${fmt(b.left)} to ${fmt(b.right)}px, away from its mark at ${fmt(x)}px`);
+    else if (Math.abs((b.left + b.right) / 2 - x) > PX && b.left > 0.5) {
+      problems.add(`${where}: ${text} spans ${fmt(b.left)} to ${fmt(b.right)}px, neither centred on its mark at ${fmt(x)}px nor at the plot's start`);
+    }
+    if (t <= centred + EPS) {
+      if (drawn < t - PX) problems.add(`${where}: ${text} is cut to ${fmt(drawn)}px, and the plot holds it whole centred on its mark`);
+    } else if (drawn < Math.min(first, centred) - PX) {
+      problems.add(`${where}: ${text} is cut to ${fmt(drawn)}px, less than its first ${KEPT_CHARS} letters and an ellipsis (${fmt(first)}px) or the ${fmt(centred)}px the plot holds centred on its mark`);
     }
   }
   return [...problems];
