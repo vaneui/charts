@@ -25,7 +25,12 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   among the first four nor neighbours, which meet only in a chart of five or more series, read
   alike on a light card: slots 4 and 8 under protanopia and deuteranopia, and slots 2 and 8 and
   slots 3 and 6 under tritanopia (light slots 1 and 7 under protanopia and deuteranopia, 6 and 8
-  under deuteranopia and 2 and 5 under tritanopia read alike before too). The README names them.
+  under deuteranopia and 2 and 5 under tritanopia read alike before too). In dark, the lighter
+  slots 3 and 4 make dark slots 3 and 5 read alike under deuteranopia (slot 3 is `#00bba7`, where
+  it was `#009689`), and dark slots 3 and 6 under tritanopia and 4 and 8 under deuteranopia no
+  longer do (dark slots 1 and 7, 2 and 8 and 6 and 8 under deuteranopia, 2 and 5 and 2 and 8
+  under tritanopia and 2 and 8 under protanopia read alike before too). The README names them, in
+  light and in dark.
 - The labels under a plot follow its width at any width, where they changed in two steps (below
   480px and 220px) and a plot wider than 480px named no more than one 480px wide. The server works
   out the narrowest plot that holds each set of labels evenly spaced from the first, and the
@@ -33,14 +38,25 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   `Dec 1` to `Dec 30`, a plot 1400px wide names each and one 700px wide every other one, where
   both named every 4th. The markup holds up to 40 labels, each in a `vane-chart-xslot` span with
   its place and rooms, and the axis carries the widths at which the set changes (`--vane-chart-w1`
-  and on), in place of `data-thin`, `--vane-chart-at` and the `-2` and `-4` variables of each step
-  (the value labels of a scatter chart and horizontal bars keep `data-thin`). A label's room is
-  worked out from the widths its letters have in Inter, DejaVu Sans and Liberation Sans (Arial's
-  metrics), the widest of the three, so in those fonts a name of 10 characters or fewer is shown
-  whole or left out, never cut. In a font wider than those, a short label may end in an ellipsis.
-  A character none of the three has counts as 1em (a Chinese or Arabic letter) or 1.25em and more
-  (an emoji, an arrow or another symbol), and one that draws nothing (a combining accent, a
-  joiner) as nothing, the same on the server and in the browser.
+  to `--vane-chart-w16`), in place of `data-thin`, `--vane-chart-at` and the `-2` and `-4`
+  variables of each step (the value labels of a scatter chart keep `data-thin`). An axis of more
+  than 40 categories names every k-th category from the first, for the smallest k that names 40 or
+  fewer, and leaves out the last one when it would be the 41st (of 41 days every one but the last,
+  of 81 every 2nd but the last, of 200 every 5th), the same on every render. A plot shows all of
+  those when they fit, and otherwise the most labels it holds among their every 2nd, 3rd and so on
+  from the first, each with and without its last label (of 200 days every 5th, 10th, 15th and so
+  on). A label's room is worked out from the widths its letters have in Inter, DejaVu Sans and
+  Liberation Sans (Arial's metrics), the widest of the three, so in those fonts a name of 10
+  characters or fewer is shown whole or left out, never cut. In a font wider than those, a short
+  label may end in an ellipsis. A character none of the three has counts as 1em (a Chinese or
+  Arabic letter) or 1.25em and more (an emoji, an arrow or another symbol), and one that draws
+  nothing (a combining accent, a joiner) as nothing, the same on the server and in the browser.
+- The entries whose charts fit category labels under the plot carry the tables of letter widths
+  the labels get their room from, about 4.7KB each, minified and gzipped with react and
+  `@vaneui/ui` left out (`npm run size`): the main entry grew from 19.1 to 23.9KB, `./line` and
+  `./area` from 10.1 to 14.8KB, `./bar` from 10.2 to 15.0KB, `./combo` from 10.3 to 15.1KB and
+  `./heatmap` from 6.0 to 10.7KB. The other entries, `./scatter` among them, carry none of it and
+  keep their size.
 
 ### Fixed
 

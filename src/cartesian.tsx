@@ -109,8 +109,13 @@ const TEXT_PX = { xs: 12, sm: 14 } as const;
 const LABEL_CHARS = 10;
 /** The widest plot the labels are planned for, in px: a wider one shows the labels of this width. */
 const MAX_PLOT = 2400;
-/** The most plans an axis switches between: the stylesheet reads this many (`--vane-chart-w*`, `--vane-chart-d*` in charts.css). */
-const MAX_PLANS = 12;
+/**
+ * The most plans an axis switches between: the stylesheet reads this many (`--vane-chart-w*`,
+ * `--vane-chart-d*` in charts.css). `MAX_NAMED` labels make at most 16 plans that each show more
+ * labels than the next sparser one (40, 39, 20, 19, 14, 13, 10, 9, 8, 7, 6, 5, 4, 3, 2 and the
+ * first label alone), so every one is kept.
+ */
+const MAX_PLANS = 16;
 /** The most labels an axis writes, across all its plans: a long axis shows evenly spaced ones. */
 const MAX_NAMED = 40;
 /** The room of a label with no neighbour on its side, in percent of the axis: the stylesheet keeps it inside the axis. */
@@ -127,18 +132,35 @@ function decodeWidths(text: string): Uint8Array {
   }
   return Uint8Array.from(out);
 }
-const FONT_WIDTHS = GLYPH_WIDTHS.map(decodeWidths);
-const SYMBOLS = decodeWidths(SYMBOL_WIDTHS);
-/** `ZERO_WIDTH` read back: first and last code point of each range, in order. */
-const ZERO: number[] = [];
-{
+
+/** The width tables of src/glyphs.ts, read back. */
+interface GlyphTables {
+  /** `GLYPH_WIDTHS` read back, one table per font */
+  fonts: Uint8Array[];
+  /** `SYMBOL_WIDTHS` read back */
+  symbols: Uint8Array;
+  /** `ZERO_WIDTH` read back: first and last code point of each range, in order */
+  zero: number[];
+}
+let glyphTables: GlyphTables | undefined;
+
+/**
+ * The width tables, read back on the first label laid out (see `textEm`), not when the module
+ * loads: an entry that lays out no category labels (a scatter chart's) never reads them, so an
+ * app's bundler leaves the tables out of it.
+ */
+function tables(): GlyphTables {
+  if (glyphTables) return glyphTables;
+  const zero: number[] = [];
   const parts = ZERO_WIDTH.split(",");
   let end = 0;
   for (let i = 0; i + 1 < parts.length; i += 2) {
     const from = end + parseInt(parts[i], 36);
     end = from + parseInt(parts[i + 1], 36);
-    ZERO.push(from, end);
+    zero.push(from, end);
   }
+  glyphTables = { fonts: GLYPH_WIDTHS.map(decodeWidths), symbols: decodeWidths(SYMBOL_WIDTHS), zero };
+  return glyphTables;
 }
 
 /** Where a code point is in the tables of `GLYPH_WIDTHS`, or -1. */
@@ -153,13 +175,13 @@ function tableIndex(cp: number): number {
 }
 
 /** Whether a code point outside the tables draws nothing of its own: a mark, a joiner, a selector, a direction mark. */
-function drawsNothing(cp: number): boolean {
+function drawsNothing(cp: number, zero: readonly number[]): boolean {
   let lo = 0;
-  let hi = ZERO.length / 2 - 1;
+  let hi = zero.length / 2 - 1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (cp < ZERO[mid * 2]) hi = mid - 1;
-    else if (cp > ZERO[mid * 2 + 1]) lo = mid + 1;
+    if (cp < zero[mid * 2]) hi = mid - 1;
+    else if (cp > zero[mid * 2 + 1]) lo = mid + 1;
     else return true;
   }
   return false;
@@ -170,9 +192,9 @@ function drawsNothing(cp: number): boolean {
  * widest of its group for a symbol, an emoji's width, and a full em for everything else (CJK,
  * kana, Hangul and full-width forms are an em wide, and the letters of the other scripts fit one).
  */
-function otherWidth(cp: number): number {
-  if (drawsNothing(cp)) return 0;
-  if (cp >= SYMBOL_FROM && cp <= SYMBOL_TO) return SYMBOLS[Math.floor((cp - SYMBOL_FROM) / SYMBOL_GROUP)];
+function otherWidth(cp: number, t: GlyphTables): number {
+  if (drawsNothing(cp, t.zero)) return 0;
+  if (cp >= SYMBOL_FROM && cp <= SYMBOL_TO) return t.symbols[Math.floor((cp - SYMBOL_FROM) / SYMBOL_GROUP)];
   if (cp >= 0x1f000 && cp <= 0x1faff) return 125;
   return 100;
 }
@@ -186,7 +208,8 @@ function otherWidth(cp: number): number {
  * give a label the same room, whatever their Unicode version.
  */
 export function textEm(text: string, chars = Infinity): number {
-  const sums = FONT_WIDTHS.map(() => 0);
+  const t = tables();
+  const sums = t.fonts.map(() => 0);
   let counted = 0;
   for (const c of text) {
     if (counted >= chars) break;
@@ -194,7 +217,7 @@ export function textEm(text: string, chars = Infinity): number {
     const at = tableIndex(cp);
     let takes = false;
     for (let f = 0; f < sums.length; f++) {
-      const w = at >= 0 ? FONT_WIDTHS[f][at] : otherWidth(cp);
+      const w = at >= 0 ? t.fonts[f][at] : otherWidth(cp, t);
       sums[f] += w;
       if (w > 0) takes = true;
     }
@@ -324,14 +347,31 @@ export interface FittedLabels {
 }
 
 /**
+ * The labels an axis of `n` categories can name, as indexes: each, up to `MAX_NAMED`; past that
+ * every k-th from the first, for the smallest k whose set names at most `MAX_NAMED`, with its last
+ * member if it still fits and without it otherwise (the set with it names one more).
+ */
+function densestOf(n: number): number[] {
+  // every k-th from the first names floor((n - 1) / k) + 1 categories, and one fewer without its last
+  let k = 1;
+  while (Math.floor((n - 1) / k) > MAX_NAMED) k++;
+  const count = Math.min(Math.floor((n - 1) / k) + 1, MAX_NAMED);
+  return Array.from({ length: count }, (_, i) => i * k);
+}
+
+/**
  * Fits labels to the plot without measuring it. Every evenly spaced choice of labels from the
  * first (every label, every 2nd, 3rd and so on, each with and without its last label) is a plan
  * that fits plots from some width up, worked out from the labels' widths (see `textEm`). An axis of
- * more than `MAX_NAMED` categories takes only steps that are multiples of the smallest one that
- * names at most `MAX_NAMED`, so the markup holds the labels of every plan. The axis keeps the plans
- * that show more labels than every narrower one, up to `MAX_PLANS`, and the stylesheet shows the
- * densest plan that fits the plot's width (`--vane-chart-w*` in charts.css), so a plot of any
- * width shows as many labels as fit it whole.
+ * more than `MAX_NAMED` categories cannot name each one, so it plans on one densest set: every k-th
+ * category from the first, for the smallest k whose set names at most `MAX_NAMED`, with its last
+ * member or without it, whichever names more and still fits. Its plans are that set and its
+ * sub-sets of every 2k-th, 3k-th and so on from the first, each with and without its last member,
+ * so the markup holds the labels of every plan and names the densest set's categories only. The
+ * axis keeps the plans that show more labels than every narrower one, up to `MAX_PLANS` (as many
+ * as `MAX_NAMED` labels make, so none is left out), and the stylesheet shows the densest plan that
+ * fits the plot's width (`--vane-chart-w*` in charts.css), so a plot of any width shows as many
+ * labels as fit it whole.
  * The narrowest plan shows the first label alone, at every width. Each label gets its room in each
  * plan it belongs to (`rooms`): a name longer than `LABEL_CHARS` characters ends in an ellipsis
  * there, and a font wider than the estimate's does too, rather than run into its neighbour.
@@ -348,15 +388,17 @@ function fitMarks(marks: readonly Mark[], texts: readonly string[], positions: r
     const plot = narrowest(marks, members);
     if (plot <= MAX_PLOT) candidates.push({ members, plot });
   };
-  // past MAX_NAMED labels every plan takes every `base`-th one or a multiple of it, so each plan's
-  // labels are among the densest plan's and the markup holds every plan: steps that are no
-  // multiple of each other name other categories, and a few of them fill the markup
-  const base = n > MAX_NAMED ? Math.ceil((n - 1) / (MAX_NAMED - 1)) : 1;
+  // the densest set: every label, or past MAX_NAMED every `base`-th one for the smallest step that
+  // names at most MAX_NAMED, with or without its last member. Every plan takes its labels from it,
+  // so the markup holds every plan: steps that are no multiple of each other name other categories,
+  // and a few of them fill the markup
+  const densest = densestOf(n);
+  const base = densest.length > 1 ? densest[1] : 1;
   for (let step = base; step < n; step += base) {
-    const count = Math.floor((n - 1) / step) + 1;
+    const members = densest.filter((k) => k % step === 0);
+    const count = members.length;
+    if (count < 2) break;
     if (!fits(count - 1)) continue;
-    const members: number[] = [];
-    for (let k = 0; k < n; k += step) members.push(k);
     if (fits(count)) consider(members);
     if (count > 2) consider(members.slice(0, -1));
   }

@@ -295,7 +295,11 @@
     var(--vane-chart-d9, 0) * clamp(0%, (100% - var(--vane-chart-w9, 0px)) * 1000000, 1%) +
     var(--vane-chart-d10, 0) * clamp(0%, (100% - var(--vane-chart-w10, 0px)) * 1000000, 1%) +
     var(--vane-chart-d11, 0) * clamp(0%, (100% - var(--vane-chart-w11, 0px)) * 1000000, 1%) +
-    var(--vane-chart-d12, 0) * clamp(0%, (100% - var(--vane-chart-w12, 0px)) * 1000000, 1%)
+    var(--vane-chart-d12, 0) * clamp(0%, (100% - var(--vane-chart-w12, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d13, 0) * clamp(0%, (100% - var(--vane-chart-w13, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d14, 0) * clamp(0%, (100% - var(--vane-chart-w14, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d15, 0) * clamp(0%, (100% - var(--vane-chart-w15, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d16, 0) * clamp(0%, (100% - var(--vane-chart-w16, 0px)) * 1000000, 1%)
   );
   /* a label's room in the plan that shows it holds its text and the 4px gap, 0.3% of the widest
      plot planned for (2400px) at least: the 0.1% keeps the rounding of the sum above, which the
