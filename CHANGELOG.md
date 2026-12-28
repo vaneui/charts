@@ -36,7 +36,13 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   out the narrowest plot that holds each set of labels evenly spaced from the first, and the
   stylesheet shows the set with the most labels the plot's width holds: of 30 daily bars named
   `Dec 1` to `Dec 30`, a plot 1400px wide names each and one 700px wide every other one, where
-  both named every 4th. The markup of these labels changed: the categories of a line, area, bar or
+  both named every 4th. A time axis's first or last date, too near an end of the plot to be centred
+  on its point, now starts or ends at the plot's edge, where in 0.4.1 it started or ended at its own
+  point: of 14 points every 30 seconds from 12:04:30 AM on an `md` chart, `12:05 AM` at 7.7% of the
+  plot started at its point on every plot up to 480px wide, and is now centred on it down to about
+  370px and starts at the plot's start below that. From 12:04 AM, `12:10 AM` at 92.3% of the plot
+  ended at its point on plots over 220px and up to 480px wide, and now ends at the plot's end below
+  about 370px. The markup of these labels changed: the categories of a line, area, bar or
   combo chart, the columns of a heatmap and the dates of a time axis. It holds up to 40 labels, and
   each `vane-chart-xlabel` now sits in a `vane-chart-xslot` span, which carries its point
   (`--vane-chart-pos`, a number in percent of the axis) and how its room changes from each set to
@@ -79,22 +85,22 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ### Fixed
 
-- A chart whose x axis names one thing names it over its mark. A time axis whose span holds one
-  round time names that time alone, often away from the middle of the plot: six and a half
-  minutes of data every 30 seconds from 12:05:30 AM names `12:10 AM` at 69% of the plot, five
-  minutes of it on an `xs` chart at 90%, and ten days from November 3 on an `xs` chart name
-  `Nov 9` at 67%. The label is now centred on its point where it fits there, and otherwise starts
-  or ends at the plot's edge nearer its point, over it; it ends in an ellipsis only when it is
-  wider than the plot. With the labels that follow the plot's width (above), such a label was
-  centred on the mirror image of its point (`12:10 AM` at 31% of the plot, across the middle from
-  its point at 69%), and in 0.4.1 it stayed centred on its point and was cut to twice its distance
-  to the nearer edge (`12:10 AM` at 90% of an `xs` chart ended in an ellipsis on every plot
-  narrower than about 310px). A label at or before the middle of the plot, such as the one
-  category or date of a chart of one row, was placed this way already. A time axis's first date,
-  shown alone under a plot too narrow for the dates after it, now stays inside the plot when its
-  point is past the middle (an `xs` chart of daily data from January 2 to March 1 names `Feb` at
-  52% of the plot): its text ends in an ellipsis at twice its distance to the plot's end, where it
-  ran past that end.
+- The one label of an x axis that names one thing has the whole plot for its room, over its mark,
+  where near an edge of the plot it was cut short. A time axis whose span holds one round time
+  names that time alone, often away from the middle of the plot: six and a half minutes of data
+  every 30 seconds from 12:05:30 AM names `12:10 AM` at 69% of the plot, five minutes of it on an
+  `xs` chart at 90%, and ten days from November 3 on an `xs` chart name `Nov 9` at 67%. In 0.4.1
+  such a label was centred on its point and cut to twice its distance to the nearer edge of the
+  plot, less 4px: `12:10 AM` at 90% of an `xs` chart ended in an ellipsis on every plot narrower
+  than about 305px, a phone's among them. Near the start of a plot below 480px or 220px it started
+  at its point instead, with the rest of the plot for its room, where centring on its point left
+  it less room than its letters were counted to need: five minutes of data every 30 seconds from
+  12:04:30 AM on an `xs` chart name `12:05 AM` at 10%, which started at its point on every plot
+  below 480px. The label is now centred on its point where it fits there, and otherwise starts or
+  ends at the plot's edge nearer its point, over it (`12:10 AM` at 90% ends at the plot's end on
+  plots narrower than about 285px), and it ends in an ellipsis only when it is wider than the
+  plot. A label in the middle of the plot, such as the one category or date of a chart of one row,
+  was centred there with the whole plot less 4px for its room, and now has the whole plot.
 - An axis label that fits its room is no longer cut short. The column of labels beside the plot
   (the values, and the row names of horizontal bars and a heatmap) holds the widest label, not the
   one with the most letters: `Wed` was cut to `W…` beside `Mon`, `500K` beside `1.5M`, and `Max`,
