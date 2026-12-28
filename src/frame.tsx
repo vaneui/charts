@@ -238,11 +238,11 @@ export interface AxisLabel {
   /** A value label: few and far apart, so thinned by fixed widths (see `valueLabels`) */
   value?: boolean;
   /**
-   * The first (`start`) or the last (`end`) label of the axis, or its only one (`both`): it moves
-   * off its point as far as the plot's edge when it needs the room. A value label starts or ends at
-   * its point instead.
+   * The first (`start`) or the last (`end`) label of the axis, and its only one by the end nearer its
+   * point: it moves off its point as far as that end of the plot when it needs the room. A value
+   * label starts or ends at its point instead.
    */
-  edge?: "start" | "end" | "both";
+  edge?: "start" | "end";
   /**
    * A category label's room in each plan of the axis (see `fitLabels`), densest first, in
    * thousandths of a percent of the axis: twice the distance to where it meets a neighbour. 0 where

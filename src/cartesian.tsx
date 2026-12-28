@@ -228,14 +228,15 @@ export function textEm(text: string, chars = Infinity): number {
 
 /**
  * A label to fit: its point along the axis in percent, how wide it is in px (see `textEm`), and
- * whether it is the first (`start`) or the last (`end`) of the axis, or both: those may move off
- * their point to stay inside the plot, the first as far as the start of the axis and the last as
- * far as its end. Every other label is centred on its point.
+ * whether it is the first (`start`) or the last (`end`) of the axis: those may move off their point
+ * to stay inside the plot, the first as far as the start of the axis and the last as far as its
+ * end. An axis's only label is held to the end nearer its point (see `marksOf`). Every other label
+ * is centred on its point.
  */
 interface Mark {
   x: number;
   width: number;
-  edge?: "start" | "end" | "both";
+  edge?: "start" | "end";
 }
 
 /** The labels shown together: indexes into the marks, in order, and the narrowest plot they fit, in px. */
@@ -433,13 +434,18 @@ function fitMarks(marks: readonly Mark[], texts: readonly string[], positions: r
   return { labels, plans };
 }
 
-/** The labels' marks: a point and a width each, the first and the last held inside the axis. */
+/**
+ * The labels' marks: a point and a width each, the first and the last held inside the axis. An
+ * axis's only label owns both ends, and is held to the one nearer its point (the start when its
+ * point is at or before the middle): text too wide to centre on its point starts or ends there,
+ * over its point. Held to the far end, its box would reach from that end past its point and centre
+ * the text on its point's mirror image.
+ */
 function marksOf(texts: readonly string[], positions: readonly number[], size: TextSize): Mark[] {
   const n = texts.length;
   return texts.map((text, k) => {
     const mark: Mark = { x: positions[k], width: textEm(text, LABEL_CHARS) * TEXT_PX[size] };
-    if (n === 1) mark.edge = "both";
-    else if (k === 0) mark.edge = "start";
+    if (k === 0 && (n > 1 || positions[k] <= 50)) mark.edge = "start";
     else if (k === n - 1) mark.edge = "end";
     return mark;
   });

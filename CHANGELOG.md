@@ -44,9 +44,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   room on the slot (`--vane-chart-room`), and `--vane-chart-reach` and `--vane-chart-cap` on the
   first and the last label; the label itself has no `style`. The axis (`vane-chart-x`) carries the
   narrowest plot each set but the sparsest shows on (`--vane-chart-w1` up to `--vane-chart-w15`).
-  `data-edge` now marks the label of the first category `start`, of the last one `end` and of an
-  only one `both` (of a time axis, the first and the last date), also where it stays centred on its
-  point; where the markup leaves out the last category or date, no label has `end`. Before, each
+  `data-edge` now marks the label of the first category `start` and of the last one `end` (of a
+  time axis, the first and the last date), and an only one by the end of the axis nearer its point
+  (`start` up to the middle, `end` past it), also where it stays centred on its point; where the
+  markup leaves out the last category or date, no label has `end`. Before, each
   label sat straight in the axis with its place and room in its own `style` (`--vane-chart-at` and
   `--vane-chart-room`, and below 480px and 220px `--vane-chart-at-2`, `--vane-chart-room-2`,
   `--vane-chart-at-4` and `--vane-chart-room-4`), `data-thin` (`2` or `4`) hid it below 480px or
@@ -72,12 +73,28 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   from 19.1 to 23.9KB, `./line` and `./area` from 10.1 to 14.8KB, `./bar` from 10.2 to 15.0KB,
   `./combo` from 10.3 to 15.1KB and `./heatmap` from 6.0 to 10.7KB. `./funnel` and `./scatter`
   carry neither; they grew through the frame the x/y charts share, whose axis markup changed:
-  `./funnel` grew from 4.7 to 4.8KB (81 bytes) and `./scatter` by 73 bytes, which leaves it at
+  `./funnel` grew from 4.7 to 4.8KB (81 bytes) and `./scatter` by 72 bytes, which leaves it at
   6.8KB. The stylesheet (`./css`) grew from 5.0 to 5.3KB. `./donut`, `./bar-list`, `./gauge`,
   `./segmented-bar`, `./sparkline` and `./status-tracker` keep their size.
 
 ### Fixed
 
+- A chart whose x axis names one thing names it over its mark. A time axis whose span holds one
+  round time names that time alone, often away from the middle of the plot: six and a half
+  minutes of data every 30 seconds from 12:05:30 AM names `12:10 AM` at 69% of the plot, five
+  minutes of it on an `xs` chart at 90%, and ten days from November 3 on an `xs` chart name
+  `Nov 9` at 67%. The label is now centred on its point where it fits there, and otherwise starts
+  or ends at the plot's edge nearer its point, over it; it ends in an ellipsis only when it is
+  wider than the plot. With the labels that follow the plot's width (above), such a label was
+  centred on the mirror image of its point (`12:10 AM` at 31% of the plot, across the middle from
+  its point at 69%), and in 0.4.1 it stayed centred on its point and was cut to twice its distance
+  to the nearer edge (`12:10 AM` at 90% of an `xs` chart ended in an ellipsis on every plot
+  narrower than about 310px). A label at or before the middle of the plot, such as the one
+  category or date of a chart of one row, was placed this way already. A time axis's first date,
+  shown alone under a plot too narrow for the dates after it, now stays inside the plot when its
+  point is past the middle (an `xs` chart of daily data from January 2 to March 1 names `Feb` at
+  52% of the plot): its text ends in an ellipsis at twice its distance to the plot's end, where it
+  ran past that end.
 - An axis label that fits its room is no longer cut short. The column of labels beside the plot
   (the values, and the row names of horizontal bars and a heatmap) holds the widest label, not the
   one with the most letters: `Wed` was cut to `W…` beside `Mon`, `500K` beside `1.5M`, and `Max`,

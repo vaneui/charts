@@ -314,10 +314,13 @@
   transform: translateX(-50%);
 }
 /* The first and the last label of the axis move off their point as far as the plot's edge when
-   they need the room (only the first and the last category own the ends of the axis). The label's
-   box reaches from its point's mirror image past that edge to its room (`--vane-chart-cap`), at
-   most, and centres its text: text that fits the space up to the edge is centred on the point,
-   wider text starts (or ends) at the edge, and text wider than the room is cut there. */
+   they need the room (only the first and the last category own the ends of the axis; an only
+   label is marked by the end nearer its point). The label's box reaches from its point's mirror
+   image past that edge to its room (`--vane-chart-cap`), at most, and centres its text: text that
+   fits the space up to the edge is centred on the point, wider text starts (or ends) at the edge,
+   and text wider than the room is cut there. The first label shown alone, under a plot too narrow
+   for the others, has room past both ends: with its point past the middle (a time axis's first
+   date) its box is at most twice its distance to the far end, so it stays centred inside the plot. */
 .vane-chart-xslot > .vane-chart-xlabel[data-edge] {
   transform: none;
   text-align: center;
@@ -326,7 +329,7 @@
 }
 .vane-chart-xslot > .vane-chart-xlabel[data-edge="start"] {
   --vane-chart-reach: calc(var(--vane-chart-pos) * 2%);
-  --vane-chart-cap: max(0px, min(var(--vane-chart-room) - 4px, var(--vane-chart-pos) * 1% + var(--vane-chart-room) / 2 - 2px, 100%));
+  --vane-chart-cap: max(0px, min(var(--vane-chart-room) - 4px, var(--vane-chart-pos) * 1% + var(--vane-chart-room) / 2 - 2px, 100%, (100 - var(--vane-chart-pos)) * 2%));
   left: max(0%, var(--vane-chart-pos) * 1% - var(--vane-chart-cap) / 2);
 }
 .vane-chart-xslot > .vane-chart-xlabel[data-edge="end"] {
@@ -334,11 +337,6 @@
   --vane-chart-cap: max(0px, min(var(--vane-chart-room) - 4px, (100 - var(--vane-chart-pos)) * 1% + var(--vane-chart-room) / 2 - 2px, 100%));
   left: auto;
   right: max(0%, (100 - var(--vane-chart-pos)) * 1% - var(--vane-chart-cap) / 2);
-}
-.vane-chart-xslot > .vane-chart-xlabel[data-edge="both"] {
-  --vane-chart-reach: calc(min(var(--vane-chart-pos), 100 - var(--vane-chart-pos)) * 2%);
-  --vane-chart-cap: max(0px, min(var(--vane-chart-room) - 4px, var(--vane-chart-pos) * 1% + var(--vane-chart-room) / 2 - 2px, (100 - var(--vane-chart-pos)) * 1% + var(--vane-chart-room) / 2 - 2px, 100%));
-  left: clamp(0%, var(--vane-chart-pos) * 1% - var(--vane-chart-cap) / 2, 100% - var(--vane-chart-cap));
 }
 @container vane-chart-label (max-width: 0.5px) {
   .vane-chart-xslot > .vane-chart-xlabel {
