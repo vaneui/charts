@@ -19,6 +19,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # The browser tests in three engines run in three parts at once; each part also runs the
+    # unit tests and the build, which take a few minutes.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -72,7 +78,7 @@ jobs:
       # axe scan in Chromium, WebKit and Firefox, on the prebuilt @vaneui/ui stylesheet and on a
       # Tailwind build of it, plus screenshots of every chart in Chromium.
       - name: Run Browser Tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
         env:
           CI: true
           E2E_ALL_BROWSERS: 1
@@ -81,7 +87,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
