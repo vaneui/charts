@@ -418,3 +418,116 @@ export function findTooFewLabels({ charts, families, spare, gap, width }: { char
   });
   return problems;
 }
+
+/**
+ * What an axis of more than 40 categories shows that it does not promise. The markup holds at most
+ * 40 labels, so every set the axis shows comes from one densest set: every k-th category from the
+ * first, for the smallest k whose set names at most 40 (with its last member or without it,
+ * whichever names more and fits). A plot shows the set with the most labels it holds among that
+ * set and its sub-sets of every 2k-th, 3k-th and so on from the first, each with and without its
+ * last member. A set fits when every name, measured whole in every font of `families` and taken
+ * `spare` times as wide as in the widest, sits `gap` px from its neighbours, a centred one 1px clear
+ * of the plot's ends, the first and the last category's moved as far as the edges. Runs in the page
+ * like `findTooFewLabels`.
+ */
+export function findOffPromise({ charts, families, spare, gap, width }: { charts: CategoryChart[]; families: string[]; spare: number; gap: number; width: string }) {
+  const problems: string[] = [];
+  const MOST = 40;
+  const FONT = ["font-size", "font-weight", "font-style", "font-stretch", "font-variant-numeric", "font-variant-caps", "font-variant-ligatures", "font-variant-east-asian",
+    "font-feature-settings", "font-variation-settings", "font-kerning", "font-optical-sizing", "letter-spacing", "word-spacing", "text-transform", "text-rendering"];
+  const host = document.createElement("div");
+  host.style.cssText = "position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; visibility: hidden; pointer-events: none;";
+  const probes = charts.map((chart) => {
+    const root = document.querySelector(`[data-testid="${chart.id}"]`)!;
+    const style = getComputedStyle(root.querySelector(".vane-chart-xlabel")!);
+    return chart.names.map((name) =>
+      families.map((family) => {
+        const copy = document.createElement("span");
+        copy.textContent = name;
+        for (const prop of FONT) copy.style.setProperty(prop, style.getPropertyValue(prop));
+        copy.style.setProperty("font-family", `"${family}", sans-serif`);
+        copy.style.setProperty("position", "absolute");
+        copy.style.setProperty("white-space", "nowrap");
+        host.append(copy);
+        return copy;
+      }),
+    );
+  });
+  document.body.append(host);
+  const widths = probes.map((names) => names.map((copies) => Math.max(...copies.map((c) => c.getBoundingClientRect().width))));
+  host.remove();
+
+  charts.forEach((chart, c) => {
+    const root = document.querySelector(`[data-testid="${chart.id}"]`)!;
+    const plot = root.querySelector(".vane-chart-x")!.getBoundingClientRect().width;
+    const n = chart.names.length;
+    const name = `${chart.id} with ${width}`;
+    if (n <= MOST) {
+      problems.push(`${name}: ${n} categories, not more than ${MOST}`);
+      return;
+    }
+    // the densest set and the step between its members
+    let step = 1;
+    let densest: number[] = [];
+    for (; ; step++) {
+      const every: number[] = [];
+      for (let i = 0; i < n; i += step) every.push(i);
+      if (every.length <= MOST) {
+        densest = every;
+        break;
+      }
+      if (every.length - 1 <= MOST) {
+        densest = every.slice(0, -1);
+        break;
+      }
+    }
+    const sets: number[][] = [densest];
+    for (let j = 2; ; j++) {
+      const every = densest.filter((i) => i % (j * step) === 0);
+      sets.push(every);
+      if (every.length > 1) sets.push(every.slice(0, -1));
+      else break;
+    }
+    const allowed = new Set([...sets, densest.slice(0, -1)].map((set) => set.join(",")));
+
+    const points = chart.kind === "points";
+    const at = (i: number) => (points ? (i * plot) / (n - 1) : ((i + 0.5) * plot) / n);
+    const boxOf = (i: number): [number, number] => {
+      const w = widths[c][i] * spare;
+      if (i === 0) {
+        const from = Math.max(0, at(i) - w / 2);
+        return [from, from + w];
+      }
+      if (i === n - 1) {
+        const to = Math.min(plot, at(i) + w / 2);
+        return [to - w, to];
+      }
+      return [at(i) - w / 2, at(i) + w / 2];
+    };
+    const fits = (set: number[]) =>
+      set.every((i, j) => {
+        const [from, to] = boxOf(i);
+        const edge = i === 0 || i === n - 1;
+        if (edge ? from < -0.01 || to > plot + 0.01 : from < 1 || to > plot - 1) return false;
+        return j === 0 || from - boxOf(set[j - 1])[1] >= gap;
+      });
+
+    const shown = Array.from(root.querySelectorAll<HTMLElement>(".vane-chart-xlabel")).filter((el) => {
+      for (let e: Element | null = el; e && e !== root; e = e.parentElement) if (getComputedStyle(e).display === "none") return false;
+      return el.getBoundingClientRect().width > 0;
+    });
+    const indexes = shown.map((el) => chart.names.indexOf(el.textContent ?? ""));
+    const written = Array.from(root.querySelectorAll(".vane-chart-xlabel")).map((el) => chart.names.indexOf(el.textContent ?? ""));
+    const outside = written.filter((i) => !densest.includes(i));
+    if (outside.length) problems.push(`${name}: the markup names ${outside.map((i) => chart.names[i]).join(", ")}, outside the densest set (every ${step === 1 ? "category" : `${step}${step === 2 ? "nd" : step === 3 ? "rd" : "th"} category`} from ${chart.names[0]})`);
+    if (!allowed.has(indexes.join(","))) problems.push(`${name}: the ${Math.round(plot)}px axis shows ${shown.map((el) => el.textContent).join(", ")}, none of the sets it promises`);
+    const best = [...sets].sort((a, b) => b.length - a.length).find((set) => set.length > indexes.length && fits(set));
+    if (best) {
+      problems.push(
+        `${name}: the ${Math.round(plot)}px axis shows ${indexes.length} of ${n} labels (${shown.map((el) => el.textContent).join(", ")}), ` +
+          `but ${best.length} fit (${best.map((i) => chart.names[i]).join(", ")}), each ${Math.round((spare - 1) * 100)}% wider than in the widest font and ${gap}px apart`,
+      );
+    }
+  });
+  return problems;
+}

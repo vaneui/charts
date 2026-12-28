@@ -150,6 +150,21 @@ test.describe("colours", () => {
           return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
         });
       });
+      // the colours measured are the palette of this scheme as charts.css declares it, so the check
+      // below covers the dark palette in dark as it covers the light one in light
+      const declared = await page.evaluate(
+        (colors) => {
+          const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+          return colors.map((color) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+          });
+        },
+        [1, 2, 3, 4, 5, 6, 7, 8].map((n) => PALETTE[`--chart-${n}`][theme === "light" ? 0 : 1]),
+      );
+      expect(slots, `the slots of the ${theme} palette in charts.css`).toEqual(declared);
       // each pair once, as slot indexes from 0
       const pairs = new Map<string, [number, number]>();
       const pair = (a: number, b: number) => pairs.set(`${Math.min(a, b)}-${Math.max(a, b)}`, [Math.min(a, b), Math.max(a, b)]);
@@ -210,6 +225,70 @@ test.describe("colours", () => {
             unnamed.push(`${vision}: slots ${a + 1} and ${b + 1}, ${d.toFixed(1)} apart in light`);
           }
         }
+    expect(unnamed).toEqual([]);
+  });
+
+  // The same for the dark palette, and in the README, where a reader picks colours: every pair of
+  // slots that reads alike (under 5 apart, color-vision.ts) with typical vision or a simulated
+  // protanopia, deuteranopia or tritanopia, in light and in dark, is named there with its vision and
+  // its scheme. Dark slot 3 moved to #00bba7 in this release and made dark slots 3 and 5 read alike
+  // under deuteranopia, while the README named the light card's pairs only (dark slots 1 and 7, 2 and
+  // 8, 3 and 5 and 6 and 8 under deuteranopia, 2 and 8 and 2 and 5 under tritanopia, 2 and 8 under
+  // protanopia). The pairs are worked out from the palette src/charts.css declares (PALETTE), so a
+  // palette change needs only the words to follow it. A pair is named in a clause of a README
+  // paragraph (its text up to a ";" or the end of a sentence) that names the vision; its scheme is
+  // the "light" or "dark" (or both) of that clause, or of the nearest clause before it in the
+  // paragraph that names one.
+  test("the README names every pair of slots that reads alike for colour-blind readers, in light and in dark", async ({ page, open }) => {
+    await open();
+    const schemes = ["light", "dark"] as const;
+    const rgb = await page.evaluate(
+      (colors) => {
+        const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+        return colors.map((pair) =>
+          pair.map((color) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+          }),
+        );
+      },
+      [1, 2, 3, 4, 5, 6, 7, 8].map((n) => PALETTE[`--chart-${n}`]),
+    );
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    const VISION_WORDS: Record<(typeof VISIONS)[number], RegExp> = {
+      typical: /\btypical vision\b/i,
+      protanopia: /\bprotanop/i,
+      deuteranopia: /\bdeuteranop/i,
+      tritanopia: /\btritanop/i,
+    };
+    // each clause of each paragraph, with the schemes it speaks of
+    const clauses: { text: string; schemes: Set<string> }[] = [];
+    for (const paragraph of readme.split(/\n\s*\n/).map((text) => text.replace(/\s+/g, " "))) {
+      let current = new Set<string>();
+      for (const text of paragraph.split(/;|(?<=[.!?])\s+/)) {
+        const named = new Set(Array.from(text.matchAll(/\b(light|dark)\b/gi), (m) => m[1].toLowerCase()));
+        if (named.size) current = named;
+        clauses.push({ text, schemes: current });
+      }
+    }
+    const unnamed: string[] = [];
+    let alikeCount = 0;
+    for (const [s, scheme] of schemes.entries())
+      for (let a = 0; a < 8; a++)
+        for (let b = a + 1; b < 8; b++)
+          for (const vision of VISIONS) {
+            const d = distance(rgb[a][s], rgb[b][s], vision);
+            if (d >= APART) continue;
+            alikeCount++;
+            const pair = new RegExp(`\\b(?:${a + 1}\\s*(?:and|&|/|-|\u2013)\\s*${b + 1}|${b + 1}\\s*(?:and|&|/|-|\u2013)\\s*${a + 1})\\b`);
+            if (!clauses.some((c) => c.schemes.has(scheme) && VISION_WORDS[vision].test(c.text) && pair.test(c.text))) {
+              unnamed.push(`${vision}: slots ${a + 1} and ${b + 1}, ${d.toFixed(1)} apart in ${scheme}`);
+            }
+          }
+    // the palette has pairs that read alike in both schemes, so the check has something to check
+    expect(alikeCount).toBeGreaterThan(0);
     expect(unnamed).toEqual([]);
   });
 

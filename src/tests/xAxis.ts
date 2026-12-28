@@ -389,3 +389,81 @@ export function offTimeAt(axis: Axis, ticks: readonly Tick[], width: number): st
   }
   return problems;
 }
+
+/** The most labels the markup of an axis holds, across all the sets it shows. */
+export const MOST_NAMED = 40;
+
+/**
+ * The categories an axis of `n` categories names at its densest, as indexes, and the step between
+ * them. Up to `MOST_NAMED` categories it names each. Past that it names every k-th category from
+ * the first, for the smallest k whose set names at most `MOST_NAMED`: the set with its last
+ * member, or without it, whichever names more and still fits.
+ */
+export function densestSet(n: number): { step: number; members: number[] } {
+  const every = (k: number) => Array.from({ length: Math.floor((n - 1) / k) + 1 }, (_, i) => i * k);
+  if (n <= MOST_NAMED) return { step: 1, members: every(1) };
+  for (let k = 1; ; k++) {
+    const set = every(k);
+    if (set.length <= MOST_NAMED) return { step: k, members: set };
+    if (set.length - 1 <= MOST_NAMED) return { step: k, members: set.slice(0, -1) };
+  }
+}
+
+/**
+ * The sets of labels an axis of more than `MOST_NAMED` categories promises, each as indexes in
+ * order: its densest set (see `densestSet`, every k-th category), and its sub-sets of every 2k-th,
+ * 3k-th and so on from the first, each with and without its last member, down to the first label
+ * alone. `alsoAllowed` holds the densest set without its last member, which the promise neither
+ * asks for nor rules out.
+ */
+export function promisedSets(n: number): { densest: number[]; step: number; sets: number[][]; alsoAllowed: number[][] } {
+  const { step, members } = densestSet(n);
+  const seen = new Set<string>();
+  const sets: number[][] = [];
+  const add = (set: number[]) => {
+    const key = set.join(",");
+    if (set.length && !seen.has(key)) {
+      seen.add(key);
+      sets.push(set);
+    }
+  };
+  add(members);
+  for (let j = 2; ; j++) {
+    const every = members.filter((i) => i % (j * step) === 0);
+    add(every);
+    if (every.length > 1) add(every.slice(0, -1));
+    if (every.length <= 1) break;
+  }
+  const alsoAllowed = members.length > 1 && !seen.has(members.slice(0, -1).join(",")) ? [members.slice(0, -1)] : [];
+  return { densest: members, step, sets, alsoAllowed };
+}
+
+/**
+ * Whether the labels `members` of `names` fit a plot `width` px wide whole, as the stylesheet
+ * places them: each as wide as `textEm` says its first `WHOLE_CHARS` characters are (the widest of
+ * Inter, DejaVu Sans and Liberation Sans, which src/tests/label-width.test.ts holds to those fonts),
+ * at least `GAP` apart, a label centred on its category's place 1px clear of the plot's ends, and
+ * the first and the last category's labels moved as far as the plot's edges when they need to.
+ */
+export function fitsWhole(names: readonly string[], kind: "slots" | "points", px: number, members: readonly number[], width: number): boolean {
+  const n = names.length;
+  let before = -Infinity;
+  for (const i of members) {
+    const w = widthOf(names[i], px, WHOLE_CHARS);
+    const x = (ownPlace(kind, i, n).at * width) / 100;
+    let left = x - w / 2;
+    let right = x + w / 2;
+    if (n > 1 && i === 0) {
+      if (w > width + EPS) return false;
+      left = Math.max(0, left);
+      right = left + w;
+    } else if (n > 1 && i === n - 1) {
+      if (w > width + EPS) return false;
+      right = Math.min(width, right);
+      left = right - w;
+    } else if (left < 1 - EPS || right > width - 1 + EPS) return false;
+    if (left - before < GAP - EPS) return false;
+    before = right;
+  }
+  return true;
+}

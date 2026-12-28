@@ -156,6 +156,18 @@ const hindiMonths = ["जनवरी", "फ़रवरी", "मार्च",
 const sources = ["REFERRER", "SEARCH", "SOCIAL", "EMAIL", "DIRECT", "PAID"];
 const states = ["Settled", "Queued", "Muted", "Limited", "Submitted", "Timed out"];
 
+// Axes of more than 40 categories, which the markup cannot name one by one: every set of labels
+// they show comes from one densest set, every k-th category for the smallest k that names at most
+// 40, and a plot shows the set with the most labels it holds among that set's every 2k-th, 3k-th
+// and so on. e2e/label-fit.spec.ts checks them at several card widths in each bundled font.
+const manyDays = (n: number) => Array.from({ length: n }, (_, i) => ({ day: `Day ${i + 1}`, value: 20 + ((i * 7) % 11) }));
+const manyColumns = Array.from({ length: 90 }, (_, i) => ({ key: `d${i}`, label: `Day ${i + 1}` }));
+const manyRows = ["North", "South"].map((region, r) => {
+  const row: Record<string, string | number> = { region };
+  for (const [i, { key }] of manyColumns.entries()) row[key] = ((i * 3 + r * 5) % 13) + 2;
+  return row;
+});
+
 /** A fixed-width card, so the geometry the specs measure does not depend on the viewport. */
 function Fixture({ id, width = 600, children }: { id: string; width?: number; children: ReactNode }) {
   return (
@@ -335,6 +347,13 @@ function Fixtures() {
         <BarChart data-testid="fit-caps" data={fitData(capsDays, "day")} x="day" />
         <BarChart data-testid="fit-japanese" data={fitData(japaneseDays, "day")} x="day" />
         <BarChart data-testid="fit-short" data={fitData(shortDays, "day")} x="day" />
+      </Fixture>
+      <Fixture id="label-many">
+        <BarChart data-testid="many-41" data={manyDays(41)} x="day" />
+        <LineChart data-testid="many-81" data={manyDays(81)} x="day" />
+        <Heatmap data-testid="many-90-heatmap" data={manyRows} y="region" columns={manyColumns} />
+        <BarChart data-testid="many-120" data={manyDays(120)} x="day" />
+        <LineChart data-testid="many-200" data={manyDays(200)} x="day" />
       </Fixture>
       <Fixture id="label-scripts">
         <BarChart data-testid="script-cyrillic" data={fitData(cyrillicMonths, "month")} x="month" />

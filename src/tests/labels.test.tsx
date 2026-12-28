@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { AreaChart, BarChart, ComboChart, Heatmap, LineChart } from "../index";
 import { GEOMETRY, timeAxis } from "../core";
 import type { Axis, Tick } from "./xAxis";
-import { crowding, fewerWhenWider, mostThatFit, offCategoryAt, offTimeAt, ownPlace, readAxis, shownAt, unevenAt, widthOf, widthsOf } from "./xAxis";
+import { MOST_NAMED, crowding, fewerWhenWider, fitsWhole, mostThatFit, offCategoryAt, offTimeAt, ownPlace, promisedSets, readAxis, shownAt, unevenAt, widthOf, widthsOf } from "./xAxis";
 
 // Category labels are fitted to the plot without measuring it: the server works out which labels
 // a plot of each width has room for, and the stylesheet shows them from the plot's own width. These
@@ -211,7 +211,7 @@ const kinds: [string, Kind, (names: readonly string[], size: { lg?: boolean }) =
   ["LineChart", "points", (names, size) => <LineChart data={names.map((c, i) => ({ c, v: 10 + ((i * 7) % 13) }))} x="c" {...size} />],
   ["AreaChart", "points", (names, size) => <AreaChart data={names.map((c, i) => ({ c, v: 10 + ((i * 7) % 13) }))} x="c" {...size} />],
 ];
-const counts = [2, 3, 5, 7, 8, 10, 12, 14, 18, 20, 24, 29, 30, 31, 36, 45, 52, 60, 90, 120, 200];
+const counts = [2, 3, 5, 7, 8, 10, 12, 14, 18, 20, 24, 29, 30, 31, 36, 41, 45, 52, 60, 80, 81, 90, 119, 120, 160, 200];
 const namings: [string, (n: number) => string[]][] = [
   ["days", dec],
   ["times", clock],
@@ -246,6 +246,126 @@ describe("every category label shown sits over its own category", () => {
 
   it.each(sweep)("%s, as many labels as fit, half of them at least, at every width", (_, kind, names, chart) => {
     expect(tooFew(axisOf(chart), names, kind)).toEqual([]);
+  });
+});
+
+// Past 40 categories the markup cannot name every category (it holds at most 40 labels), so every
+// set of labels the axis shows comes from one densest set: every k-th category from the first, for
+// the smallest k whose set names at most 40, with its last member or without it, whichever names
+// more and still fits 40. A plot wide enough shows all of that set; a narrower one shows the set
+// with the most labels its width holds among the densest set's sub-sets of every 2k-th, 3k-th and
+// so on from the first, each with and without its last member (`promisedSets` in xAxis.ts). Before,
+// the step was rounded up past the smallest one and no set without its last label was taken: a
+// plot of any width named at most 21 of 41 categories, 27 of 80 or 81, 30 of 119 or 120 and 34 of
+// 200. Each name is taken as wide as the widest of Inter, DejaVu Sans and Liberation Sans draw it
+// (`textEm`, which src/tests/label-width.test.ts holds to those fonts); e2e/label-fit.spec.ts
+// checks the same promise with the names measured in each of those fonts in a browser.
+
+/** The widest plot the labels are planned for, in px (`MAX_PLOT` in src/cartesian.tsx): a wider one shows the labels of this width. */
+const PLANNED = 2400;
+/**
+ * How much wider than the narrowest plot that holds a set the plot may have to be before the set
+ * shows, in px. The markup writes each label's room in thousandths of a percent of the axis,
+ * rounded down, and the widths of the plans in hundredths of a px, rounded up. Where a set first
+ * fits, a label `w` px wide has room for `w` and the 4px gap, `(w + 4) * 100 / width` percent of
+ * the axis, so the 0.001% it may lose takes a plot `width * width / (100000 * (w + 4))` px wider to
+ * make up: twice that for the narrowest name, and 0.05px for the rest.
+ */
+const late = (width: number, narrowest: number) => (2 * width * width) / (100000 * (narrowest + 4)) + 0.05;
+const ordinal = (k: number) => (k === 1 ? "every category" : `every ${k}${k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`);
+
+/**
+ * What an axis of more than 40 categories shows that the promise does not: a label in the markup
+ * outside the densest set, a width at which the labels shown are none of the promised sets, and a
+ * width at which a promised set with more labels than those shown fits the plot whole.
+ */
+function offPromise(axis: ReturnType<typeof readAxis>, names: readonly string[], kind: Kind): string[] {
+  const { densest, step, sets, alsoAllowed } = promisedSets(names.length);
+  const px = axis.slots[0]?.px ?? 12;
+  const narrowest = Math.min(...names.map((name) => widthOf(name, px, 10)));
+  const allowed = new Set([...sets, ...alsoAllowed].map((set) => set.join(",")));
+  const byLength = [...sets].sort((a, b) => b.length - a.length);
+  const describe = (set: readonly number[]) => (set.length > 4 ? `${set.length} labels: ${set.slice(0, 3).map((i) => names[i]).join(", ")} ... ${names[set[set.length - 1]]}` : `${set.length} labels: ${set.map((i) => names[i]).join(", ")}`);
+  const problems = [...axis.problems];
+  const outside = axis.slots.filter((slot) => !densest.includes(names.indexOf(slot.text)));
+  if (outside.length) {
+    problems.push(`the markup names ${outside.map((slot) => `"${slot.text}"`).join(", ")}, outside the densest set (${ordinal(step)} from "${names[0]}", ${densest.length} of them)`);
+  }
+  if (axis.slots.length > MOST_NAMED) problems.push(`the markup names ${axis.slots.length} categories, more than ${MOST_NAMED}`);
+  const fewer: string[] = [];
+  const other: string[] = [];
+  for (const w of widthsOf(axis)) {
+    const at = `at ${Math.round(w * 100) / 100}px`;
+    const shown = shownAt(axis, w).map((p) => names.indexOf(p.slot.text));
+    const room = Math.min(w, PLANNED);
+    const best = byLength.find((set) => set.length > shown.length && fitsWhole(names, kind, px, set, room - late(room, narrowest)));
+    if (best) fewer.push(`${at} ${shown.length} labels show, and the plot holds ${describe(best)}`);
+    if (!allowed.has(shown.join(","))) other.push(`${at} the labels name categories ${shown.join(", ")}`);
+  }
+  // a few of each, and how many widths each happens at
+  if (fewer.length) problems.push(`at ${fewer.length} widths fewer labels show than the plot holds:`, ...fewer.slice(0, 5), ...(fewer.length > 5 ? [fewer[fewer.length - 1]] : []));
+  if (other.length) problems.push(`at ${other.length} widths the labels shown are none of the sets the axis promises:`, ...other.slice(0, 3));
+  return problems;
+}
+
+const pastCounts = [41, 60, 80, 81, 90, 119, 120, 160, 200];
+const pastSweep = sweep.filter(([, , names]) => names.length > MOST_NAMED && pastCounts.includes(names.length));
+
+describe("an axis of more than 40 categories", () => {
+  it.each([
+    [41, "every one but the last", (i: number) => i < 40],
+    [80, "every 2nd", (i: number) => i % 2 === 0],
+    [81, "every 2nd but the last", (i: number) => i % 2 === 0 && i < 80],
+    [119, "every 3rd", (i: number) => i % 3 === 0],
+    [120, "every 3rd", (i: number) => i % 3 === 0],
+    [160, "every 4th", (i: number) => i % 4 === 0],
+    [200, "every 5th", (i: number) => i % 5 === 0],
+  ] as const)("of %i short names, names 40 on a wide plot: %s", (n, _, named) => {
+    const names = Array.from({ length: n }, (_, i) => `${i + 1}`);
+    const want = names.filter((_, i) => named(i));
+    expect(want).toHaveLength(40);
+    for (const [kind, , make] of kinds) {
+      const axis = axisOf(make(names, {}));
+      for (const w of [PLANNED, 2800]) expect({ kind, width: w, shown: textsAt(axis, w) }).toEqual({ kind, width: w, shown: want });
+    }
+  });
+
+  it("the sets it promises are every k-th category for the smallest k that names at most 40, and every 2k-th, 3k-th and so on of those", () => {
+    // the arithmetic of the promise itself, against counts worked out by hand
+    const of = (n: number) => promisedSets(n);
+    expect([41, 60, 80, 81, 90, 119, 120, 160, 200].map((n) => [n, of(n).step, of(n).densest.length])).toEqual([
+      [41, 1, 40],
+      [60, 2, 30],
+      [80, 2, 40],
+      [81, 2, 40],
+      [90, 3, 30],
+      [119, 3, 40],
+      [120, 3, 40],
+      [160, 4, 40],
+      [200, 5, 40],
+    ]);
+    expect(of(81).densest.at(-1)).toBe(78);
+    expect(of(41).sets).toContainEqual(Array.from({ length: 20 }, (_, i) => i * 2));
+    expect(of(41).sets).not.toContainEqual(Array.from({ length: 21 }, (_, i) => i * 2));
+    expect(of(200).sets).toContainEqual(Array.from({ length: 20 }, (_, i) => i * 10));
+    expect(of(200).sets).toContainEqual(Array.from({ length: 19 }, (_, i) => i * 10));
+    expect(of(200).sets).toContainEqual([0]);
+  });
+
+  it.each(pastSweep)("%s, names its densest set's categories only, and at every width the promised set with the most labels that fit", (_, kind, names, chart) => {
+    expect(offPromise(axisOf(chart), names, kind)).toEqual([]);
+  });
+
+  it.each(pastSweep)("%s, writes the same markup on every render", (_, __, ___, chart) => {
+    const markup = () => {
+      const { container, unmount } = render(chart);
+      const html = container.querySelector(".vane-chart-x")?.outerHTML;
+      unmount();
+      return html;
+    };
+    const first = markup();
+    expect(first).toBeTruthy();
+    expect(markup()).toBe(first);
   });
 });
 
