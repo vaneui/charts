@@ -326,10 +326,12 @@ export interface FittedLabels {
 /**
  * Fits labels to the plot without measuring it. Every evenly spaced choice of labels from the
  * first (every label, every 2nd, 3rd and so on, each with and without its last label) is a plan
- * that fits plots from some width up, worked out from the labels' widths (see `textEm`). The axis
- * keeps the plans that show more labels than every narrower one, up to `MAX_PLANS` and
- * `MAX_NAMED` labels in all, and the stylesheet shows the densest plan that fits the plot's width
- * (`--vane-chart-w*` in charts.css), so a plot of any width shows as many labels as fit it whole.
+ * that fits plots from some width up, worked out from the labels' widths (see `textEm`). An axis of
+ * more than `MAX_NAMED` categories takes only steps that are multiples of the smallest one that
+ * names at most `MAX_NAMED`, so the markup holds the labels of every plan. The axis keeps the plans
+ * that show more labels than every narrower one, up to `MAX_PLANS`, and the stylesheet shows the
+ * densest plan that fits the plot's width (`--vane-chart-w*` in charts.css), so a plot of any
+ * width shows as many labels as fit it whole.
  * The narrowest plan shows the first label alone, at every width. Each label gets its room in each
  * plan it belongs to (`rooms`): a name longer than `LABEL_CHARS` characters ends in an ellipsis
  * there, and a font wider than the estimate's does too, rather than run into its neighbour.
@@ -346,7 +348,11 @@ function fitMarks(marks: readonly Mark[], texts: readonly string[], positions: r
     const plot = narrowest(marks, members);
     if (plot <= MAX_PLOT) candidates.push({ members, plot });
   };
-  for (let step = 1; step < n; step++) {
+  // past MAX_NAMED labels every plan takes every `base`-th one or a multiple of it, so each plan's
+  // labels are among the densest plan's and the markup holds every plan: steps that are no
+  // multiple of each other name other categories, and a few of them fill the markup
+  const base = n > MAX_NAMED ? Math.ceil((n - 1) / (MAX_NAMED - 1)) : 1;
+  for (let step = base; step < n; step += base) {
     const count = Math.floor((n - 1) / step) + 1;
     if (!fits(count - 1)) continue;
     const members: number[] = [];
@@ -358,16 +364,8 @@ function fitMarks(marks: readonly Mark[], texts: readonly string[], positions: r
   candidates.sort((a, b) => a.plot - b.plot || b.members.length - a.members.length);
   const front: Plan[] = [];
   for (const plan of candidates) if (plan.members.length > (front.length ? front[front.length - 1].members.length : 1)) front.push(plan);
-  // the densest first, then the sparser ones whose labels the markup still has room for
-  const named = new Set<number>([0]);
-  let chosen: Plan[] = [];
-  for (const plan of front.reverse()) {
-    const added = plan.members.filter((k) => !named.has(k));
-    if (named.size + added.length > MAX_NAMED) continue;
-    chosen.push(plan);
-    for (const k of added) named.add(k);
-  }
-  chosen.push(first);
+  // the densest first: every plan's labels are among the densest plan's, at most MAX_NAMED
+  let chosen: Plan[] = [...front.reverse(), first];
   // past MAX_PLANS, leave out the plans that show the fewest labels more than the next sparser one
   while (chosen.length > MAX_PLANS) {
     let drop = 0;
