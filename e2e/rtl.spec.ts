@@ -2,6 +2,8 @@ import type { Locator, Page } from "@playwright/test";
 import { box, chart, expect, test } from "./base";
 import { LABEL_WIDTHS, activePlace, categoryCharts, findCutShortNames, findLabelProblems, findLabelsOffTheirCategory, findStubs } from "./labels";
 import type { CategoryChart } from "./labels";
+import { FIXTURE_PAGES, search } from "./sections";
+import type { FixturePage } from "./sections";
 import { findSpills } from "./spills";
 
 // Right-to-left pages. A chart's plots, tracks and scales run left to right in every direction,
@@ -24,8 +26,14 @@ async function hoverCentre(page: Page, mark: Locator) {
   await page.mouse.move(centreX(b), centreY(b));
 }
 
-/** The charts with a category axis that must be among those checked at every width. */
-const CATEGORY_CHARTS = ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "stress-long-bar", "stress-long-line", "stress-long-heatmap", "bar", "combo", "heatmap", "line", "widths-years", "widths-caps"];
+/**
+ * The charts with a category axis that must be among those checked at every width, on the default
+ * page and on the page of the label sweeps (e2e/sections.ts).
+ */
+const CATEGORY_CHARTS = (fixtures: FixturePage) =>
+  fixtures.sweeps
+    ? ["stress-long-bar", "stress-long-line", "stress-long-heatmap", "widths-years", "widths-caps"]
+    : ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "bar", "combo", "heatmap", "line"];
 
 /** Where the chart draws its first and its last category, from the keyboard: Home and End. */
 async function categoryEnds(page: Page, c: CategoryChart) {
@@ -46,6 +54,38 @@ async function categoryEnds(page: Page, c: CategoryChart) {
   await page.keyboard.press("Escape");
   await plot.blur();
   return { first, last };
+}
+
+// Each category label names the category under it: the middle of a label lies in its own
+// category's slot (bars, a heatmap's columns) or nearer its own point than any other (lines,
+// areas). Only the first and the last category own the ends of the plot. Long axes thin their
+// labels, and a label that ended at the plot's end then sat under the bars of later days.
+async function checkCategoryLabels(page: Page, fixtures: FixturePage, { viewport, card }: (typeof LABEL_WIDTHS)[number]) {
+  await page.setViewportSize({ width: viewport, height: 900 });
+  await page.addStyleTag({ content: `[data-fixture] { width: ${card} !important; }` });
+  await page.evaluate(() => document.fonts.ready);
+  const charts = await page.evaluate(categoryCharts, "[data-fixture]");
+  expect(charts.map((c) => c.id)).toEqual(expect.arrayContaining(CATEGORY_CHARTS(fixtures)));
+  const width = card === "auto" ? viewport : parseInt(card);
+  const problems: string[] = [];
+  for (const c of charts) {
+    const { first, last } = await categoryEnds(page, c);
+    problems.push(...(await page.evaluate(findLabelsOffTheirCategory, { chart: c, first, last, width })));
+  }
+  // and, as before, no label runs out of its chart, covers another or is cut to a stub, and a
+  // short name is never cut to another one
+  expect([
+    ...problems,
+    ...(await page.evaluate(findLabelProblems, "[data-fixture]")),
+    ...(await page.evaluate(findStubs, "[data-fixture]")),
+    ...(await page.evaluate(findCutShortNames, { ids: charts.map((c) => c.id), width })),
+  ]).toEqual([]);
+}
+
+async function checkNoSpills(page: Page) {
+  expect(await page.evaluate(findLabelProblems, "[data-fixture]")).toEqual([]);
+  expect(await page.evaluate(findSpills, { selector: "[data-fixture]", scope: "all" as const })).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 }
 
 for (const dir of ["ltr", "rtl"] as const) {
@@ -140,32 +180,10 @@ for (const dir of ["ltr", "rtl"] as const) {
       expect(Math.abs(ends[1].x + ends[1].width - (blocks[29].x + blocks[29].width)), "Nov 30 ends under the last block").toBeLessThan(2);
     });
 
-    // Each category label names the category under it: the middle of a label lies in its own
-    // category's slot (bars, a heatmap's columns) or nearer its own point than any other (lines,
-    // areas). Only the first and the last category own the ends of the plot. Long axes thin their
-    // labels, and a label that ended at the plot's end then sat under the bars of later days.
-    for (const { name, viewport, card } of LABEL_WIDTHS) {
-      test(`every category label shown sits over its own category, with ${name}`, async ({ page }) => {
+    for (const width of LABEL_WIDTHS) {
+      test(`every category label shown sits over its own category, with ${width.name}`, async ({ page }) => {
         test.setTimeout(120_000);
-        await page.setViewportSize({ width: viewport, height: 900 });
-        await page.addStyleTag({ content: `[data-fixture] { width: ${card} !important; }` });
-        await page.evaluate(() => document.fonts.ready);
-        const charts = await page.evaluate(categoryCharts, "[data-fixture]");
-        expect(charts.map((c) => c.id)).toEqual(expect.arrayContaining(CATEGORY_CHARTS));
-        const width = card === "auto" ? viewport : parseInt(card);
-        const problems: string[] = [];
-        for (const c of charts) {
-          const { first, last } = await categoryEnds(page, c);
-          problems.push(...(await page.evaluate(findLabelsOffTheirCategory, { chart: c, first, last, width })));
-        }
-        // and, as before, no label runs out of its chart, covers another or is cut to a stub, and a
-        // short name is never cut to another one
-        expect([
-          ...problems,
-          ...(await page.evaluate(findLabelProblems, "[data-fixture]")),
-          ...(await page.evaluate(findStubs, "[data-fixture]")),
-          ...(await page.evaluate(findCutShortNames, { ids: charts.map((c) => c.id), width })),
-        ]).toEqual([]);
+        await checkCategoryLabels(page, FIXTURE_PAGES[0], width);
       });
     }
 
@@ -253,9 +271,27 @@ for (const dir of ["ltr", "rtl"] as const) {
     });
 
     test("no label runs out of its chart or covers another, and nothing spills", async ({ page }) => {
-      expect(await page.evaluate(findLabelProblems, "[data-fixture]")).toEqual([]);
-      expect(await page.evaluate(findSpills, { selector: "[data-fixture]", scope: "all" as const })).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+      await checkNoSpills(page);
+    });
+  });
+
+  // The cards of the label sweeps, on their own page: the same checks of every card on it.
+  test.describe(`${dir}, ${FIXTURE_PAGES[1].name}`, () => {
+    test.beforeEach(async ({ page, open }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await open(search(dir === "rtl" ? "dir=rtl" : "", FIXTURE_PAGES[1].query));
+      await page.evaluate(() => document.fonts.ready);
+    });
+
+    for (const width of LABEL_WIDTHS) {
+      test(`every category label shown sits over its own category, with ${width.name}`, async ({ page }) => {
+        test.setTimeout(120_000);
+        await checkCategoryLabels(page, FIXTURE_PAGES[1], width);
+      });
+    }
+
+    test("no label runs out of its chart or covers another, and nothing spills", async ({ page }) => {
+      await checkNoSpills(page);
     });
   });
 }

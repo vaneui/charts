@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { box, chart, css, elementPixels, expect, pixels, rgbOf, test } from "./base";
 import { distance, VISIONS } from "./color-vision";
 import { PALETTE } from "./palette";
+import { FIXTURE_PAGES, search, sections } from "./sections";
 
 // Colours the palette promises: slot 1 in light and dark, and a seed that replaces it.
 const BLUE_LIGHT = "rgb(21, 93, 252)";
@@ -110,14 +111,16 @@ test.describe("colours", () => {
           return (x + 0.05) / (y + 0.05);
         };
         const card = rgb(getComputedStyle(root.closest(".vane-card")!).backgroundColor);
-        const out: Record<string, number> = {};
-        for (const name of names) {
+        // every probe in place before the first read, so the page's styles are worked out once
+        const probes = names.map((name) => {
           const probe = document.createElement("span");
           probe.style.color = `var(${name})`;
           root.append(probe);
-          out[name] = Math.round(ratio(rgb(getComputedStyle(probe).color), card) * 100) / 100;
-          probe.remove();
-        }
+          return { name, probe };
+        });
+        const out: Record<string, number> = {};
+        for (const { name, probe } of probes) out[name] = Math.round(ratio(rgb(getComputedStyle(probe).color), card) * 100) / 100;
+        for (const { probe } of probes) probe.remove();
         return out;
       }, tokens);
       const tooFaint = Object.entries(measured)
@@ -139,16 +142,21 @@ test.describe("colours", () => {
       await open(theme === "dark" ? "?theme=dark" : "");
       const slots = await chart(page, "line").evaluate((root) => {
         const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-        return [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+        // every probe in place before the first read, so the page's styles are worked out once
+        const probes = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
           const probe = document.createElement("span");
           probe.style.color = `var(--chart-${n})`;
           root.append(probe);
+          return probe;
+        });
+        const slots = probes.map((probe) => {
           ctx.clearRect(0, 0, 1, 1);
           ctx.fillStyle = getComputedStyle(probe).color;
           ctx.fillRect(0, 0, 1, 1);
-          probe.remove();
           return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
         });
+        for (const probe of probes) probe.remove();
+        return slots;
       });
       // the colours measured are the palette of this scheme as charts.css declares it, so the check
       // below covers the dark palette in dark as it covers the light one in light
@@ -192,16 +200,21 @@ test.describe("colours", () => {
     await open();
     const slots = await chart(page, "line").evaluate((root) => {
       const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-      return [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
+      // every probe in place before the first read, so the page's styles are worked out once
+      const probes = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
         const probe = document.createElement("span");
         probe.style.color = `var(--chart-${n})`;
         root.append(probe);
+        return probe;
+      });
+      const slots = probes.map((probe) => {
         ctx.clearRect(0, 0, 1, 1);
         ctx.fillStyle = getComputedStyle(probe).color;
         ctx.fillRect(0, 0, 1, 1);
-        probe.remove();
         return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
       });
+      for (const probe of probes) probe.remove();
+      return slots;
     });
     const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
     const unreleased = changelog.slice(changelog.indexOf("## Unreleased"), changelog.indexOf("\n## ", changelog.indexOf("## Unreleased") + 1));
@@ -429,7 +442,9 @@ test.describe("colours", () => {
     for (let i = 0; i < 3; i++) expect(Math.abs(drawn[i] - seed[i]), `channel ${i}: rgb(${drawn}) for rgb(${seed})`).toBeLessThanOrEqual(1);
   });
 
-  // The contrast of a token in a chart, against the surface the chart sits on.
+  // The contrast of a token in a chart, against the surface the chart sits on. Every probe is put in
+  // before the first is read: a read after a change works the page's styles and layout out again,
+  // and with hundreds of axis labels on the page that took a third of a second per token.
   const contrastOn = (root: Locator, names: string[]) =>
     root.evaluate((el, tokens) => {
       const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
@@ -448,14 +463,15 @@ test.describe("colours", () => {
         return (x + 0.05) / (y + 0.05);
       };
       const surface = rgb(getComputedStyle(el.closest(".vane-card")!).backgroundColor);
-      const out: Record<string, number> = {};
-      for (const name of tokens) {
+      const probes = tokens.map((name) => {
         const probe = document.createElement("span");
         probe.style.color = name.startsWith("--") ? `var(${name})` : name;
         el.append(probe);
-        out[name] = Math.round(ratio(rgb(getComputedStyle(probe).color), surface) * 100) / 100;
-        probe.remove();
-      }
+        return { name, probe };
+      });
+      const out: Record<string, number> = {};
+      for (const { name, probe } of probes) out[name] = Math.round(ratio(rgb(getComputedStyle(probe).color), surface) * 100) / 100;
+      for (const { probe } of probes) probe.remove();
       return out;
     }, names);
   const below3 = (measured: Record<string, number>, label: string) =>
@@ -490,15 +506,18 @@ test.describe("colours", () => {
   const FILLS = ["primary", "secondary", "tertiary", "accent", "success", "danger", "warning", "info"];
   for (const theme of ["light", "dark"]) {
     test(`marks keep 3:1 on filled surfaces in ${theme}`, async ({ page, open }) => {
-      await open(theme === "dark" ? "?theme=dark" : "");
+      // the filled Cards alone: a probe put in or taken out of a Card works out the styles of the
+      // whole page again (a :has() rule of @vaneui/ui reaches every element around it)
+      await open(search(sections("filled"), theme === "dark" ? "theme=dark" : ""));
       const tokens = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--chart-${n}`).concat(["--chart-success", "--chart-danger", "--chart-warning", "--chart-info", "--chart-muted"]);
       const faint: string[] = [];
       for (const appearance of FILLS) {
         const root = chart(page, `filled-${appearance}`);
         faint.push(...below3(await contrastOn(root, tokens), appearance));
-        // the lines as drawn
-        const lines = root.locator(".vane-chart-line");
-        for (let i = 0; i < (await lines.count()); i++) faint.push(...below3(await contrastOn(root, [await css(lines.nth(i), "stroke")]), `${appearance} line ${i}`));
+        // the lines as drawn, every stroke read at once
+        const strokes = await root.locator(".vane-chart-line").evaluateAll((lines) => lines.map((line) => getComputedStyle(line).getPropertyValue("stroke")));
+        const drawn = await contrastOn(root, strokes);
+        strokes.forEach((stroke, i) => faint.push(...below3({ [stroke]: drawn[stroke] }, `${appearance} line ${i}`)));
       }
       expect(faint).toEqual([]);
     });
@@ -561,18 +580,18 @@ test.describe("colours", () => {
     await open();
     const tokens = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--chart-${n}`).concat(["--chart-success", "--chart-muted"]);
     const colours = (id: string) =>
-      chart(page, id).evaluate(
-        (el, names) =>
-          names.map((name) => {
-            const probe = document.createElement("span");
-            probe.style.color = `var(${name})`;
-            el.append(probe);
-            const colour = getComputedStyle(probe).color;
-            probe.remove();
-            return colour;
-          }),
-        tokens,
-      );
+      chart(page, id).evaluate((el, names) => {
+        // every probe in place before the first read, so the page's styles are worked out once
+        const probes = names.map((name) => {
+          const probe = document.createElement("span");
+          probe.style.color = `var(${name})`;
+          el.append(probe);
+          return probe;
+        });
+        const colours = probes.map((probe) => getComputedStyle(probe).color);
+        for (const probe of probes) probe.remove();
+        return colours;
+      }, tokens);
     expect(await colours("filled-outline")).toEqual(await colours("line"));
   });
 });
@@ -676,31 +695,41 @@ test.describe("corners", () => {
   // --br-scale multiplies every @vaneui/ui corner; the charts follow it, so at 0 every corner is
   // square but a circle's (points, dots, the donut ring) and a pill's.
   test("--br-scale reaches every corner", async ({ page, open }) => {
-    await open();
-    await page.addStyleTag({ content: ":root { --br-scale: 0; }" });
-    // a hover band on a bar chart and a focus ring on a line chart's plot
-    await chart(page, "line").locator(".vane-chart-plot").focus();
-    await chart(page, "bar").locator(".vane-chart-bar").first().hover();
-    await expect(chart(page, "bar").locator(".vane-chart-band")).toBeVisible();
-    await expect(chart(page, "line").locator(".vane-chart-plot")).toBeFocused();
-    const round = await page.evaluate(() => {
-      const found: string[] = [];
-      for (const root of Array.from(document.querySelectorAll(".vane-chart, .vane-chart-spark, .vane-chart-gauge"))) {
-        if (root.closest('[data-testid="bar-stacked"], [data-testid="split-inline"]')) continue; // pill on purpose
-        for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
-          if (root.contains(el.closest(".vane-card"))) continue; // the tooltip card follows @vaneui/ui itself
-          for (const pseudo of [null, "::before"]) {
-            const r = getComputedStyle(el, pseudo).borderTopLeftRadius;
-            const px = parseFloat(r);
-            if (px > 0 && px < 500) found.push(`${el.closest("[data-testid]")?.getAttribute("data-testid")} ${el.getAttribute("class")}${pseudo ?? ""}: ${r}`);
-          }
-        }
+    // every card: the label sweeps on their own page (e2e/sections.ts), the other cards on the default page
+    const round: string[] = [];
+    for (const fixtures of FIXTURE_PAGES) {
+      await open(search(fixtures.query));
+      await page.addStyleTag({ content: ":root { --br-scale: 0; }" });
+      if (!fixtures.sweeps) {
+        // a hover band on a bar chart and a focus ring on a line chart's plot
+        await chart(page, "line").locator(".vane-chart-plot").focus();
+        await chart(page, "bar").locator(".vane-chart-bar").first().hover();
+        await expect(chart(page, "bar").locator(".vane-chart-band")).toBeVisible();
+        await expect(chart(page, "line").locator(".vane-chart-plot")).toBeFocused();
       }
-      return [...new Set(found)];
-    });
-    expect(round).toEqual([]);
+      round.push(...(await roundCorners(page)));
+    }
+    expect([...new Set(round)]).toEqual([]);
   });
 });
+
+/** Every corner in a chart that is round, with --br-scale at 0 on the page. */
+const roundCorners = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    for (const root of Array.from(document.querySelectorAll(".vane-chart, .vane-chart-spark, .vane-chart-gauge"))) {
+      if (root.closest('[data-testid="bar-stacked"], [data-testid="split-inline"]')) continue; // pill on purpose
+      for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+        if (root.contains(el.closest(".vane-card"))) continue; // the tooltip card follows @vaneui/ui itself
+        for (const pseudo of [null, "::before"]) {
+          const r = getComputedStyle(el, pseudo).borderTopLeftRadius;
+          const px = parseFloat(r);
+          if (px > 0 && px < 500) found.push(`${el.closest("[data-testid]")?.getAttribute("data-testid")} ${el.getAttribute("class")}${pseudo ?? ""}: ${r}`);
+        }
+      }
+    }
+    return [...new Set(found)];
+  });
 
 test.describe("labels", () => {
   test("label text is 12px at md and 14px at lg", async ({ page, open }) => {
@@ -835,12 +864,27 @@ test.describe("hover and keyboard", () => {
   });
 
   test("the tooltip stays inside the plot of a narrow chart, from the keys and the pointer", async ({ page, open }) => {
-    await open();
-    // Inside the plot; a donut's card opens beside its ring, inside the chart.
+    // the phone card alone: a step that adds or takes away a row of a tooltip works out the styles
+    // of the whole page again (a :has() rule of @vaneui/ui reaches every element around the card),
+    // a tenth of a second a step on the fixtures page, and the walk takes about three hundred steps
+    await open(search(sections("phone")));
+    // Inside the plot; a donut's card opens beside its ring, inside the chart. The plot and the card
+    // are read together, once the card is there: one trip to the page per step, not one per box.
     const inside = async (id: string) => {
-      const c = chart(page, id);
-      const plot = await box(id === "phone-donut" ? c : c.locator('[role="application"]'));
-      const tip = await box(c.locator(".vane-chart-tooltip"));
+      const { plot, tip } = await chart(page, id)
+        .locator(".vane-chart-tooltip")
+        .evaluate((card, id) => {
+          const root = card.closest(`[data-testid="${id}"]`)!;
+          const plots = id === "phone-donut" ? [root] : Array.from(root.querySelectorAll('[role="application"]'));
+          if (plots.length !== 1) throw new Error(`${id}: ${plots.length} plots`);
+          // the border box, as the element's box; none when it is not rendered
+          const rect = (el: Element) => {
+            if (el.getClientRects().length === 0) throw new Error(`${id}: ${el.className} has no box`);
+            const r = el.getBoundingClientRect();
+            return { x: r.x, width: r.width };
+          };
+          return { plot: rect(plots[0]), tip: rect(card) };
+        }, id);
       expect(tip.x, `${id} starts inside the plot`).toBeGreaterThanOrEqual(plot.x - 0.5);
       expect(tip.x + tip.width, `${id} ends inside the plot`).toBeLessThanOrEqual(plot.x + plot.width + 0.5);
     };

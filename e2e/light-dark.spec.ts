@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, rgbOf, test } from "./base";
 import { lower } from "./lowering";
 import { PALETTE } from "./palette";
+import { FIXTURE_PAGES, search } from "./sections";
 
 // The palette is declared as light-dark() pairs. An app whose bundler compiles light-dark() for
 // browsers without it (Next.js by default, and lowered.html here) gets each pair as
@@ -208,10 +209,14 @@ const addCss = async (page: Page, css: string) => {
   }, css);
 };
 
-/** Opens a harness page and puts the charts in the place, with the seeds given where it sets them. */
-async function load(page: Page, path: string, place: Place, seeds: Record<string, string> = SEEDS) {
+/**
+ * Opens a harness page with the fixtures `query` draws (e2e/sections.ts) and puts the charts in the
+ * place, with the seeds given where it sets them. Returns how many chart roots took a data-theme of
+ * their own, and how many of those carry no data-testid.
+ */
+async function loadPage(page: Page, path: string, place: Place, seeds: Record<string, string>, query: string) {
   await page.emulateMedia({ media: "screen", colorScheme: place.prefers ?? "light", reducedMotion: "reduce" });
-  await page.goto(path);
+  await page.goto(`${path}${search(query)}`);
   await expect(page.locator(".vane-chart").first()).toBeVisible();
   if (place.shadow) {
     const charts = await intoShadowRoot(page, place.shadow);
@@ -232,10 +237,6 @@ async function load(page: Page, path: string, place: Place, seeds: Record<string
     },
     { root: place.root ?? null, island: place.island ?? null, chart: place.chart ?? null, seed: place.seed ?? null, seeds },
   );
-  if (place.chart) {
-    expect(themed.roots).toBeGreaterThan(40);
-    expect(themed.withoutTestId).toBe(0);
-  }
   const scheme = (selector: string) =>
     page.evaluate((s) => {
       const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
@@ -251,6 +252,36 @@ async function load(page: Page, path: string, place: Place, seeds: Record<string
   }
   // the app's own rules come with its stylesheet, through the same compiler on the compiled page
   for (const css of [...standIns, ...(place.app ? [place.app] : [])]) await addCss(page, path === LOWERED ? lower(css) : css);
+  return themed;
+}
+
+/** With a data-theme on the charts, it is on every chart root of the pages loaded, and on many. */
+function expectThemed(place: Place, themed: { roots: number; withoutTestId: number }[]) {
+  if (!place.chart) return;
+  expect(themed.reduce((sum, t) => sum + t.roots, 0)).toBeGreaterThan(40);
+  expect(themed.reduce((sum, t) => sum + t.withoutTestId, 0)).toBe(0);
+}
+
+/** Opens the default fixtures page (every card but the label sweeps) and puts the charts in the place. */
+async function load(page: Page, path: string, place: Place, seeds: Record<string, string> = SEEDS) {
+  expectThemed(place, [await loadPage(page, path, place, seeds, "")]);
+}
+
+/**
+ * What `measure` reads in the place on each page of fixtures in turn: the default page and the page
+ * of the label sweeps (e2e/sections.ts), which hold every card between them. The checks that walk
+ * every chart or card read both and merge what they read; the chart and card names they read by
+ * are each on one page only.
+ */
+async function acrossPages<T>(page: Page, path: string, place: Place, measure: (sweeps: boolean) => Promise<T>, seeds: Record<string, string> = SEEDS): Promise<T[]> {
+  const themed = [];
+  const read: T[] = [];
+  for (const fixtures of FIXTURE_PAGES) {
+    themed.push(await loadPage(page, path, place, seeds, fixtures.query));
+    read.push(await measure(fixtures.sweeps));
+  }
+  expectThemed(place, themed);
+  return read;
 }
 
 /**
@@ -293,10 +324,10 @@ type Token = { at: string; got: Drawn; want: Drawn; written: string };
 
 /**
  * What the page draws: every mark of every chart, by chart, kind and place among them, with the
- * colours it is painted with; and the palette tokens in a chart root of each kind, with the values
- * the palette declares for the scheme.
+ * colours it is painted with; and the palette tokens in a chart root of each kind (`roots`, which are
+ * on the default page), with the values the palette declares for the scheme.
  */
-async function read(page: Page, scheme: "light" | "dark"): Promise<{ marks: Record<string, Mark>; tokens: Token[] }> {
+async function read(page: Page, scheme: "light" | "dark", roots: string[] = ROOTS): Promise<{ marks: Record<string, Mark>; tokens: Token[] }> {
   return page.evaluate(
     ({ kinds, roots, expected }) => {
       const canvas = document.createElement("canvas");
@@ -366,7 +397,7 @@ async function read(page: Page, scheme: "light" | "dark"): Promise<{ marks: Reco
       for (const { probe } of probes) probe.remove();
       return { marks, tokens };
     },
-    { kinds: MARKS, roots: ROOTS, expected: Object.fromEntries(Object.entries(PALETTE).map(([name, pair]) => [name, pair[scheme === "light" ? 0 : 1]])) },
+    { kinds: MARKS, roots, expected: Object.fromEntries(Object.entries(PALETTE).map(([name, pair]) => [name, pair[scheme === "light" ? 0 : 1]])) },
   );
 }
 
@@ -391,6 +422,27 @@ function unpainted(marks: Record<string, Mark>) {
 }
 const ALL_PAINTED = { missingKinds: [], unpainted: 0, first: [] };
 
+/** Every mark of every chart, read on each page of fixtures in the place (no tokens). */
+const allMarks = async (page: Page, path: string, place: Place) =>
+  Object.assign({}, ...(await acrossPages(page, path, place, async () => (await read(page, place.scheme, [])).marks))) as Record<string, Mark>;
+
+/** Every fixture card, read on each page of fixtures in the place. */
+const allCards = async (page: Page, path: string, place: Place) =>
+  Object.assign({}, ...(await acrossPages(page, path, place, () => cards(page)))) as Record<string, string>;
+
+/** Every chart root and ring, read on each page of fixtures in the place, and the tokens of `read` on the default page. */
+async function allSurfaces(page: Page, path: string, place: Place) {
+  const read = await acrossPages(page, path, place, async (sweeps) => ({ ...(await surfaces(page)), tokens: sweeps ? [] : (await readTokens(page, place.scheme)) }));
+  return {
+    roots: Object.assign({}, ...read.map((r) => r.roots)) as Awaited<ReturnType<typeof surfaces>>["roots"],
+    rings: read.flatMap((r) => r.rings),
+    tokens: read.flatMap((r) => r.tokens),
+  };
+}
+const readTokens = async (page: Page, scheme: "light" | "dark") => (await read(page, scheme)).tokens;
+/** The marks on a page of fixtures, and the tokens where the roots they are read in are (the default page). */
+const readMarksAndTokens = (page: Page, scheme: "light" | "dark", sweeps: boolean) => read(page, scheme, sweeps ? [] : ROOTS);
+
 for (const place of PLACES) {
   test.describe(place.name, () => {
     test(`the palette has its declared ${place.scheme} values`, async ({ page, harnessPage }) => {
@@ -399,18 +451,15 @@ for (const place of PLACES) {
     });
 
     test("every mark of every chart has a colour", async ({ page, harnessPage }) => {
-      await load(page, harnessPage, place);
-      const { marks } = await read(page, place.scheme);
+      const marks = await allMarks(page, harnessPage, place);
       expect(Object.keys(marks).length).toBeGreaterThan(500);
       expect(unpainted(marks)).toEqual(ALL_PAINTED);
     });
 
     test("every mark has the colour light-dark() as written draws", async ({ page, harnessPage }) => {
       test.skip(!REFERENCE[harnessPage], "only a compiled page has a page as written to match");
-      await load(page, REFERENCE[harnessPage], place);
-      const want = (await read(page, place.scheme)).marks;
-      await load(page, harnessPage, place);
-      const got = (await read(page, place.scheme)).marks;
+      const want = await allMarks(page, REFERENCE[harnessPage], place);
+      const got = await allMarks(page, harnessPage, place);
       expect(Object.keys(got).sort()).toEqual(Object.keys(want).sort());
       const off = Object.entries(want)
         .filter(([at, w]) => w.colors.length !== got[at].colors.length || w.colors.some((c, i) => !near(c, got[at].colors[i], 3)))
@@ -420,9 +469,12 @@ for (const place of PLACES) {
 
     test("a browser without light-dark() draws the palette from the compiled stylesheet", async ({ page, harnessPage }) => {
       test.skip(harnessPage !== LOWERED, "only the compiled stylesheet is meant for a browser without light-dark()");
-      await load(page, harnessPage, place);
-      await withoutLightDark(page);
-      const { marks, tokens } = await read(page, place.scheme);
+      const read = await acrossPages(page, harnessPage, place, async (sweeps) => {
+        await withoutLightDark(page);
+        return readMarksAndTokens(page, place.scheme, sweeps);
+      });
+      const marks = Object.assign({}, ...read.map((r) => r.marks)) as Record<string, Mark>;
+      const tokens = read.flatMap((r) => r.tokens);
       expect(offPalette(tokens, place)).toEqual([]);
       expect(unpainted(marks)).toEqual(ALL_PAINTED);
     });
@@ -433,10 +485,8 @@ for (const place of PLACES) {
     if (place.app) {
       test(`the cards around the charts are ${place.scheme}, as on a page with no data-theme`, async ({ page, harnessPage }) => {
         expect(place.scheme).toBe("light");
-        await load(page, harnessPage, { name: "a page with no data-theme", seed: place.seed, scheme: "light" });
-        const want = await cards(page);
-        await load(page, harnessPage, place);
-        expect(await cards(page)).toEqual(want);
+        const want = await allCards(page, harnessPage, { name: "a page with no data-theme", seed: place.seed, scheme: "light" });
+        expect(await allCards(page, harnessPage, place)).toEqual(want);
       });
     }
 
@@ -450,11 +500,9 @@ for (const place of PLACES) {
       test("the cards in the shadow tree draw as in the place in the page itself the charts are held to", async ({ page, harnessPage }) => {
         const like = PLACES.find((p) => p.name === place.like && !p.shadow);
         expect(like?.scheme).toBe(place.scheme);
-        await load(page, harnessPage, like!);
-        let want = await cards(page);
+        let want = await allCards(page, harnessPage, like!);
         if (place.cardsGap) want = Object.fromEntries(Object.entries(want).map(([id, drawn]) => [id, drawn.replace(/^background \d+, \d+, \d+, \d+/, place.cardsGap!)]));
-        await load(page, harnessPage, place);
-        const got = await cards(page);
+        const got = await allCards(page, harnessPage, place);
         expect(Object.keys(got).length).toBeGreaterThan(10);
         expect(got).toEqual(want);
       });
@@ -467,10 +515,8 @@ for (const place of PLACES) {
     if (place.cardsGap) {
       test("the rings and halos of every chart are the card under it, and its ink and grid a light page's", async ({ page, harnessPage }) => {
         const like = PLACES.find((p) => p.name === place.like && !p.shadow)!;
-        await load(page, harnessPage, like);
-        const light = (await surfaces(page)).roots;
-        await load(page, harnessPage, place);
-        const { roots, rings } = await surfaces(page);
+        const light = (await allSurfaces(page, harnessPage, like)).roots;
+        const { roots, rings } = await allSurfaces(page, harnessPage, place);
         // the cards here are the gap's, not the light page's
         expect(Object.values(roots).filter((r) => r.under === place.cardsGap!.replace(/^background /, "")).length).toBeGreaterThan(10);
         const off = [
@@ -510,18 +556,16 @@ for (const place of PLACES) {
         const seeded = (tokens: Token[]) => tokens.filter((t) => SEEDED.has(t.at.split(" ")[1]));
         const { chart, ...without } = place;
         expect(chart).toBeTruthy();
-        await load(page, harnessPage, without);
-        const cardsWithout = await cards(page);
-        await load(page, harnessPage, like!);
-        const around = (await surfaces(page)).roots;
+        const cardsWithout = await allCards(page, harnessPage, without);
+        const { roots: around, tokens } = await allSurfaces(page, harnessPage, like!);
         const onFill = new Set(Object.entries(around).filter(([, r]) => r.fill).map(([at]) => at));
         expect(onFill.size).toBe(8);
-        const want = { charts: drawnAs(around, onFill), seeds: seeded((await read(page, place.scheme)).tokens) };
-        await load(page, harnessPage, place);
-        const got = await cards(page);
+        const want = { charts: drawnAs(around, onFill), seeds: seeded(tokens) };
+        const placed = await acrossPages(page, harnessPage, place, async () => ({ cards: await cards(page), roots: (await surfaces(page)).roots }));
+        const got = Object.assign({}, ...placed.map((p) => p.cards)) as Record<string, string>;
         expect(Object.keys(got).length).toBeGreaterThan(10);
         expect(got).toEqual(cardsWithout);
-        const charts = (await surfaces(page)).roots;
+        const charts = Object.assign({}, ...placed.map((p) => p.roots)) as Roots;
         expect(Object.keys(charts).sort()).toEqual(Object.keys(around).sort());
         expect(drawnAs(charts, onFill)).toEqual(want.charts);
         if (place.seed) {

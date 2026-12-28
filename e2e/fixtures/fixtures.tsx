@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -20,6 +20,7 @@ import {
   Sparkline,
   StatusTracker,
 } from "@vaneui/charts";
+import { LABEL_SWEEPS } from "../sections";
 
 export const visits = [
   { day: "Mon", visits: 120 },
@@ -168,8 +169,12 @@ const manyRows = ["North", "South"].map((region, r) => {
   return row;
 });
 
+/** Whether the page draws the card with this id (see `?sections=` in `mount`). */
+const Drawn = createContext<(id: string) => boolean>(() => true);
+
 /** A fixed-width card, so the geometry the specs measure does not depend on the viewport. */
 function Fixture({ id, width = 600, children }: { id: string; width?: number; children: ReactNode }) {
+  if (!useContext(Drawn)(id)) return null;
   return (
     <Card data-fixture={id} style={{ width }}>
       <Text sm secondary>
@@ -499,9 +504,15 @@ export function mount() {
     style.textContent = `[data-fixture] { width: ${cards} !important; }`;
     document.head.append(style);
   }
+  // The label sweeps (e2e/sections.ts) only where the page names them: `?sections=` lists the cards
+  // to draw, by id, and the page draws those alone; without it, every card but the label sweeps.
+  const named = params.get("sections")?.split(",").filter(Boolean);
+  const drawn = named ? (id: string) => named.includes(id) : (id: string) => !LABEL_SWEEPS.includes(id);
   const app = (
     <ThemeProvider>
-      <Fixtures />
+      <Drawn.Provider value={drawn}>
+        <Fixtures />
+      </Drawn.Provider>
     </ThemeProvider>
   );
   const root = document.getElementById("root") as HTMLElement;

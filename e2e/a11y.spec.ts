@@ -1,13 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
 import { chart, css, expect, test } from "./base";
+import { FIXTURE_PAGES, search } from "./sections";
 
 for (const theme of ["light", "dark"]) {
-  test(`no axe violations in ${theme}`, async ({ page, open }) => {
-    await open(theme === "dark" ? "?theme=dark" : "");
-    const results = await new AxeBuilder({ page }).include(".vane-chart").include(".vane-chart-spark").include(".vane-chart-gauge").analyze();
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-  });
+  // every card: the label sweeps on their own page (e2e/sections.ts), the other cards on the default page
+  for (const fixtures of FIXTURE_PAGES) {
+    test(`no axe violations in ${theme}, on ${fixtures.name}`, async ({ page, open }) => {
+      await open(search(fixtures.query, theme === "dark" ? "theme=dark" : ""));
+      const results = await new AxeBuilder({ page }).include(".vane-chart").include(".vane-chart-spark").include(".vane-chart-gauge").analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    });
+  }
 
   test(`no axe violations with a tooltip open in ${theme}`, async ({ page, open }) => {
     await open(theme === "dark" ? "?theme=dark" : "");

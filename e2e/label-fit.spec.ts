@@ -1,5 +1,6 @@
 import { expect, test } from "./base";
 import { categoryCharts, findCutLabels, findOffPromise, findTooFewLabels } from "./labels";
+import { search, sections } from "./sections";
 
 // The labels under a plot thin out only where they would not fit: a plot shows as many evenly
 // spaced names as it has room for, not the fewer a narrower plot of its width tier has room for.
@@ -32,7 +33,8 @@ for (const font of FONTS) {
       test(`on ${card}px cards, the axis shows as many whole labels as fit`, async ({ page, open }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.setViewportSize({ width: Math.max(1280, card + 200), height: 900 });
-        await open(`?cards=${card}px${font.param ? `&font=${font.param}` : ""}`);
+        // the page of the label-fit card alone (e2e/sections.ts)
+        await open(search(sections("label-fit"), `cards=${card}px`, font.param ? `font=${font.param}` : ""));
         await page.evaluate(() => document.fonts.ready);
         await page.evaluate((families) => Promise.all(families.map((family) => document.fonts.load(`12px "${family}"`))), FAMILIES);
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -62,7 +64,8 @@ for (const font of FONTS) {
       test(`on ${card}px cards, the axis shows the promised set with the most labels that fit`, async ({ page, open }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.setViewportSize({ width: Math.max(1280, card + 200), height: 900 });
-        await open(`?cards=${card}px${font.param ? `&font=${font.param}` : ""}`);
+        // the page of the label-many card alone (e2e/sections.ts)
+        await open(search(sections("label-many"), `cards=${card}px`, font.param ? `font=${font.param}` : ""));
         await page.evaluate(() => document.fonts.ready);
         await page.evaluate((families) => Promise.all(families.map((family) => document.fonts.load(`12px "${family}"`))), FAMILIES);
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
