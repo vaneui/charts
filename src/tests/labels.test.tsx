@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { AreaChart, BarChart, ComboChart, Heatmap, LineChart } from "../index";
 import { GEOMETRY, timeAxis } from "../core";
 import type { Axis, Tick } from "./xAxis";
-import { MOST_NAMED, crowding, fewerWhenWider, fitsWhole, mostThatFit, offCategoryAt, offTimeAt, ownPlace, promisedSets, readAxis, shownAt, unevenAt, widthOf, widthsOf } from "./xAxis";
+import { MOST_NAMED, crowding, fewerWhenWider, fitsWhole, loneAt, mostThatFit, offCategoryAt, offTimeAt, ownPlace, promisedSets, readAxis, shownAt, unevenAt, widthOf, widthsOf } from "./xAxis";
 
 // Category labels are fitted to the plot without measuring it: the server works out which labels
 // a plot of each width has room for, and the stylesheet shows them from the plot's own width. These
@@ -32,11 +32,14 @@ const axisOf = (chart: ReactElement) => readAxis(render(chart).container);
 /** The text of the labels shown on a plot `width` px wide. */
 const textsAt = (axis: Axis, width: number) => shownAt(axis, width).map((p) => p.slot.text);
 
-/** The ticks of a time axis over `times`, as LineChart lays them out at the default size. */
-function ticksOf(times: readonly number[]): Tick[] {
+/**
+ * The ticks of a time axis over `times`, as LineChart lays them out at `size`: along the span of the
+ * times, and a lone time in the middle of the plot, where the chart draws its one point.
+ */
+function ticksOf(times: readonly number[], size: keyof typeof GEOMETRY = "md"): Tick[] {
   const t0 = times[0];
   const span = times[times.length - 1] - t0;
-  return timeAxis(times, GEOMETRY.md.ticks + 1).ticks.map((t) => ({ text: t.text, at: ((t.time - t0) / span) * 100 }));
+  return timeAxis(times, GEOMETRY[size].ticks + 1).ticks.map((t) => ({ text: t.text, at: span > 0 ? ((t.time - t0) / span) * 100 : 50 }));
 }
 
 type Kind = "slots" | "points";
@@ -211,7 +214,7 @@ const kinds: [string, Kind, (names: readonly string[], size: { lg?: boolean }) =
   ["LineChart", "points", (names, size) => <LineChart data={names.map((c, i) => ({ c, v: 10 + ((i * 7) % 13) }))} x="c" {...size} />],
   ["AreaChart", "points", (names, size) => <AreaChart data={names.map((c, i) => ({ c, v: 10 + ((i * 7) % 13) }))} x="c" {...size} />],
 ];
-const counts = [2, 3, 5, 7, 8, 10, 12, 14, 18, 20, 24, 29, 30, 31, 36, 41, 45, 52, 60, 80, 81, 90, 119, 120, 160, 200];
+const counts = [1, 2, 3, 5, 7, 8, 10, 12, 14, 18, 20, 24, 29, 30, 31, 36, 41, 45, 52, 60, 80, 81, 90, 119, 120, 160, 200];
 const namings: [string, (n: number) => string[]][] = [
   ["days", dec],
   ["times", clock],
@@ -398,6 +401,153 @@ describe("time axis labels stay at their own time", () => {
     expect(crowding(axis)).toEqual([]);
     expect(fewerWhenWider(axis)).toEqual([]);
     expect(widthsOf(axis).flatMap((w) => offTimeAt(axis, ticksOf(times), w))).toEqual([]);
+  });
+
+  it.each([
+    ["one day", [Date.UTC(2026, 10, 1)]],
+    ["one afternoon", [Date.UTC(2026, 10, 1, 14, 30)]],
+  ] as [string, number[]][])("%s: one label, at its time in the middle of the plot", (_, times) => {
+    const axis = axisOf(<LineChart data={times.map((t) => ({ time: new Date(t), v: 12 }))} x="time" />);
+    expect(axis.slots).toHaveLength(1);
+    expect(crowding(axis)).toEqual([]);
+    expect(fewerWhenWider(axis)).toEqual([]);
+    expect(widthsOf(axis).flatMap((w) => offTimeAt(axis, ticksOf(times), w))).toEqual([]);
+  });
+});
+
+// A chart that names one thing: a report filtered to one month, one region or one plan, a chart of
+// one date, or a time axis whose span holds one round time (six and a half minutes of data every 30
+// seconds, ten days on an xs chart). Its axis writes one label, and the plot is all that label's:
+// it names its category or its time once, under its one bar or point (centred on it where it fits),
+// inside the plot at every width. A name that fits the plot is shown whole, and one longer than the
+// plot ends in an ellipsis that keeps its first letters. Where the chart draws a dot (lines, areas,
+// a combo chart's line) the label is held to that dot, read from the markup; a bar's or a cell's
+// category is its slot, here the whole plot.
+
+/** The first few problems and how many there are, so a failure reads in a screen, not a thousand lines. */
+const few = (problems: readonly string[]) => (problems.length > 6 ? [...problems.slice(0, 6), `and ${problems.length - 6} more`] : [...problems]);
+
+/** Where a chart's dots sit along the axis, in percent, in order (a line or an area drawn with `dots`). */
+const dotsOf = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>(".vane-chart-dot:not([data-active])")).map((d) => parseFloat(d.style.left));
+
+/** A chart of one category named `c`, on the axis kind it draws, with its dots where it has a line. */
+const loneKinds: [string, Kind, (c: string, size: { lg?: boolean }) => ReactElement][] = [
+  ["BarChart", "slots", (c, size) => <BarChart data={[{ c, v: 12 }]} x="c" {...size} />],
+  ["ComboChart", "slots", (c, size) => <ComboChart data={[{ c, a: 12, b: 5 }]} x="c" bars={["a"]} lines={["b"]} dots {...size} />],
+  ["Heatmap", "slots", (c, size) => <Heatmap data={[{ d: "Mon", k0: 4 }, { d: "Tue", k0: 9 }]} y="d" columns={[{ key: "k0", label: c }]} {...size} />],
+  ["LineChart", "points", (c, size) => <LineChart data={[{ c, v: 12 }]} x="c" dots {...size} />],
+  ["AreaChart", "points", (c, size) => <AreaChart data={[{ c, v: 12 }]} x="c" dots {...size} />],
+];
+const loneNames: [string, string][] = [
+  ["a short name", "Q1"],
+  ["a day", "Dec 1"],
+  ["a long name", "Enterprise annual plan"],
+  ["a name wider than a phone's plot", "Enterprise annual plan, billed yearly, for large organisations"],
+  ["a name wider than any plot", Array.from({ length: 16 }, (_, i) => `Enterprise annual plan, billed yearly ${i + 1}`).join(", ")],
+];
+const sizes = [{}, { lg: true }] as const;
+const sized = (size: { lg?: boolean }) => ("lg" in size ? ", lg" : "");
+const loneCategories = loneKinds.flatMap(([kind, place, make]) =>
+  loneNames.flatMap(([naming, name]) => sizes.map((size) => [`${kind} of one category, ${naming}${sized(size)}`, place, name, make(name, size)] as const)),
+);
+
+/** The mark of a chart's one category, in percent along the axis: its dot, or the middle of its slot. */
+function loneMark(container: HTMLElement, kind: Kind): number {
+  const dots = dotsOf(container);
+  return dots.length ? dots[0] : ownPlace(kind, 0, 1).at;
+}
+
+// One date, on each chart that takes dates: lines and areas name it on a time axis, bars and combo
+// charts as their one category. Midnight names the day, 2:30 PM the time, and a string date with
+// `timeAxis` is read as a date too.
+const oneDate = Date.UTC(2026, 10, 1);
+const oneAfternoon = Date.UTC(2026, 10, 1, 14, 30);
+const loneDateKinds: [string, (t: number, size: { lg?: boolean; xs?: boolean }) => ReactElement][] = [
+  ["LineChart", (t, size) => <LineChart data={[{ t: new Date(t), v: 12 }]} x="t" dots {...size} />],
+  ["AreaChart", (t, size) => <AreaChart data={[{ t: new Date(t), v: 12 }]} x="t" dots {...size} />],
+  ["BarChart", (t, size) => <BarChart data={[{ t: new Date(t), v: 12 }]} x="t" {...size} />],
+  ["ComboChart", (t, size) => <ComboChart data={[{ t: new Date(t), a: 12, b: 5 }]} x="t" bars={["a"]} lines={["b"]} dots {...size} />],
+  ["LineChart of a string date", (t, size) => <LineChart data={[{ t: new Date(t).toISOString(), v: 12 }]} x="t" timeAxis dots {...size} />],
+];
+const loneDates = loneDateKinds.flatMap(([kind, make]) =>
+  [oneDate, oneAfternoon].flatMap((t) =>
+    ([{ xs: true }, {}, { lg: true }] as const).map((size) => {
+      const geometry = "xs" in size ? "xs" : "lg" in size ? "lg" : "md";
+      return [`${kind}, ${new Date(t).toISOString()}${"xs" in size ? ", xs" : sized(size)}`, ticksOf([t], geometry)[0].text, make(t, size)] as const;
+    }),
+  ),
+);
+
+// A time axis whose span holds one round time names that time alone, wherever it falls along the
+// axis: of data every 30 seconds from 12:05:30 to 12:12 AM, 12:10 AM at 69% of the plot; from
+// 12:02:30 AM, 12:05 AM at 38%; over five minutes from 12:05:30 AM on an xs chart, 12:10 AM at 90%;
+// of ten days from November 3 on an xs chart, Nov 9 at 67%. Its label sits over its time, the point
+// the chart draws for that time: centred on it where it fits, and moved to an end of the plot over
+// it where it does not.
+const every30s = (from: number, count = 14) => Array.from({ length: count }, (_, i) => Date.UTC(2026, 0, 1, 0, 0, from + i * 30));
+const tenDays = Array.from({ length: 10 }, (_, i) => Date.UTC(2026, 10, 3 + i));
+const loneTicks = (
+  [
+    ["six and a half minutes every 30 seconds from 12:05:30 AM", every30s(330), "md"],
+    ["six and a half minutes every 30 seconds from 12:02:30 AM", every30s(150), "md"],
+    ["five minutes every 30 seconds from 12:05:30 AM, xs", every30s(330, 11), "xs"],
+    ["ten days from November 3, xs", tenDays, "xs"],
+  ] as const
+).flatMap(([what, times, size]) =>
+  (
+    [
+      ["LineChart", (data: { t: Date; v: number }[]) => <LineChart data={data} x="t" dots {...{ [size]: true }} />],
+      ["AreaChart", (data: { t: Date; v: number }[]) => <AreaChart data={data} x="t" dots {...{ [size]: true }} />],
+    ] as const
+  ).map(([kind, make]) => [`${kind} of ${what}`, times, size, make(times.map((t, i) => ({ t: new Date(t), v: 10 + ((i * 7) % 5) })))] as const),
+);
+
+describe("a chart that names one thing", () => {
+  it.each(loneCategories)("%s: one label, centred under its one bar or point, inside the plot and whole while it fits, at every width", (_, kind, name, chart) => {
+    const { container } = render(chart);
+    const axis = readAxis(container);
+    const at = loneMark(container, kind);
+    // the one category's bar, cell or point is in the middle of the plot
+    expect(at).toBeCloseTo(50, 3);
+    expect(few([...axis.problems, ...widthsOf(axis).flatMap((w) => loneAt(axis, name, at, w))])).toEqual([]);
+  });
+
+  it.each(loneDates)("%s: one date, named once, centred under its one bar or point, inside the plot and whole at every width", (_, name, chart) => {
+    const { container } = render(chart);
+    const axis = readAxis(container);
+    const at = loneMark(container, "slots");
+    expect(at).toBeCloseTo(50, 3);
+    expect(few([...axis.problems, ...widthsOf(axis).flatMap((w) => loneAt(axis, name, at, w))])).toEqual([]);
+    expect(few(crowding(axis))).toEqual([]);
+  });
+
+  it.each(loneTicks)("%s: the one round time is named once, over its own point, inside the plot and whole at every width", (_, times, size, chart) => {
+    const axis = timeAxis(times, GEOMETRY[size].ticks + 1);
+    // the premise: the span holds one round time, and the data has a point at it
+    expect(axis.ticks).toHaveLength(1);
+    const index = times.indexOf(axis.ticks[0].time);
+    expect(index).not.toBe(-1);
+    const { container } = render(chart);
+    const at = dotsOf(container)[index];
+    expect(at).toBeCloseTo(ticksOf(times, size)[0].at, 3);
+    const read = readAxis(container);
+    expect(read.problems).toEqual([]);
+    expect({
+      "under its own time": few(widthsOf(read).flatMap((w) => loneAt(read, axis.ticks[0].text, at, w))),
+      "at its own time": few(widthsOf(read).flatMap((w) => offTimeAt(read, ticksOf(times, size), w))),
+      "inside the plot and whole": few(crowding(read)),
+    }).toEqual({ "under its own time": [], "at its own time": [], "inside the plot and whole": [] });
+  });
+
+  it("the plan name of the e2e fixtures is wider than a phone's plot and narrower than a 600px card's, whole where it fits and cut to the plot where it does not", () => {
+    // `lone-bar-long` and `lone-line-long` in e2e/fixtures/fixtures.tsx: on a 320px or 375px phone
+    // the plot is 207 to 262px wide, and on a 600px card 519px
+    const name = loneNames[3][1];
+    const axis = axisOf(<BarChart data={[{ c: name, v: 12 }]} x="c" />);
+    const own = widthOf(name, 12);
+    expect(own).toBeGreaterThan(300);
+    expect(own).toBeLessThan(480);
+    expect(few(widthsOf(axis).flatMap((w) => loneAt(axis, name, 50, w)))).toEqual([]);
   });
 });
 

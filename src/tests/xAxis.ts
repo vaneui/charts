@@ -390,6 +390,51 @@ export function offTimeAt(axis: Axis, ticks: readonly Tick[], width: number): st
   return problems;
 }
 
+/**
+ * What a reader cannot read of an axis that names one thing alone on a plot `width` px wide: a
+ * chart of one category, of one date, or a time axis whose span holds one round time. `name` is the
+ * label it must show, and `at` where its mark lies along the axis, in percent (its one bar or
+ * point, or the point at that time). The axis shows that label and no other, inside the plot, and
+ * the plot is all its own: text that fits the plot is shown whole, and text longer than the plot is
+ * cut to the plot, keeping at least its first `KEPT_CHARS` letters and an ellipsis. Text that fits
+ * centred on its mark inside the plot is centred on it; wider text reaches an end of the plot, with
+ * its mark still under it. Text of every width up to twice the plot's is checked, so a font wider
+ * than the estimate is held to the same.
+ */
+export function loneAt(axis: Axis, name: string, at: number, width: number): string[] {
+  const where = `at ${fmt(width)}px`;
+  const shown = shownAt(axis, width);
+  if (shown.length !== 1 || shown[0].slot.text !== name) {
+    return [`${where}: the axis shows ${shown.length} labels (${shown.map((p) => `"${p.slot.text}"`).join(", ")}), where "${name}" alone names its chart`];
+  }
+  const p = shown[0];
+  const x = (at * width) / 100;
+  const own = widthOf(name, p.slot.px);
+  const first = widthOf(`${Array.from(name).slice(0, KEPT_CHARS).join("")}\u2026`, p.slot.px);
+  const problems = new Set<string>();
+  for (const t of [0.01, own / 4, own / 2, own, own * 1.25, width / 4, width / 2, width - 1, width, width * 1.5, width * 2]) {
+    const b = p.box(t);
+    const drawn = b.right - b.left;
+    const text = `"${name}" drawn ${fmt(t)}px wide`;
+    if (b.left < -EPS || b.right > width + EPS) problems.add(`${where}: ${text} reaches ${fmt(b.left)} to ${fmt(b.right)}px, past the ends of the plot`);
+    if (t <= width + EPS) {
+      if (drawn < t - PX) problems.add(`${where}: ${text} is cut to ${fmt(drawn)}px, and the plot holds it whole`);
+    } else if (drawn < Math.min(first, width) - PX) {
+      problems.add(`${where}: ${text} is cut to ${fmt(drawn)}px, less than its first ${KEPT_CHARS} letters and an ellipsis (${fmt(first)}px)`);
+    }
+    const middle = (b.left + b.right) / 2;
+    if (drawn <= 2 * Math.min(x, width - x) + PX) {
+      if (Math.abs(middle - x) > PX) problems.add(`${where}: ${text} spans ${fmt(b.left)} to ${fmt(b.right)}px, not centred on its mark at ${fmt(x)}px`);
+    } else {
+      const atEnd = b.left <= 0.5 || b.right >= width - 0.5;
+      if (!atEnd || b.left > x + PX || b.right < x - PX) {
+        problems.add(`${where}: ${text} spans ${fmt(b.left)} to ${fmt(b.right)}px, too wide to centre on its mark at ${fmt(x)}px and not moved to an end of the plot over it`);
+      }
+    }
+  }
+  return [...problems];
+}
+
 /** The most labels the markup of an axis holds, across all the sets it shows. */
 export const MOST_NAMED = 40;
 

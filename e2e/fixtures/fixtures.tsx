@@ -169,6 +169,20 @@ const manyRows = ["North", "South"].map((region, r) => {
   return row;
 });
 
+// Charts that name one thing: a report filtered to one month or one plan, a chart of one date, and
+// a time axis whose span holds one round time. The axis writes one label, under the chart's one bar
+// or point (under the point at its time), centred on it where it fits, inside the plot at every
+// width, whole while the plot holds it, and cut with its first letters kept when it is longer
+// (e2e/rtl.spec.ts, phone.spec.ts, whole-labels.spec.ts). The plan's name is wider than a phone's
+// plot and narrower than a 600px card's.
+const oneMonth = [{ month: "Nov", revenue: 48100 }];
+const onePlan = [{ plan: "Enterprise annual plan, billed yearly, for large organisations", revenue: 48100 }];
+const oneDay = [{ date: new Date(Date.UTC(2026, 10, 1)), visits: 420 }];
+// Every 30 seconds from 12:05:30 AM (UTC): over six and a half minutes the axis names 12:10 AM
+// alone, the 10th point, at 69% of the plot; over five minutes on an xs chart, the same point at
+// 90%, too near the plot's end for its label to centre on it on a phone.
+const every30s = (count: number) => Array.from({ length: count }, (_, i) => ({ time: new Date(Date.UTC(2026, 0, 1, 0, 5, 30 + i * 30)), requests: 300 + ((i * 53) % 170) }));
+
 /** Whether the page draws the card with this id (see `?sections=` in `mount`). */
 const Drawn = createContext<(id: string) => boolean>(() => true);
 
@@ -333,6 +347,16 @@ function Fixtures() {
         <BarChart data-testid="bidi-bar" data={quarters} x="quarter" />
         <BarChart data-testid="bidi-horizontal" data={quarters} x="quarter" horizontal />
         <FunnelChart data-testid="bidi-funnel" data={quarters.map((q) => ({ label: q.quarter, value: q.sales }))} />
+      </Fixture>
+      <Fixture id="lone">
+        <BarChart data-testid="lone-bar" data={oneMonth} x="month" />
+        <BarChart data-testid="lone-bar-long" data={onePlan} x="plan" />
+        <LineChart data-testid="lone-line-long" data={onePlan} x="plan" />
+      </Fixture>
+      <Fixture id="lone-time">
+        <LineChart data-testid="lone-date" data={oneDay} x="date" />
+        <LineChart data-testid="lone-tick" data={every30s(14)} x="time" />
+        <LineChart data-testid="lone-tick-edge" data={every30s(11)} x="time" xs />
       </Fixture>
       <Fixture id="label-widths">
         <BarChart data-testid="widths-horizontal" data={reps} x="rep" horizontal />

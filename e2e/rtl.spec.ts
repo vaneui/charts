@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { box, chart, expect, test } from "./base";
-import { LABEL_WIDTHS, activePlace, categoryCharts, findCutShortNames, findLabelProblems, findLabelsOffTheirCategory, findStubs } from "./labels";
+import { LABEL_WIDTHS, activePlace, categoryCharts, findCutShortNames, findLabelProblems, findLabelsOffTheirCategory, findLoneLabelProblems, findStubs } from "./labels";
 import type { CategoryChart } from "./labels";
 import { FIXTURE_PAGES, search } from "./sections";
 import type { FixturePage } from "./sections";
@@ -33,7 +33,7 @@ async function hoverCentre(page: Page, mark: Locator) {
 const CATEGORY_CHARTS = (fixtures: FixturePage) =>
   fixtures.sweeps
     ? ["stress-long-bar", "stress-long-line", "stress-long-heatmap", "widths-years", "widths-caps"]
-    : ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "bar", "combo", "heatmap", "line"];
+    : ["stress-bar", "stress-combo", "stress-heatmap", "stress-line", "stress-area", "stress-bar-names", "stress-line-names", "bar", "combo", "heatmap", "line", "lone-bar", "lone-bar-long", "lone-line-long"];
 
 /** Where the chart draws its first and its last category, from the keyboard: Home and End. */
 async function categoryEnds(page: Page, c: CategoryChart) {
@@ -80,6 +80,52 @@ async function checkCategoryLabels(page: Page, fixtures: FixturePage, { viewport
     ...(await page.evaluate(findStubs, "[data-fixture]")),
     ...(await page.evaluate(findCutShortNames, { ids: charts.map((c) => c.id), width })),
   ]).toEqual([]);
+}
+
+/**
+ * The charts that name one thing, on the default page: one category, one date, and a time axis whose
+ * span holds one round time. `point` is the point the label names, from the first: the data of
+ * `lone-tick` and `lone-tick-edge` runs every 30 seconds from 12:05:30 AM, and 12:10 AM, the one
+ * time their axes name, is the 10th point (at 69% of the plot, and at 90% of the xs chart's).
+ */
+const LONE: { id: string; kind: CategoryChart["kind"]; point: number; title: RegExp }[] = [
+  { id: "lone-bar", kind: "slots", point: 0, title: /^Nov$/ },
+  { id: "lone-bar-long", kind: "slots", point: 0, title: /^Enterprise annual plan/ },
+  { id: "lone-line-long", kind: "points", point: 0, title: /^Enterprise annual plan/ },
+  { id: "lone-date", kind: "points", point: 0, title: /^Nov 1, 2026$/ },
+  { id: "lone-tick", kind: "points", point: 9, title: /12:10:00 AM$/ },
+  { id: "lone-tick-edge", kind: "points", point: 9, title: /12:10:00 AM$/ },
+];
+
+// A chart that names one thing writes one label, and the plot is all its own: the label sits over
+// the chart's one bar or point (the point at its time, on a time axis whose span holds one round
+// time), centred on it where it fits, inside the plot, whole while the plot holds it, and cut with
+// an ellipsis and its first letters kept when it is longer. The mark is read from the keyboard
+// (Home, then the right arrow), so the label is held to what the chart draws.
+async function checkLoneLabels(page: Page, { name, viewport, card }: (typeof LABEL_WIDTHS)[number]) {
+  await page.setViewportSize({ width: viewport, height: 900 });
+  await page.addStyleTag({ content: `[data-fixture] { width: ${card} !important; }` });
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const problems: string[] = [];
+  for (const { id, kind, point, title } of LONE) {
+    const root = chart(page, id);
+    const plot = root.locator('[role="application"]');
+    await plot.focus();
+    await page.keyboard.press("Home");
+    for (let i = 0; i < point; i++) await page.keyboard.press("ArrowRight");
+    // the point the label names: its tooltip names the same category or time
+    await expect(root.locator(".vane-chart-tooltip-title"), `${id}: point ${point}`).toHaveText(title);
+    const place = await root.evaluate(activePlace, kind);
+    await page.keyboard.press("Escape");
+    await plot.blur();
+    if (!place) {
+      problems.push(`${id}: the keyboard shows no mark at point ${point}`);
+      continue;
+    }
+    problems.push(...(await root.evaluate(findLoneLabelProblems, { mark: (place.from + place.to) / 2, width: name })));
+  }
+  expect(problems).toEqual([]);
 }
 
 async function checkNoSpills(page: Page) {
@@ -184,6 +230,12 @@ for (const dir of ["ltr", "rtl"] as const) {
       test(`every category label shown sits over its own category, with ${width.name}`, async ({ page }) => {
         test.setTimeout(120_000);
         await checkCategoryLabels(page, FIXTURE_PAGES[0], width);
+      });
+    }
+
+    for (const width of LABEL_WIDTHS) {
+      test(`a chart of one category or one date names it once, over its mark, with ${width.name}`, async ({ page }) => {
+        await checkLoneLabels(page, width);
       });
     }
 

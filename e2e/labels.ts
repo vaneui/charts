@@ -190,6 +190,66 @@ export function findLabelsOffTheirCategory({ chart, first, last, width }: { char
 }
 
 /**
+ * What a reader cannot read under a chart that names one thing: one category, one date, or a time
+ * axis whose span holds one round time. The axis shows one label, and the plot is all its own: the
+ * label lies inside the plot, over its mark at `mark` px from the plot's left edge (its one bar or
+ * point, or the point at its time), centred on it where the text fits centred inside the plot, and
+ * otherwise starting or ending at an edge of the plot with the mark under it. Its name is whole
+ * while the plot holds it; a longer one ends in an ellipsis and keeps at least its first three
+ * letters. The text is measured as it is drawn: its own extent, within the label's box when it is
+ * cut. Runs in the chart's root element (`locator.evaluate(findLoneLabelProblems, { mark, width })`).
+ */
+export function findLoneLabelProblems(root: Element, { mark, width }: { mark: number; width: string }) {
+  const px = (v: number) => Math.round(v * 10) / 10;
+  const at = `${root.getAttribute("data-testid")} with ${width}`;
+  const plot = root.querySelector(".vane-chart-plot")!.getBoundingClientRect();
+  const shown = Array.from(root.querySelectorAll<HTMLElement>(".vane-chart-xlabel")).filter((el) => {
+    for (let e: Element | null = el; e && e !== root; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.display === "none" || s.visibility === "hidden") return false;
+    }
+    return el.getBoundingClientRect().width >= 1;
+  });
+  if (shown.length !== 1) return [`${at}: ${shown.length} labels show under the plot (${shown.map((el) => `"${el.textContent}"`).join(", ")}), not one`];
+  const el = shown[0];
+  const name = el.textContent ?? "";
+  const s = getComputedStyle(el);
+  const box = el.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const text = range.getBoundingClientRect();
+  const full = text.width;
+  const cut = el.scrollWidth > el.clientWidth + 0.5 || full > box.width + 0.5;
+  // what shows: the text, and of a cut one the part inside the label's box
+  const left = (cut ? Math.max(text.left, box.left) : text.left) - plot.left;
+  const right = (cut ? Math.min(text.right, box.right) : text.right) - plot.left;
+  const drawn = right - left;
+  const problems: string[] = [];
+  if (left < -0.5 || right > plot.width + 0.5) problems.push(`${at}: "${name}" spans ${px(left)} to ${px(right)}px, past the ends of the ${px(plot.width)}px plot`);
+  if (full <= plot.width + 0.5) {
+    if (cut) problems.push(`${at}: "${name}" is cut to ${px(drawn)}px of its ${px(full)}px, and the ${px(plot.width)}px plot holds it whole`);
+  } else {
+    if (s.textOverflow !== "ellipsis") problems.push(`${at}: "${name}" is cut with no ellipsis (text-overflow: ${s.textOverflow})`);
+    const probe = document.createElement("span");
+    probe.textContent = `${Array.from(name).slice(0, 3).join("")}\u2026`;
+    probe.style.cssText = `font-family: ${s.fontFamily}; font-size: ${s.fontSize}; font-weight: ${s.fontWeight}; letter-spacing: ${s.letterSpacing}; white-space: nowrap; position: absolute; visibility: hidden;`;
+    document.body.append(probe);
+    const least = probe.getBoundingClientRect().width;
+    probe.remove();
+    if (drawn < least - 0.5) problems.push(`${at}: "${name}" is cut to ${px(drawn)}px, and its first three letters and an ellipsis take ${px(least)}px`);
+  }
+  const middle = (left + right) / 2;
+  if (drawn <= 2 * Math.min(mark, plot.width - mark) + 1) {
+    if (Math.abs(middle - mark) > 1) {
+      problems.push(`${at}: "${name}" spans ${px(left)} to ${px(right)}px, centred at ${px(middle)}px, not on its mark at ${px(mark)}px of the ${px(plot.width)}px plot`);
+    }
+  } else if (!((left <= 0.5 || right >= plot.width - 0.5) && left <= mark + 0.5 && right >= mark - 0.5)) {
+    problems.push(`${at}: "${name}" spans ${px(left)} to ${px(right)}px, too wide to centre on its mark at ${px(mark)}px, and not moved to an edge of the ${px(plot.width)}px plot over it`);
+  }
+  return problems;
+}
+
+/**
  * Category labels of ten characters or fewer that end in an ellipsis. A short name is shown whole or
  * left out: cut, it reads as another category ("Day 26" as "Day 2", "Dec 29" as "Dec 2"). Runs in
  * the page like `findLabelProblems`.
