@@ -3,8 +3,9 @@
 import type { CSSProperties, ComponentPropsWithoutRef } from "react";
 import type { ChartAppearance, ChartBaseProps, ChartColor, ChartRangeProps, ChartRenderTooltip, ChartValue, XValue } from "./core";
 import { APPEARANCES, GEOMETRY, SIZES, chartStrings, formatter, humanize, listNames, pick, seriesColor, timeAxis, toNumber, toTime } from "./core";
-import type { AxisLabel, KeyKind, LabelPlace, ReferenceLine, ReferenceRange, TooltipRow } from "./frame";
+import type { AxisLabel, KeyKind, ReferenceLine, ReferenceRange, TooltipRow } from "./frame";
 import { DataTable, Legend } from "./frame";
+import { GLYPH_RUNS, GLYPH_WIDTHS, SYMBOL_FROM, SYMBOL_GROUP, SYMBOL_TO, SYMBOL_WIDTHS, ZERO_WIDTH } from "./glyphs";
 
 /** The keys of a row whose values are strings: the ones that can label the x axis. */
 export type DataKey<T> = Extract<keyof T, string>;
@@ -98,235 +99,321 @@ export function normalizeSeries(data: readonly Row[], x: string, series: readonl
   });
 }
 
-/**
- * The narrowest plot each width tier of the stylesheet lays its labels out for, in px: wider than
- * 480px, 220 to 480px, and below 220px (down to a phone's card whose row names take 40% of it). A
- * label that fits there fits every wider plot of its tier.
- */
-const PLOT_PX = { 1: 480, 2: 220, 4: 126 } as const;
-/** The space between two labels, in px: the stylesheet takes it off each label's room. */
+/** The space between two labels, in px: the stylesheet keeps half of it on each side of a label's room. */
 const LABEL_GAP = 4;
+/** The space a label centred on its point keeps from the ends of the plot, in px: only the first and the last category's labels reach them. */
+const EDGE_GAP = 1;
 /** The text sizes of the labels, in px. */
 const TEXT_PX = { xs: 12, sm: 14 } as const;
 /** Names past this many characters end in an ellipsis rather than leave out more of their neighbours. */
 const LABEL_CHARS = 10;
+/** The widest plot the labels are planned for, in px: a wider one shows the labels of this width. */
+const MAX_PLOT = 2400;
+/** The most plans an axis switches between: the stylesheet reads this many (`--vane-chart-w*`, `--vane-chart-d*` in charts.css). */
+const MAX_PLANS = 12;
+/** The most labels an axis writes, across all its plans: a long axis shows evenly spaced ones. */
+const MAX_NAMED = 40;
+/** The room of a label with no neighbour on its side, in percent of the axis: the stylesheet keeps it inside the axis. */
+const NO_LIMIT = 400;
 
-type Tier = 1 | 2 | 4;
 type TextSize = "xs" | "sm";
 
-/**
- * About how wide each character is, in em: its width in Inter with the tabular digits the charts
- * set (wider than the common system fonts and Arial in nearly every glyph), rounded up with at
- * least 0.01em to spare. Capitals, `m`, `w` and tabular digits are wide and `i`, `l` and the stops
- * narrow, so the width of a label is the sum of its characters, not their count: "WEDNESDAY" is
- * wider than "Wednesday", and "2026" than "June".
- */
-const GLYPHS: readonly (readonly [number, string])[] = [
-  [0.26, "ijl"],
-  [0.31, " .,:;!'I"],
-  [0.35, "ft|\\`"],
-  [0.41, "r()[]{}/"],
-  [0.49, '"^_°'],
-  [0.56, "?skx"],
-  [0.6, "acevyzFJL"],
-  [0.63, "bdghnopquE"],
-  [0.66, "0123456789#$&*+-<=>~PRSTZ"],
-  [0.72, "ABKVXY€"],
-  [0.78, "CDGHNOQU"],
-  [0.92, "mwM…"],
-  [1.02, "%@W—æœÆŒ"],
-];
-const GLYPH_EM = new Map(GLYPHS.flatMap(([em, chars]) => Array.from(chars, (c) => [c, em] as const)));
-/** Characters that take no room of their own: combining marks, joiners, variation selectors. */
-const ZERO_WIDTH = /^[\p{M}\p{Cf}]$/u;
-/** Characters a full em wide: CJK, kana, Hangul, full-width forms. */
-const FULL_WIDTH = /^[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]$/u;
-/** Symbols and emoji, wider than a letter: by block, so the server and every browser agree on new ones. */
-const SYMBOL = /^[\u2190-\u23ff\u2460-\u27bf\u2900-\u2bff\u{1f000}-\u{1faff}]$/u;
-
-/** About how wide one character is, in em (see `GLYPHS`); a letter with an accent as its letter. */
-function glyphEm(c: string): number {
-  const known = GLYPH_EM.get(c) ?? GLYPH_EM.get(c.normalize("NFD")[0]);
-  if (known !== undefined) return known;
-  if (ZERO_WIDTH.test(c)) return 0;
-  if (FULL_WIDTH.test(c)) return 1;
-  if (SYMBOL.test(c)) return 1.25;
-  return c !== c.toLowerCase() ? 0.78 : 0.66;
+/** One string of `GLYPH_WIDTHS` read back: a width in hundredths of an em per character. */
+function decodeWidths(text: string): Uint8Array {
+  const out: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    out.push(code === 126 ? text.charCodeAt(++i) - 32 + 94 : code - 32);
+  }
+  return Uint8Array.from(out);
+}
+const FONT_WIDTHS = GLYPH_WIDTHS.map(decodeWidths);
+const SYMBOLS = decodeWidths(SYMBOL_WIDTHS);
+/** `ZERO_WIDTH` read back: first and last code point of each range, in order. */
+const ZERO: number[] = [];
+{
+  const parts = ZERO_WIDTH.split(",");
+  let end = 0;
+  for (let i = 0; i + 1 < parts.length; i += 2) {
+    const from = end + parseInt(parts[i], 36);
+    end = from + parseInt(parts[i + 1], 36);
+    ZERO.push(from, end);
+  }
 }
 
-/** About how wide a label is, in em: its characters' widths, of the first `LABEL_CHARS` when it is longer (it ends in an ellipsis). */
-function textEm(text: string): number {
-  let em = 0;
-  for (const c of Array.from(text).slice(0, LABEL_CHARS)) em += glyphEm(c);
-  return em;
+/** Where a code point is in the tables of `GLYPH_WIDTHS`, or -1. */
+function tableIndex(cp: number): number {
+  let offset = 0;
+  for (const [from, to] of GLYPH_RUNS) {
+    if (cp < from) return -1;
+    if (cp <= to) return offset + cp - from;
+    offset += to - from + 1;
+  }
+  return -1;
 }
 
-/** What a label needs along the axis, in px: its width at its text size and the gap beside it. */
-const lengthOf = (text: string, size: TextSize) => textEm(text) * TEXT_PX[size] + LABEL_GAP;
-
-/** How much of the axis a label of that length needs at a width tier, in percent: its share of the narrowest plot there. */
-const needOf = (length: number, tier: Tier) => (length * 100) / PLOT_PX[tier];
-
-/**
- * How many labels of `length` (see `lengthOf`) fit at a width tier. A label at an end of the axis
- * (a line chart's first point) starts there and takes a whole label's width beside its point, so
- * one fewer fits.
- */
-const fitting = (tier: Tier, length: number, atEnd = false) => Math.max(1, Math.floor(PLOT_PX[tier] / length) - (atEnd ? 1 : 0));
-
-type Align = "start" | "centre" | "end";
-/** How much of a label's room lies before and after its point, by its alignment. */
-const BEFORE: Record<Align, number> = { start: 0, centre: 0.5, end: 1 };
-const AFTER: Record<Align, number> = { start: 1, centre: 0.5, end: 0 };
-/** A label's point, how it is aligned there, and its length (see `lengthOf`). */
-type Placed = { x: number; align: Align; length: number };
+/** Whether a code point outside the tables draws nothing of its own: a mark, a joiner, a selector, a direction mark. */
+function drawsNothing(cp: number): boolean {
+  let lo = 0;
+  let hi = ZERO.length / 2 - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (cp < ZERO[mid * 2]) hi = mid - 1;
+    else if (cp > ZERO[mid * 2 + 1]) lo = mid + 1;
+    else return true;
+  }
+  return false;
+}
 
 /**
- * Where the room of two neighbouring labels meets: each gets room in proportion to its length,
- * however each is aligned, so a short label at the start of the axis leaves a longer neighbour its
- * share.
+ * How wide a code point outside the tables is, in hundredths of an em: nothing for a mark, the
+ * widest of its group for a symbol, an emoji's width, and a full em for everything else (CJK,
+ * kana, Hangul and full-width forms are an em wide, and the letters of the other scripts fit one).
  */
-const meeting = (a: Placed, b: Placed) => {
-  const fa = AFTER[a.align] * a.length;
-  const fb = BEFORE[b.align] * b.length;
-  return fa + fb > 0 ? a.x + ((b.x - a.x) * fa) / (fa + fb) : (a.x + b.x) / 2;
-};
+function otherWidth(cp: number): number {
+  if (drawsNothing(cp)) return 0;
+  if (cp >= SYMBOL_FROM && cp <= SYMBOL_TO) return SYMBOLS[Math.floor((cp - SYMBOL_FROM) / SYMBOL_GROUP)];
+  if (cp >= 0x1f000 && cp <= 0x1faff) return 125;
+  return 100;
+}
 
-/** The room of each label between the axis ends and where it meets its neighbours, in percent (rounded down, so neighbours never overlap). */
-function roomsOf(placed: readonly Placed[]): number[] {
-  return placed.map((l, j) => {
-    const before = j > 0 ? meeting(placed[j - 1], l) : 0;
-    const after = j < placed.length - 1 ? meeting(l, placed[j + 1]) : 100;
-    let room = Infinity;
-    if (BEFORE[l.align] > 0) room = Math.min(room, (l.x - before) / BEFORE[l.align]);
-    if (AFTER[l.align] > 0) room = Math.min(room, (after - l.x) / AFTER[l.align]);
-    return Math.max(0, Math.floor(room * 1000) / 1000);
+/**
+ * How wide a label is, in em, as the axis works it out from its letters alone: the sum of its
+ * characters' advances in Inter (with the tabular digits the charts set), DejaVu Sans and
+ * Liberation Sans, the widest of the three sums (see src/glyphs.ts). Marks, joiners and selectors
+ * take no room. With `chars`, only the first `chars` characters that take room count: a longer
+ * label ends in an ellipsis. The tables are fixed code points, so the server and every browser
+ * give a label the same room, whatever their Unicode version.
+ */
+export function textEm(text: string, chars = Infinity): number {
+  const sums = FONT_WIDTHS.map(() => 0);
+  let counted = 0;
+  for (const c of text) {
+    if (counted >= chars) break;
+    const cp = c.codePointAt(0) as number;
+    const at = tableIndex(cp);
+    let takes = false;
+    for (let f = 0; f < sums.length; f++) {
+      const w = at >= 0 ? FONT_WIDTHS[f][at] : otherWidth(cp);
+      sums[f] += w;
+      if (w > 0) takes = true;
+    }
+    if (takes) counted++;
+  }
+  return Math.max(...sums) / 100;
+}
+
+/**
+ * A label to fit: its point along the axis in percent, how wide it is in px (see `textEm`), and
+ * whether it is the first (`start`) or the last (`end`) of the axis, or both: those may move off
+ * their point to stay inside the plot, the first as far as the start of the axis and the last as
+ * far as its end. Every other label is centred on its point.
+ */
+interface Mark {
+  x: number;
+  width: number;
+  edge?: "start" | "end" | "both";
+}
+
+/** The labels shown together: indexes into the marks, in order, and the narrowest plot they fit, in px. */
+interface Plan {
+  members: number[];
+  plot: number;
+}
+
+/**
+ * Collects lower bounds on the plot width: `need(c1, c0)` asks that `c1 * W / 100 >= c0`, with
+ * `c1` zero or more.
+ */
+function bounds() {
+  let least = 0;
+  return {
+    need(c1: number, c0: number) {
+      if (c0 <= 0) return;
+      least = c1 > 0 ? Math.max(least, (c0 * 100) / c1) : Infinity;
+    },
+    get least() {
+      return least;
+    },
+  };
+}
+
+/** What a label reaches past its point along the axis, as `W * coef / 100 + px`: each form is a bound its edge never passes. */
+type Reach = readonly (readonly [coef: number, px: number])[];
+/** The right edge of a label, from its own point: centred, or the first label held at the start of the axis. */
+const rightOf = (m: Mark): Reach => (m.edge === "start" ? [[m.x, m.width / 2], [0, m.width]] : [[m.x, m.width / 2]]);
+/** The left edge of a label: centred, or the last label held at the end of the axis. */
+const leftOf = (m: Mark): Reach => (m.edge === "end" ? [[m.x, -m.width / 2], [100, -m.width]] : [[m.x, -m.width / 2]]);
+
+/**
+ * The narrowest plot, in px, on which every label of `members` fits whole: inside the plot and
+ * `LABEL_GAP` apart. A label is centred on its point; the first and the last of the axis move as far
+ * as the plot's edge when they need to. Infinity when they never fit.
+ */
+function narrowest(marks: readonly Mark[], members: readonly number[]): number {
+  const b = bounds();
+  members.forEach((k, j) => {
+    const m = marks[k];
+    if (m.edge) b.need(100, m.width);
+    else {
+      b.need(m.x, m.width / 2 + EDGE_GAP);
+      b.need(100 - m.x, m.width / 2 + EDGE_GAP);
+    }
+    if (j === 0) return;
+    const a = marks[members[j - 1]];
+    for (const [cr, kr] of rightOf(a)) for (const [cl, kl] of leftOf(m)) b.need(cl - cr, kr - kl + LABEL_GAP);
+  });
+  return b.least;
+}
+
+/**
+ * The room of each label of a plan on a plot `plot` px wide, in thousandths of a percent of the
+ * axis: twice the distance from its point to where its room meets a neighbour's, on the nearer
+ * side. Where two neighbours' rooms meet, each gets room in proportion to what it needs there, so
+ * the space between them is shared. A side with no neighbour (the ends of the axis) sets no limit:
+ * the stylesheet keeps the label inside the axis.
+ */
+function roomsAt(marks: readonly Mark[], members: readonly number[], plot: number): number[] {
+  const X = (m: Mark) => (m.x * plot) / 100;
+  const right = (m: Mark) => (m.edge === "start" ? Math.max(m.width, Math.min(X(m) + m.width / 2, plot)) : X(m) + m.width / 2);
+  const left = (m: Mark) => (m.edge === "end" ? Math.max(0, Math.min(X(m) - m.width / 2, plot - m.width)) : X(m) - m.width / 2);
+  const meets: number[] = [];
+  for (let j = 1; j < members.length; j++) {
+    const a = marks[members[j - 1]];
+    const b = marks[members[j]];
+    const fa = right(a) - X(a) + LABEL_GAP / 2;
+    const fb = X(b) - left(b) + LABEL_GAP / 2;
+    meets.push(X(a) + ((X(b) - X(a)) * fa) / (fa + fb));
+  }
+  return members.map((k, j) => {
+    const m = marks[k];
+    const before = j > 0 && m.edge !== "start" ? X(m) - meets[j - 1] : Infinity;
+    const after = j < members.length - 1 && m.edge !== "end" ? meets[j] - X(m) : Infinity;
+    const room = 2 * Math.min(before, after);
+    return Math.floor((Number.isFinite(room) ? Math.min(NO_LIMIT, (room * 100) / plot) : NO_LIMIT) * 1000);
   });
 }
 
-/** How much less room than it needs a label may get: what `roomsOf` rounds away. */
-const ROUNDING = 0.01;
-
 /**
- * Where the first and the last label shown may go when centred on its point leaves it too little
- * room. Without it (a time axis) they start or end at their point. With it the labels name
- * categories and each stays over its own: with `start` the first label names the first slot and may
- * start at the start of the axis, and with `end` the last label names the last slot and may end at
- * its end. A label on a line's first or last point starts or ends there anyway; no other label
- * moves off its category.
+ * The narrowest plot, in px, on which every label of a plan gets the room it needs from the rooms
+ * the stylesheet is given (`rooms`, rounded down): its room less the gap, and inside the axis.
  */
-export interface LabelEnds {
-  start: boolean;
-  end: boolean;
-}
-
-/**
- * The labels `shown` (indexes into `labels`, in order) at a width tier: each centred on its point,
- * or starting or ending there at an end of the axis. The first and the last stay centred where they
- * get the room they need and otherwise take the place `ends` allows that leaves them the most room.
- */
-function layout(labels: readonly AxisLabel[], shown: readonly number[], tier: Tier, text: TextSize, ends: LabelEnds | undefined) {
-  const placed: Placed[] = shown.map((k) => {
-    const { pos, text: name } = labels[k];
-    return { x: pos, align: pos <= 0 ? "start" : pos >= 100 ? "end" : "centre", length: lengthOf(name, text) };
+function narrowestWithRooms(marks: readonly Mark[], members: readonly number[], rooms: readonly number[]): number {
+  const b = bounds();
+  members.forEach((k, j) => {
+    const m = marks[k];
+    const room = rooms[j] / 1000;
+    b.need(room, m.width + LABEL_GAP);
+    if (!m.edge) {
+      b.need(2 * m.x, m.width + 2 * EDGE_GAP);
+      b.need(2 * (100 - m.x), m.width + 2 * EDGE_GAP);
+      return;
+    }
+    b.need(100, m.width);
+    if (m.edge !== "end") b.need(m.x + room / 2, m.width + LABEL_GAP / 2);
+    if (m.edge !== "start") b.need(100 - m.x + room / 2, m.width + LABEL_GAP / 2);
   });
-  const last = shown.length - 1;
-  for (const i of last > 0 ? [0, last] : last === 0 ? [0] : []) {
-    const own = placed[i];
-    if (own.align !== "centre") continue;
-    const options: Placed[] = [own];
-    if (i === 0) {
-      if (!ends) options.push({ ...own, align: "start" });
-      else if (ends.start && shown[i] === 0) options.push({ ...own, x: 0, align: "start" });
-    }
-    if (i === last && last > 0) {
-      if (!ends) options.push({ ...own, align: "end" });
-      else if (ends.end && shown[i] === labels.length - 1) options.push({ ...own, x: 100, align: "end" });
-    }
-    let best = own;
-    let most = -1;
-    for (const option of options) {
-      placed[i] = option;
-      const room = roomsOf(placed)[i];
-      if (room > most + 1e-6) {
-        best = option;
-        most = room;
-      }
-      if (room + ROUNDING >= needOf(option.length, tier)) break;
-    }
-    placed[i] = best;
-  }
-  return { placed, rooms: roomsOf(placed) };
+  return b.least;
+}
+
+/** The labels an axis writes and the plans that show them; see `fitMarks`. */
+export interface FittedLabels {
+  labels: AxisLabel[];
+  /** The narrowest plot each plan shows on, in px, densest first; the last is 0 */
+  plans: number[];
 }
 
 /**
- * `layout`, leaving out the last label shown while it gets less room than it needs (its whole name,
- * or `LABEL_CHARS` characters of a longer one): at that width it is left out rather than cut short or
- * moved off its point. Also says whether another label still gets less room than it needs.
+ * Fits labels to the plot without measuring it. Every evenly spaced choice of labels from the
+ * first (every label, every 2nd, 3rd and so on, each with and without its last label) is a plan
+ * that fits plots from some width up, worked out from the labels' widths (see `textEm`). The axis
+ * keeps the plans that show more labels than every narrower one, up to `MAX_PLANS` and
+ * `MAX_NAMED` labels in all, and the stylesheet shows the densest plan that fits the plot's width
+ * (`--vane-chart-w*` in charts.css), so a plot of any width shows as many labels as fit it whole.
+ * The narrowest plan shows the first label alone, at every width. Each label gets its room in each
+ * plan it belongs to (`rooms`): a name longer than `LABEL_CHARS` characters ends in an ellipsis
+ * there, and a font wider than the estimate's does too, rather than run into its neighbour.
  */
-function settle(labels: readonly AxisLabel[], shown: readonly number[], tier: Tier, text: TextSize, ends: LabelEnds | undefined) {
-  const kept = shown.slice();
-  for (;;) {
-    const { placed, rooms } = layout(labels, kept, tier, text, ends);
-    const short = rooms.map((room, i) => room + ROUNDING < needOf(placed[i].length, tier));
-    if (kept.length > 1 && short[kept.length - 1]) {
-      kept.pop();
-      continue;
-    }
-    return { shown: kept, placed, rooms, crowded: short.some(Boolean) };
+function fitMarks(marks: readonly Mark[], texts: readonly string[], positions: readonly number[]): FittedLabels {
+  const n = marks.length;
+  if (!n) return { labels: [], plans: [] };
+  const first: Plan = { members: [0], plot: 0 };
+  const candidates: Plan[] = [];
+  // k labels side by side take at least k - 1 times the narrowest label and its gap
+  const least = marks.reduce((w, m) => Math.min(w, m.width), Infinity) + LABEL_GAP;
+  const fits = (count: number) => (count - 1) * least <= MAX_PLOT;
+  const consider = (members: number[]) => {
+    const plot = narrowest(marks, members);
+    if (plot <= MAX_PLOT) candidates.push({ members, plot });
+  };
+  for (let step = 1; step < n; step++) {
+    const count = Math.floor((n - 1) / step) + 1;
+    if (!fits(count - 1)) continue;
+    const members: number[] = [];
+    for (let k = 0; k < n; k += step) members.push(k);
+    if (fits(count)) consider(members);
+    if (count > 2) consider(members.slice(0, -1));
   }
+  // the plans that show more labels than every plan that fits a narrower plot
+  candidates.sort((a, b) => a.plot - b.plot || b.members.length - a.members.length);
+  const front: Plan[] = [];
+  for (const plan of candidates) if (plan.members.length > (front.length ? front[front.length - 1].members.length : 1)) front.push(plan);
+  // the densest first, then the sparser ones whose labels the markup still has room for
+  const named = new Set<number>([0]);
+  let chosen: Plan[] = [];
+  for (const plan of front.reverse()) {
+    const added = plan.members.filter((k) => !named.has(k));
+    if (named.size + added.length > MAX_NAMED) continue;
+    chosen.push(plan);
+    for (const k of added) named.add(k);
+  }
+  chosen.push(first);
+  // past MAX_PLANS, leave out the plans that show the fewest labels more than the next sparser one
+  while (chosen.length > MAX_PLANS) {
+    let drop = 0;
+    for (let i = 1; i < chosen.length - 1; i++) {
+      const ratio = (p: number) => chosen[p].members.length / chosen[p + 1].members.length;
+      if (ratio(i) < ratio(drop)) drop = i;
+    }
+    chosen = chosen.filter((_, i) => i !== drop);
+  }
+
+  // each plan's rooms on the narrowest plot it fits, and the width it shows from with those rooms
+  const rooms = chosen.map((plan) => roomsAt(marks, plan.members, plan.plot || 1));
+  const plans = chosen.map((plan, p) => (plan === first ? 0 : Math.max(plan.plot, narrowestWithRooms(marks, plan.members, rooms[p]))));
+  // a denser plan shows from a wider plot than every sparser one: 0.01px on, rounded up
+  for (let p = plans.length - 2; p >= 0; p--) plans[p] = Math.ceil(Math.max(plans[p], plans[p + 1]) * 100 + 1) / 100;
+
+  const shown = Array.from(new Set(chosen.flatMap((plan) => plan.members))).sort((a, b) => a - b);
+  const labels = shown.map((k): AxisLabel => {
+    const label: AxisLabel = { text: texts[k], pos: positions[k], rooms: chosen.map((plan, p) => rooms[p][plan.members.indexOf(k)] ?? 0) };
+    if (marks[k].edge) label.edge = marks[k].edge;
+    return label;
+  });
+  return { labels, plans };
+}
+
+/** The labels' marks: a point and a width each, the first and the last held inside the axis. */
+function marksOf(texts: readonly string[], positions: readonly number[], size: TextSize): Mark[] {
+  const n = texts.length;
+  return texts.map((text, k) => {
+    const mark: Mark = { x: positions[k], width: textEm(text, LABEL_CHARS) * TEXT_PX[size] };
+    if (n === 1) mark.edge = "both";
+    else if (k === 0) mark.edge = "start";
+    else if (k === n - 1) mark.edge = "end";
+    return mark;
+  });
 }
 
 /**
- * Fits axis labels, in their order along the axis, to the width of the plot without measuring it:
- * every label shows on a wide plot, and narrower ones show every 2nd, 3rd or 4th as their widths
- * need (`thin`: hidden under a plot narrower than 480px or 220px). Each label gets the room
- * between it and the labels shown beside it at each of those widths, in percent of the axis and in
- * proportion to their lengths (see `lengthOf`), so no label runs into its neighbour or out of the
- * chart: a name of up to `LABEL_CHARS` characters gets the room its width needs or is left out at
- * that width, and a longer one ends in an ellipsis. A label is centred on its point; one at an end of
- * the axis starts or ends there. The first and the last stay centred where they fit and otherwise
- * move as `ends` allows (see `LabelEnds`). Where the first label shown still leaves a label too
- * little room, a narrow plot shows fewer; a last label without the room it needs is left out at that
- * width, and at every width when a wide plot leaves it too little.
+ * Fits axis labels, in their order along the axis, to the width of the plot without measuring it
+ * (see `fitMarks`): as many as fit whole at every width, evenly spaced from the first. A label is
+ * centred on its point; the first and the last move as far as the plot's edges when they need to.
  */
-export function fitLabels(all: readonly AxisLabel[], text: TextSize = "xs", ends?: LabelEnds): AxisLabel[] {
-  if (!all.length) return [];
-  const wide = settle(all, all.map((_, k) => k), 1, text, ends);
-  const labels = all.slice(0, wide.shown.length);
-  // the last label left out names the last slot: the one shown before it does not
-  const narrowEnds = ends && labels.length < all.length ? { ...ends, end: false } : ends;
-  const n = labels.length;
-  const widest = Math.max(...labels.map((l) => lengthOf(l.text, text)));
-  const atEnd = labels[0].pos <= 0;
-  const every = (step: number, out: readonly number[] = []) => labels.map((_, k) => k).filter((k) => k % step === 0 && !out.includes(k));
-  // below 480px every step2-th label, below 220px every step4-th, further apart while one gets too little room
-  let step2 = Math.ceil(n / fitting(2, widest, atEnd));
-  let mid = settle(labels, every(step2), 2, text, narrowEnds);
-  while (mid.crowded && step2 < n) mid = settle(labels, every(++step2), 2, text, narrowEnds);
-  const hidden2 = every(step2).filter((k) => !mid.shown.includes(k));
-  let step4 = step2 * Math.ceil(Math.ceil(n / step2) / fitting(4, widest, atEnd));
-  let narrow = settle(labels, every(step4, hidden2), 4, text, narrowEnds);
-  while (narrow.crowded && step4 < n) narrow = settle(labels, every((step4 += step2), hidden2), 4, text, narrowEnds);
-  const thin = (k: number): 2 | 4 | undefined => (narrow.shown.includes(k) ? undefined : mid.shown.includes(k) ? 4 : 2);
-  const out: AxisLabel[] = labels.map((l, k) => ({ ...l, thin: thin(k) }));
-  // each label's place and room under a wide plot, and below 480px and 220px only what changes from the wider width
-  const was = new Map<number, LabelPlace>();
-  for (const [tier, { shown, placed, rooms }] of [[1, wide], [2, mid], [4, narrow]] as const) {
-    shown.forEach((k, i) => {
-      const at: LabelPlace = { pos: placed[i].x, align: placed[i].align, room: rooms[i] };
-      const before = was.get(k);
-      if (tier === 1) {
-        out[k].pos = at.pos;
-        out[k].edge = at.align === "centre" ? undefined : at.align;
-        out[k].room = at.room;
-      } else if (!before || before.pos !== at.pos || before.align !== at.align || before.room !== at.room) {
-        out[k][tier === 2 ? "at2" : "at4"] = at;
-      }
-      was.set(k, at);
-    });
-  }
-  return out;
+export function fitLabels(all: readonly AxisLabel[], text: TextSize = "xs"): FittedLabels {
+  const texts = all.map((l) => l.text);
+  const positions = all.map((l) => l.pos);
+  return fitMarks(marksOf(texts, positions, text), texts, positions);
 }
 
 /**
@@ -339,32 +426,15 @@ export function valueLabels(ticks: readonly number[], text: (v: number) => strin
 }
 
 /**
- * The category labels: as many as fit a wide plot, evenly spaced from the first (every 4th of 30
- * daily bars, every 27th of 200 points on a line), and fewer on narrow plots (see `fitLabels`). Each
- * sits over its own category, centred on its bar, its column or its point: only the first and the
- * last category's labels may start or end at an end of the axis. The tooltip, the live region and
- * the data table name every category.
+ * The category labels: as many as fit the plot at its width, evenly spaced from the first (see
+ * `fitMarks`). Each sits over its own category, centred on its bar, its column or its point: only
+ * the first and the last category's labels may start or end at an end of the axis. The tooltip, the
+ * live region and the data table name every category.
  */
-export function categoryLabels(n: number, text: (i: number) => string, pos: (i: number) => number, size: TextSize = "xs"): AxisLabel[] {
-  let widest = 0;
-  for (let i = 0; i < n; i++) widest = Math.max(widest, lengthOf(text(i), size));
-  // a line's points run from one end of the axis to the other; bars and a heatmap's columns fill slots
-  const points = n > 1 && pos(0) <= 0;
-  const keep = (every: number) => {
-    const kept: AxisLabel[] = [];
-    for (let i = 0; i < n; i += every) kept.push({ text: text(i), pos: pos(i) });
-    return kept;
-  };
-  const ends = (every: number): LabelEnds => ({ start: !points, end: !points && (n - 1) % every === 0 });
-  let every = Math.max(1, Math.ceil(n / fitting(1, widest, points)));
-  // further apart while a label under a wide plot gets too little room: the first, at the start of
-  // the axis, shares its room with the second
-  while (every < n) {
-    const kept = keep(every);
-    if (!settle(kept, kept.map((_, k) => k), 1, size, ends(every)).crowded) break;
-    every++;
-  }
-  return fitLabels(keep(every), size, ends(every));
+export function categoryLabels(n: number, text: (i: number) => string, pos: (i: number) => number, size: TextSize = "xs"): FittedLabels {
+  const texts = Array.from({ length: n }, (_, i) => text(i));
+  const positions = Array.from({ length: n }, (_, i) => pos(i));
+  return fitMarks(marksOf(texts, positions, size), texts, positions);
 }
 
 /**

@@ -15,6 +15,7 @@ npm run check:package  # publint --strict + attw on the packed tarball; run afte
 npm run test:e2e       # Playwright: builds e2e/fixtures and serves them on :4174
 npm run size           # min + gzip per entry (react and @vaneui/ui external)
 npm run playground     # vite dev server with a dashboard of every chart
+node scripts/glyph-widths.mjs  # rewrite src/glyphs.ts from the e2e fixtures' fonts (needs the Playwright Chromium)
 ```
 
 Run `npm test`, `npm run build`, `npm run check:package` and `npm run test:e2e` before reporting work complete. `@playwright/test` and `playwright-core` are pinned to the same exact version (`@axe-core/playwright` brings its own `playwright-core` otherwise, and the `Page` types stop matching); bump them together.
@@ -29,6 +30,7 @@ src/
 ├── frame.tsx      # Key, Legend (toggle buttons), Tooltip, DataTable, Frame (y labels | plot, x labels or an xAxis slot), GridLines, ReferenceLines, ReferenceRanges
 ├── explore.ts     # useExplore: pointer, touch and keyboard values (a 2D grid with `columns`), live region, hint; useHidden for legend toggles ("use client")
 ├── cartesian.tsx  # shared props and setup of the x/y charts (series, dates, labels, table, legend)
+├── glyphs.ts      # how wide each character is drawn in Inter, DejaVu Sans and Liberation Sans, for the x axis labels (`textEm`); written by `node scripts/glyph-widths.mjs`, never edited by hand
 ├── lineArea.tsx   # LineChart and AreaChart renderer
 ├── bar.tsx        # BarChart and useBars, which ComboChart builds on
 ├── line.tsx, area.tsx, combo.tsx, scatter.tsx, donut.tsx, segmented-bar.tsx, funnel.tsx, heatmap.tsx, gauge.tsx, status-tracker.tsx, sparkline.tsx, bar-list.tsx   # one entry per chart

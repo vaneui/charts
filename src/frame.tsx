@@ -233,24 +233,22 @@ export interface AxisLabel {
   text: string;
   /** Position along the axis, 0 to 100 */
   pos: number;
-  /** Hidden under a narrow plot: 2 below 480px (360px for `value` labels), 4 below 220px */
+  /** A value label hidden under a narrow plot: 2 below 360px, 4 below 220px */
   thin?: 2 | 4;
-  /** A value label: few and far apart, so thinned from a narrower width than category labels */
+  /** A value label: few and far apart, so thinned by fixed widths (see `valueLabels`) */
   value?: boolean;
-  /** Starts or ends at `pos` instead of centring on it (a label at or near an end of the axis) */
-  edge?: "start" | "end";
-  /** The widest the label may be, in percent of the axis; longer text ends in an ellipsis */
-  room?: number;
-  /** Its place and room below 480px and below 220px, where fewer labels show, when they differ */
-  at2?: LabelPlace;
-  at4?: LabelPlace;
-}
-
-/** Where an axis label sits at a narrower width, and how wide it may be there (see `fitLabels`). */
-export interface LabelPlace {
-  pos: number;
-  align: "start" | "centre" | "end";
-  room: number;
+  /**
+   * The first (`start`) or the last (`end`) label of the axis, or its only one (`both`): it moves
+   * off its point as far as the plot's edge when it needs the room. A value label starts or ends at
+   * its point instead.
+   */
+  edge?: "start" | "end" | "both";
+  /**
+   * A category label's room in each plan of the axis (see `fitLabels`), densest first, in
+   * thousandths of a percent of the axis: twice the distance to where it meets a neighbour. 0 where
+   * the plan does not show it.
+   */
+  rooms?: readonly number[];
 }
 
 export interface FrameProps {
@@ -258,6 +256,8 @@ export interface FrameProps {
   height: number;
   yLabels: AxisLabel[];
   xLabels: AxisLabel[];
+  /** The narrowest plot each plan of the category labels shows on, in px, densest first (see `fitLabels`) */
+  xPlans?: readonly number[];
   showY: boolean;
   showX: boolean;
   /** The row under the plot, in place of the x labels (the step names of a funnel, which wrap) */
@@ -280,15 +280,35 @@ export interface FrameProps {
   figureRef?: Ref<HTMLElement>;
 }
 
-/** A label's place and its room, and those below 480px and 220px when they differ (see `fitLabels`). */
-function placeStyle(label: AxisLabel): CSSProperties {
-  const style: Record<string, string> = { "--vane-chart-at": `${label.pos}%` };
-  if (label.room != null) style["--vane-chart-room"] = `${label.room}%`;
-  for (const [tier, at] of [["2", label.at2], ["4", label.at4]] as const) {
-    if (!at) continue;
-    style[`--vane-chart-at-${tier}`] = `${at.pos}%`;
-    style[`--vane-chart-room-${tier}`] = `${at.room}%`;
-  }
+/** A number for the stylesheet: at most three decimals, no trailing zeros. */
+const decimal = (v: number) => String(Math.round(v * 1000) / 1000);
+
+/**
+ * The custom properties of the x axis: the narrowest plot each plan of its category labels shows on
+ * (`--vane-chart-w1` for the densest; the last plan shows at every width).
+ */
+function planStyle(plans: readonly number[] | undefined): CSSProperties | undefined {
+  if (!plans?.length) return undefined;
+  const style: Record<string, string> = {};
+  plans.forEach((plot, p) => {
+    if (p < plans.length - 1) style[`--vane-chart-w${p + 1}`] = `${decimal(plot)}px`;
+  });
+  return style as CSSProperties;
+}
+
+/**
+ * The custom properties of a category label's slot: its point (`--vane-chart-pos`, in percent of
+ * the axis) and, for each plan, how its room changes from the next sparser plan
+ * (`--vane-chart-d1` ...): the stylesheet adds up the changes of the plans that fit the plot, so
+ * the sum is the room in the densest of them, 0 where that plan does not show the label.
+ */
+function slotStyle(label: AxisLabel): CSSProperties {
+  const style: Record<string, string> = { "--vane-chart-pos": decimal(label.pos) };
+  const rooms = label.rooms ?? [];
+  rooms.forEach((room, p) => {
+    const change = room - (rooms[p + 1] ?? 0);
+    if (change) style[`--vane-chart-d${p + 1}`] = decimal(change / 1000);
+  });
   return style as CSSProperties;
 }
 
@@ -337,24 +357,30 @@ export function Frame(props: FrameProps) {
         </div>
         {props.showX && props.xAxis}
         {props.showX && !props.xAxis && (
-          <div className="vane-chart-x" aria-hidden="true">
-            {props.xLabels.map((label, i) => (
-              <Text
-                key={i}
-                tag="span"
-                tertiary
-                {...text}
-                className="vane-chart-xlabel"
-                data-edge={label.edge ?? (label.pos <= 0 ? "start" : label.pos >= 100 ? "end" : undefined)}
-                data-thin={label.thin}
-                data-edge-2={label.at2?.align}
-                data-edge-4={label.at4?.align}
-                data-value={label.value && label.thin ? "" : undefined}
-                style={placeStyle(label)}
-              >
-                {label.text}
-              </Text>
-            ))}
+          <div className="vane-chart-x" aria-hidden="true" style={planStyle(props.xPlans)}>
+            {props.xLabels.map((label, i) =>
+              label.rooms ? (
+                <span key={i} className="vane-chart-xslot" style={slotStyle(label)}>
+                  <Text tag="span" tertiary {...text} className="vane-chart-xlabel" data-edge={label.edge}>
+                    {label.text}
+                  </Text>
+                </span>
+              ) : (
+                <Text
+                  key={i}
+                  tag="span"
+                  tertiary
+                  {...text}
+                  className="vane-chart-xlabel"
+                  data-edge={label.pos <= 0 ? "start" : label.pos >= 100 ? "end" : undefined}
+                  data-thin={label.thin}
+                  data-value={label.value && label.thin ? "" : undefined}
+                  style={{ "--vane-chart-at": `${label.pos}%` } as CSSProperties}
+                >
+                  {label.text}
+                </Text>
+              ),
+            )}
           </div>
         )}
       </div>

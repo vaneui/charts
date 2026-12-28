@@ -21,7 +21,26 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   series 1 and 3 4.9 apart under tritanopia. Each of the first four series and every two
   neighbours are now at least 5 apart (in OKLab, times 100) with typical vision, protanopia,
   deuteranopia and tritanopia, in light and dark. Slots 1 and 5 to 8, and the warning colour in
-  dark, keep their colours.
+  dark, keep their colours. The darker light slots 2, 3 and 4 make some slots that are neither
+  among the first four nor neighbours, which meet only in a chart of five or more series, read
+  alike on a light card: slots 4 and 8 under protanopia and deuteranopia, and slots 2 and 8 and
+  slots 3 and 6 under tritanopia (light slots 1 and 7 under protanopia and deuteranopia, 6 and 8
+  under deuteranopia and 2 and 5 under tritanopia read alike before too). The README names them.
+- The labels under a plot follow its width at any width, where they changed in two steps (below
+  480px and 220px) and a plot wider than 480px named no more than one 480px wide. The server works
+  out the narrowest plot that holds each set of labels evenly spaced from the first, and the
+  stylesheet shows the set with the most labels the plot's width holds: of 30 daily bars named
+  `Dec 1` to `Dec 30`, a plot 1400px wide names each and one 700px wide every other one, where
+  both named every 4th. The markup holds up to 40 labels, each in a `vane-chart-xslot` span with
+  its place and rooms, and the axis carries the widths at which the set changes (`--vane-chart-w1`
+  and on), in place of `data-thin`, `--vane-chart-at` and the `-2` and `-4` variables of each step
+  (the value labels of a scatter chart and horizontal bars keep `data-thin`). A label's room is
+  worked out from the widths its letters have in Inter, DejaVu Sans and Liberation Sans (Arial's
+  metrics), the widest of the three, so in those fonts a name of 10 characters or fewer is shown
+  whole or left out, never cut. In a font wider than those, a short label may end in an ellipsis.
+  A character none of the three has counts as 1em (a Chinese or Arabic letter) or 1.25em and more
+  (an emoji, an arrow or another symbol), and one that draws nothing (a combining accent, a
+  joiner) as nothing, the same on the server and in the browser.
 
 ### Fixed
 
@@ -32,8 +51,7 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   rather than their count, so wide ones (tabular digits, capitals) no longer end in an ellipsis
   where narrow ones of as many letters would fit: 14 years on a 560px card and `WEDNESDAY` on a
   600px one were cut by a pixel or two. A name of 10 characters or fewer is shown whole or left
-  out at that width, so a plot may show every other one where it showed each; narrow letters
-  (month names) leave room for more labels on plots narrower than 480px.
+  out at that width.
 - The README said `--chart-muted` could be set on a wrapper around a chart, which changed
   nothing: every chart declares it on its own root. It now says to set it on the chart itself (in
   its `style`, or in a rule for a `className` given to it).

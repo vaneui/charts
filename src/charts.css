@@ -261,63 +261,108 @@
 .vane-chart-xlabel {
   position: absolute;
   top: 0;
-  left: var(--vane-chart-at);
-  /* the room to the labels beside it, less a gap (see fitLabels); none without a room */
-  max-width: calc(var(--vane-chart-room) - 4px);
-  transform: translateX(-50%);
   white-space: nowrap;
   overflow-x: clip;
   text-overflow: ellipsis;
   line-height: 1 !important;
 }
-.vane-chart-xlabel[data-edge="start"] {
+/* Category labels are planned on the server for every width (see fitLabels): each plan shows an
+   evenly spaced choice of them, from the plot width in its `--vane-chart-w*` up, and each label
+   sits in a slot that is the axis wide while the densest plan that fits the plot shows it and
+   0px wide otherwise. No script measures anything. The slot adds up how the label's room changes
+   from plan to plan (`--vane-chart-d*`) over the plans that fit, which gives its room in the
+   densest of them, in percent of the axis, and 0 where that plan leaves it out. One term per plan,
+   as many as MAX_PLANS in cartesian.tsx: each plan's term is its change times 1% of the axis while
+   the plot is wider than the plan's width, and 0 otherwise. The room is written in percent, which
+   the slot reads against the axis and the label against the slot, as wide as the axis while it
+   shows: container units in hundreds of labels made every style change on the page about twice
+   as slow. */
+.vane-chart-xslot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 0;
+  container: vane-chart-label / inline-size;
+  --vane-chart-room: calc(
+    var(--vane-chart-d1, 0) * clamp(0%, (100% - var(--vane-chart-w1, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d2, 0) * clamp(0%, (100% - var(--vane-chart-w2, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d3, 0) * clamp(0%, (100% - var(--vane-chart-w3, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d4, 0) * clamp(0%, (100% - var(--vane-chart-w4, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d5, 0) * clamp(0%, (100% - var(--vane-chart-w5, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d6, 0) * clamp(0%, (100% - var(--vane-chart-w6, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d7, 0) * clamp(0%, (100% - var(--vane-chart-w7, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d8, 0) * clamp(0%, (100% - var(--vane-chart-w8, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d9, 0) * clamp(0%, (100% - var(--vane-chart-w9, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d10, 0) * clamp(0%, (100% - var(--vane-chart-w10, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d11, 0) * clamp(0%, (100% - var(--vane-chart-w11, 0px)) * 1000000, 1%) +
+    var(--vane-chart-d12, 0) * clamp(0%, (100% - var(--vane-chart-w12, 0px)) * 1000000, 1%)
+  );
+  /* a label's room in the plan that shows it holds its text and the 4px gap, 0.3% of the widest
+     plot planned for (2400px) at least: the 0.1% keeps the rounding of the sum above, which the
+     browser works out in single precision, from showing a label that plan leaves out */
+  width: clamp(0px, (var(--vane-chart-room) - 0.1%) * 1000000, 100%);
+}
+/* Inside its slot the label is centred on its point and as wide as its room less the gap, and
+   keeps 1px from the ends of the axis, which belong to the first and the last category. */
+.vane-chart-xslot > .vane-chart-xlabel {
+  left: calc(var(--vane-chart-pos) * 1%);
+  max-width: max(0px, min(var(--vane-chart-room) - 4px, var(--vane-chart-pos) * 2% - 2px, (100 - var(--vane-chart-pos)) * 2% - 2px));
+  transform: translateX(-50%);
+}
+/* The first and the last label of the axis move off their point as far as the plot's edge when
+   they need the room (only the first and the last category own the ends of the axis). The label's
+   box reaches from its point's mirror image past that edge to its room (`--vane-chart-cap`), at
+   most, and centres its text: text that fits the space up to the edge is centred on the point,
+   wider text starts (or ends) at the edge, and text wider than the room is cut there. */
+.vane-chart-xslot > .vane-chart-xlabel[data-edge] {
   transform: none;
+  text-align: center;
+  min-width: min(var(--vane-chart-reach), var(--vane-chart-cap));
+  max-width: var(--vane-chart-cap);
 }
-.vane-chart-xlabel[data-edge="end"] {
-  transform: translateX(-100%);
+.vane-chart-xslot > .vane-chart-xlabel[data-edge="start"] {
+  --vane-chart-reach: calc(var(--vane-chart-pos) * 2%);
+  --vane-chart-cap: max(0px, min(var(--vane-chart-room) - 4px, var(--vane-chart-pos) * 1% + var(--vane-chart-room) / 2 - 2px, 100%));
+  left: max(0%, var(--vane-chart-pos) * 1% - var(--vane-chart-cap) / 2);
 }
-/* Narrow plots thin the labels; no script measures anything. Value labels are fewer, so they
-   keep every one down to 360px. */
-@container vane-chart-x (max-width: 480px) {
-  .vane-chart-xlabel[data-thin="2"]:not([data-value]) {
+.vane-chart-xslot > .vane-chart-xlabel[data-edge="end"] {
+  --vane-chart-reach: calc((100 - var(--vane-chart-pos)) * 2%);
+  --vane-chart-cap: max(0px, min(var(--vane-chart-room) - 4px, (100 - var(--vane-chart-pos)) * 1% + var(--vane-chart-room) / 2 - 2px, 100%));
+  left: auto;
+  right: max(0%, (100 - var(--vane-chart-pos)) * 1% - var(--vane-chart-cap) / 2);
+}
+.vane-chart-xslot > .vane-chart-xlabel[data-edge="both"] {
+  --vane-chart-reach: calc(min(var(--vane-chart-pos), 100 - var(--vane-chart-pos)) * 2%);
+  --vane-chart-cap: max(0px, min(var(--vane-chart-room) - 4px, var(--vane-chart-pos) * 1% + var(--vane-chart-room) / 2 - 2px, (100 - var(--vane-chart-pos)) * 1% + var(--vane-chart-room) / 2 - 2px, 100%));
+  left: clamp(0%, var(--vane-chart-pos) * 1% - var(--vane-chart-cap) / 2, 100% - var(--vane-chart-cap));
+}
+@container vane-chart-label (max-width: 0.5px) {
+  .vane-chart-xslot > .vane-chart-xlabel {
     display: none;
   }
-  /* fewer labels show, so each has more room, and the first and last may move (see fitLabels) */
-  .vane-chart-xlabel {
-    left: var(--vane-chart-at-2, var(--vane-chart-at));
-    max-width: calc(var(--vane-chart-room-2, var(--vane-chart-room)) - 4px);
-  }
-  .vane-chart-xlabel[data-edge-2="start"] {
-    transform: none;
-  }
-  .vane-chart-xlabel[data-edge-2="centre"] {
-    transform: translateX(-50%);
-  }
-  .vane-chart-xlabel[data-edge-2="end"] {
-    transform: translateX(-100%);
-  }
+}
+/* Value labels (a scatter chart's, horizontal bars') sit straight on the axis, centred on their
+   value, or starting or ending at an end of the axis. A scatter chart's are fewer than category
+   labels, and wide: every 2nd is hidden under a plot narrower than 360px and all but every 4th
+   below 220px. */
+.vane-chart-x > .vane-chart-xlabel {
+  left: var(--vane-chart-at);
+  transform: translateX(-50%);
+}
+.vane-chart-x > .vane-chart-xlabel[data-edge="start"] {
+  transform: none;
+}
+.vane-chart-x > .vane-chart-xlabel[data-edge="end"] {
+  transform: translateX(-100%);
 }
 @container vane-chart-x (max-width: 360px) {
-  .vane-chart-xlabel[data-thin="2"][data-value] {
+  .vane-chart-x > .vane-chart-xlabel[data-thin="2"] {
     display: none;
   }
 }
 @container vane-chart-x (max-width: 220px) {
-  .vane-chart-xlabel[data-thin] {
+  .vane-chart-x > .vane-chart-xlabel[data-thin] {
     display: none;
-  }
-  .vane-chart-xlabel {
-    left: var(--vane-chart-at-4, var(--vane-chart-at-2, var(--vane-chart-at)));
-    max-width: calc(var(--vane-chart-room-4, var(--vane-chart-room-2, var(--vane-chart-room))) - 4px);
-  }
-  .vane-chart-xlabel[data-edge-4="start"] {
-    transform: none;
-  }
-  .vane-chart-xlabel[data-edge-4="centre"] {
-    transform: translateX(-50%);
-  }
-  .vane-chart-xlabel[data-edge-4="end"] {
-    transform: translateX(-100%);
   }
 }
 

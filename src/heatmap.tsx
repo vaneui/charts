@@ -158,6 +158,8 @@ export const Heatmap = forwardRef<HTMLElement, HeatmapProps>(function Heatmap(p,
     </>
   );
 
+  const xLabels = categoryLabels(C, (c) => columns[c].label, colPos, g.text);
+
   // The colour scale: the lightest and darkest shade with the values they stand for.
   const legend =
     !p.noLegend && known.length ? (
@@ -183,7 +185,8 @@ export const Heatmap = forwardRef<HTMLElement, HeatmapProps>(function Heatmap(p,
       height={height}
       rowLabels
       yLabels={Array.from({ length: R }, (_, r) => ({ text: rowLabel(r), pos: rowPos(r) }))}
-      xLabels={categoryLabels(C, (c) => columns[c].label, colPos, g.text)}
+      xLabels={xLabels.labels}
+      xPlans={xLabels.plans}
       showY={!p.noYAxis}
       showX={!p.noXAxis}
       svg={null}

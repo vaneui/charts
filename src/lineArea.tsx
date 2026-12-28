@@ -174,7 +174,8 @@ export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref
       animate={p.animate}
       height={p.height ?? g.height}
       yLabels={ticks.map((t) => ({ text: tickText(t), pos: y(t) }))}
-      xLabels={xLabels}
+      xLabels={xLabels.labels}
+      xPlans={xLabels.plans}
       showY={!p.noYAxis}
       showX={!p.noXAxis}
       grid={p.noGrid ? null : <GridLines ticks={ticks} pos={y} />}
