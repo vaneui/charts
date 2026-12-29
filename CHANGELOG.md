@@ -8,6 +8,10 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+## 0.5.0
+
+`2026-12-29`
+
 ### Changed
 
 - Every series colour and status colour now reaches 3:1 on the card in light and dark, as marks
