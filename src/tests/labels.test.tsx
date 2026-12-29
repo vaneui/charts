@@ -1,8 +1,11 @@
 import { render } from "@testing-library/react";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { ReactElement } from "react";
 import { AreaChart, BarChart, ComboChart, Heatmap, LineChart } from "../index";
 import { GEOMETRY, timeAxis } from "../core";
+import { stylesheetCodePoints } from "../../e2e/cmap";
+import * as scriptNames from "../../e2e/script-names";
 import { loadFont } from "./fontMetrics";
 import { CHARTS_CSS, compileMath, cssRules } from "./stylesheet";
 import type { Axis, Tick } from "./xAxis";
@@ -747,8 +750,11 @@ describe("short names in the scripts the width tables leave out", () => {
   // of each name from the font files bundled with the e2e fixtures instead, each letter at the
   // widest the fonts draw it, in any of the forms a joining letter takes in a word (the glyphs of its
   // presentation forms), and check the room each label shown has at every width the axis is read at
-  // above. e2e/whole-labels.spec.ts draws the same names (the label-scripts fixtures) in a browser,
-  // at a few widths.
+  // above. A letter none of the bundled fonts draws (the Pashto ۍ, the Urdu ہ, Thai) is drawn in a
+  // font of the machine's, which the promise says nothing about, so it is checked at the room the
+  // README promises it instead: an em, and 1.25em for a symbol or an emoji. e2e/whole-labels.spec.ts
+  // draws the first twelve sets here (e2e/script-names.ts, in the label-scripts fixtures) in a
+  // browser, at a few widths, in the bundled fonts, so those hold only letters a bundled font draws.
   const fonts = ["DejaVuSans.ttf", "LiberationSans-Regular.ttf"].map((file) => loadFont(join(__dirname, "../../e2e/fixtures/fonts", file)));
   /** The widest each font draws a letter, in em, in any of its forms. */
   const widest = new Map<number, number>();
@@ -759,35 +765,66 @@ describe("short names in the scripts the width tables leave out", () => {
       widest.set(letter, Math.max(widest.get(letter) ?? 0, font.em(cp)));
     }
   }
+  /**
+   * The letters Inter has, in the files the fixtures load (@fontsource-variable/inter): the third
+   * bundled font, whose widths are read in a browser (e2e/letter-widths.spec.ts), not here.
+   */
+  const inter = stylesheetCodePoints(pathToFileURL(join(__dirname, "../../node_modules/@fontsource-variable/inter/index.css")));
   /** What draws nothing of its own: combining marks and format characters. */
   const DRAWS_NOTHING = /^[\p{Mn}\p{Me}\p{Cf}]$/u;
-  /** How wide the fonts draw a name, in em: each letter at its widest. */
+  /** The letters of a name that none of the bundled fonts draws. */
+  const notDrawn = (name: string) => Array.from(name).filter((c) => !DRAWS_NOTHING.test(c) && !widest.has(c.codePointAt(0)!) && !inter.has(c.codePointAt(0)!));
+  /** The room the README promises a character none of the bundled fonts draws: an em, and 1.25em for a symbol or an emoji. */
+  const promisedEm = (cp: number) => ((cp >= 0x2190 && cp <= 0x2bff) || (cp >= 0x1f000 && cp <= 0x1faff) ? 1.25 : 1);
+  /** How wide the fonts draw a name, in em: each letter at its widest, and a letter none of them draws at the room it is promised. */
   const drawnEm = (name: string) =>
     Array.from(name).reduce((sum, c) => {
       if (DRAWS_NOTHING.test(c)) return sum;
-      const em = widest.get(c.codePointAt(0)!);
-      if (em === undefined) throw new Error(`no bundled font draws "${c}"`);
-      return sum + em;
+      const cp = c.codePointAt(0)!;
+      const em = widest.get(cp);
+      if (em !== undefined) return sum + em;
+      if (inter.has(cp)) throw new Error(`only Inter of the bundled fonts draws "${c}", whose width this test does not read`);
+      return sum + promisedEm(cp);
     }, 0);
   /** The markup rounds the room of a label by up to 0.03px (see PX in ./xAxis). */
   const ROUNDING = 0.03;
 
-  const sets: [set: string, names: readonly string[], chart: "bars" | "line"][] = [
-    ["Arabic narrow weekday names", ["ح", "ن", "ث", "ر", "خ", "ج", "س"], "bars"],
-    ["Persian narrow weekday names", ["ی", "د", "س", "چ", "پ", "ج", "ش"], "bars"],
-    ["Arabic letters", Array.from("ابتثجحخدذرزسشصضطظعغفقكلمنهوي"), "bars"],
-    ["Persian letters", Array.from("ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی"), "bars"],
-    ["Pashto letters", ["ټ", "ځ", "څ", "ډ", "ړ", "ږ", "ښ", "ګ", "ڼ", "ۍ", "ې", "ی"], "bars"],
-    ["widest Arabic letters two at a time", ["س", "ش", "ص", "ض"].flatMap((a) => ["س", "ش", "ص", "ض"].map((b) => a + b)).slice(0, 14), "bars"],
-    ["Hebrew short month names", ["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"], "bars"],
-    ["Hebrew narrow weekday names", ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"], "line"],
-    ["Georgian short month names", ["იან", "თებ", "მარ", "აპრ", "მაი", "ივნ", "ივლ", "აგვ", "სექ", "ოქტ", "ნოე", "დეკ"], "bars"],
-    ["Georgian letters", Array.from("აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ"), "bars"],
-    ["Armenian short month names", ["հնվ", "փտվ", "մրտ", "ապր", "մյս", "հնս", "հլս", "օգս", "սեպ", "հոկ", "նոյ", "դեկ"], "line"],
-    ["polytonic Greek names", ["Ἥρα", "Ἄρης", "Ἑρμῆς", "Ὅμηρος", "Ὕδρα", "Ἀθηνᾶ", "Ἥβη", "Ὦτος", "Ἣρως", "Ὃς"], "bars"],
+  /** The names of the label-scripts fixtures, each in the chart the fixture draws it in. */
+  const fixtureSets: [set: string, names: readonly string[], chart: "bars" | "line"][] = [
+    ["Arabic narrow weekday names", scriptNames.arabicNarrowDays, "bars"],
+    ["Persian narrow weekday names", scriptNames.persianNarrowDays, "bars"],
+    ["Arabic letters", scriptNames.arabicLetters, "bars"],
+    ["Persian letters", scriptNames.persianLetters, "bars"],
+    ["Pashto letters", scriptNames.pashtoLetters, "bars"],
+    ["widest Arabic letters two at a time", scriptNames.widePairs, "bars"],
+    ["Hebrew short month names", scriptNames.hebrewMonths, "bars"],
+    ["Hebrew narrow weekday names", scriptNames.hebrewNarrowDays, "line"],
+    ["Georgian short month names", scriptNames.georgianMonths, "bars"],
+    ["Georgian letters", scriptNames.georgianLetters, "bars"],
+    ["Armenian short month names", scriptNames.armenianMonths, "line"],
+    ["polytonic Greek names", scriptNames.polytonicNames, "bars"],
   ];
+  /**
+   * Names with letters none of the bundled fonts draws, which the e2e fixtures leave out: what
+   * `Intl.DateTimeFormat` gives for the short weekdays in Pashto (each but جمعه ends in ۍ, which
+   * DejaVu Sans leaves out beside ی and ې) and Urdu (ہ, also left out), and the narrow weekdays in
+   * Thai, which none of the three has.
+   */
+  const notDrawnSets: [set: string, names: readonly string[], chart: "bars" | "line"][] = [
+    ["Pashto short weekday names", ["يونۍ", "دونۍ", "درېنۍ", "څلرنۍ", "پينځنۍ", "جمعه", "اونۍ"], "bars"],
+    ["Urdu short weekday names", ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"], "line"],
+    ["Thai narrow weekday names", ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"], "bars"],
+  ];
+  const sets = [...fixtureSets, ...notDrawnSets];
 
-  it.each(sets)("leave each of the %s shown the room the bundled fonts draw it in, at every plot width", (_, names, chart) => {
+  it("hold in the e2e fixtures only letters a bundled font draws, and the names checked at the promised room letters none of them draws", () => {
+    // every set of the fixtures is read here
+    expect(Object.entries(scriptNames).filter(([, names]) => Array.isArray(names) && !fixtureSets.some(([, set]) => set === names)).map(([name]) => name)).toEqual([]);
+    expect(fixtureSets.flatMap(([set, names]) => names.flatMap((name) => notDrawn(name).map((c) => `${set}: "${c}" in "${name}"`)))).toEqual([]);
+    expect(notDrawnSets.filter(([, names]) => !names.some((name) => notDrawn(name).length > 0)).map(([set]) => set)).toEqual([]);
+  });
+
+  it.each(sets)("leave each of the %s shown the room the bundled fonts draw it in, or the room promised a letter none of them draws, at every plot width", (_, names, chart) => {
     const data = names.map((name, i) => ({ name, value: 20 + ((i * 7) % 11) }));
     const axis = axisOf(chart === "bars" ? <BarChart data={data} x="name" /> : <LineChart data={data} x="name" />);
     const short = new Map<string, { width: number; cap: number; drawn: number }>();
