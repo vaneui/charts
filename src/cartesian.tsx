@@ -5,7 +5,7 @@ import type { ChartAppearance, ChartBaseProps, ChartColor, ChartRangeProps, Char
 import { APPEARANCES, GEOMETRY, SIZES, chartStrings, formatter, humanize, listNames, pick, seriesColor, timeAxis, toNumber, toTime } from "./core";
 import type { AxisLabel, KeyKind, ReferenceLine, ReferenceRange, TooltipRow } from "./frame";
 import { DataTable, Legend } from "./frame";
-import { GLYPH_RUNS, GLYPH_WIDTHS, SYMBOL_FROM, SYMBOL_GROUP, SYMBOL_TO, SYMBOL_WIDTHS, ZERO_WIDTH } from "./glyphs";
+import { EMOJI_FROM, EMOJI_TO, EMOJI_WIDTH, GLYPH_RUNS, GLYPH_WIDTHS, SYMBOL_FROM, SYMBOL_GROUP, SYMBOL_TO, SYMBOL_WIDTHS, WIDE_RUNS, ZERO_WIDTH } from "./glyphs";
 
 /** The keys of a row whose values are strings: the ones that can label the x axis. */
 export type DataKey<T> = Extract<keyof T, string>;
@@ -133,12 +133,35 @@ function decodeWidths(text: string): Uint8Array {
   return Uint8Array.from(out);
 }
 
+/**
+ * A table of runs of code points read back (`WIDE_RUNS`, `ZERO_WIDTH`): base 36 numbers, `stride` to
+ * a run, the distance from the end of the run before, the length less one and, with a stride of 3,
+ * a width less 100. The first and last code point of each run, in order, and the width of each.
+ */
+function decodeRuns(text: string, stride: 2 | 3): { ranges: number[]; widths: number[] } {
+  const parts = text.split(",");
+  const ranges: number[] = [];
+  const widths: number[] = [];
+  let end = 0;
+  for (let i = 0; i + stride <= parts.length; i += stride) {
+    const from = end + parseInt(parts[i], 36);
+    end = from + parseInt(parts[i + 1], 36);
+    ranges.push(from, end);
+    if (stride === 3) widths.push(100 + parseInt(parts[i + 2], 36));
+  }
+  return { ranges, widths };
+}
+
 /** The width tables of src/glyphs.ts, read back. */
 interface GlyphTables {
   /** `GLYPH_WIDTHS` read back, one table per font */
   fonts: Uint8Array[];
   /** `SYMBOL_WIDTHS` read back */
   symbols: Uint8Array;
+  /** `WIDE_RUNS` read back: first and last code point of each run, in order */
+  wide: number[];
+  /** the width of each run of `wide`, in hundredths of an em */
+  wideWidths: number[];
   /** `ZERO_WIDTH` read back: first and last code point of each range, in order */
   zero: number[];
 }
@@ -151,15 +174,9 @@ let glyphTables: GlyphTables | undefined;
  */
 function tables(): GlyphTables {
   if (glyphTables) return glyphTables;
-  const zero: number[] = [];
-  const parts = ZERO_WIDTH.split(",");
-  let end = 0;
-  for (let i = 0; i + 1 < parts.length; i += 2) {
-    const from = end + parseInt(parts[i], 36);
-    end = from + parseInt(parts[i + 1], 36);
-    zero.push(from, end);
-  }
-  glyphTables = { fonts: GLYPH_WIDTHS.map(decodeWidths), symbols: decodeWidths(SYMBOL_WIDTHS), zero };
+  const wide = decodeRuns(WIDE_RUNS, 3);
+  const zero = decodeRuns(ZERO_WIDTH, 2).ranges;
+  glyphTables = { fonts: GLYPH_WIDTHS.map(decodeWidths), symbols: decodeWidths(SYMBOL_WIDTHS), wide: wide.ranges, wideWidths: wide.widths, zero };
   return glyphTables;
 }
 
@@ -174,38 +191,46 @@ function tableIndex(cp: number): number {
   return -1;
 }
 
-/** Whether a code point outside the tables draws nothing of its own: a mark, a joiner, a selector, a direction mark. */
-function drawsNothing(cp: number, zero: readonly number[]): boolean {
+/** Which of `ranges` (the first and last code point of each, in order) holds a code point, or -1. */
+function rangeOf(cp: number, ranges: readonly number[]): number {
   let lo = 0;
-  let hi = zero.length / 2 - 1;
+  let hi = ranges.length / 2 - 1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (cp < zero[mid * 2]) hi = mid - 1;
-    else if (cp > zero[mid * 2 + 1]) lo = mid + 1;
-    else return true;
+    if (cp < ranges[mid * 2]) hi = mid - 1;
+    else if (cp > ranges[mid * 2 + 1]) lo = mid + 1;
+    else return mid;
   }
-  return false;
+  return -1;
 }
 
 /**
- * How wide a code point outside the tables is, in hundredths of an em: nothing for a mark, the
- * widest of its group for a symbol, an emoji's width, and a full em for everything else (CJK,
- * kana, Hangul and full-width forms are an em wide, and the letters of the other scripts fit one).
+ * How wide a code point outside the tables of `GLYPH_WIDTHS` is, in hundredths of an em: nothing
+ * for a mark, a joiner, a selector or a direction mark; the widest of its group for a symbol; an
+ * emoji's width; and a full em for everything else: CJK, kana, Hangul and full-width forms are an
+ * em wide, a letter of a script none of the three fonts has (Devanagari, Thai) counts as one, and
+ * so does a letter they draw narrower (Hebrew, most Arabic letters). One they draw wider than that
+ * room (`WIDE_RUNS`: a Greek capital with a breathing mark, an Arabic letter at the end of a word,
+ * a Canadian syllabic, a domino) gets the widest of the three, a letter that joins at its widest
+ * form.
  */
 function otherWidth(cp: number, t: GlyphTables): number {
-  if (drawsNothing(cp, t.zero)) return 0;
+  if (rangeOf(cp, t.zero) >= 0) return 0;
+  const wide = rangeOf(cp, t.wide);
+  if (wide >= 0) return t.wideWidths[wide];
   if (cp >= SYMBOL_FROM && cp <= SYMBOL_TO) return t.symbols[Math.floor((cp - SYMBOL_FROM) / SYMBOL_GROUP)];
-  if (cp >= 0x1f000 && cp <= 0x1faff) return 125;
+  if (cp >= EMOJI_FROM && cp <= EMOJI_TO) return EMOJI_WIDTH;
   return 100;
 }
 
 /**
  * How wide a label is, in em, as the axis works it out from its letters alone: the sum of its
  * characters' advances in Inter (with the tabular digits the charts set), DejaVu Sans and
- * Liberation Sans, the widest of the three sums (see src/glyphs.ts). Marks, joiners and selectors
- * take no room. With `chars`, only the first `chars` characters that take room count: a longer
- * label ends in an ellipsis. The tables are fixed code points, so the server and every browser
- * give a label the same room, whatever their Unicode version.
+ * Liberation Sans, the widest of the three sums (see src/glyphs.ts), with the room `otherWidth`
+ * gives a character outside their tables. Marks, joiners and selectors take no room. With `chars`,
+ * only the first `chars` characters that take room count: a longer label ends in an ellipsis. The
+ * tables are fixed code points, so the server and every browser give a label the same room,
+ * whatever their Unicode version and whatever form a browser draws a joining letter in.
  */
 export function textEm(text: string, chars = Infinity): number {
   const t = tables();

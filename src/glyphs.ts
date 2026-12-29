@@ -22,6 +22,21 @@ export const SYMBOL_TO = 0x2bff;
 export const SYMBOL_GROUP = 16;
 export const SYMBOL_WIDTHS = "~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~M~?~?~?~Q~?~?~?~?~S~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~M~?~?~?~?~M~M~?~M~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~M~?~@~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~M~?~?~?~?~?~?~q~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~?~G~?~?~M~?~?~?~n~?~?~?~?~?~?~?~?~?~?~M~Q~?~?~?~?~?~?~?~?~?~?~?~?";
 
+/** The emoji blocks, and the room of a code point there outside `WIDE_RUNS`, in hundredths of an em: 1.25em, an emoji's. */
+export const EMOJI_FROM = 0x1f000;
+export const EMOJI_TO = 0x1faff;
+export const EMOJI_WIDTH = 125;
+
+/**
+ * The code points outside `GLYPH_RUNS` and the symbols that Inter, DejaVu Sans or Liberation Sans
+ * draws wider than an em, or in the emoji blocks wider than 1.25em (Greek Extended capitals with
+ * breathing marks, Arabic letters at the end of a word, Canadian syllabics, Ogham, dominoes and
+ * others), at the widest the three draw them, a letter that joins in any of its forms, in
+ * hundredths of an em, rounded up. Runs of one width: triples of base 36 numbers, the distance from
+ * the end of the run before, the length less one and the width less 100.
+ */
+export const WIDE_RUNS = "183,1,s,1,1,n,b,0,4,2h,2,s,1,1,n,3,5,4,4,0,6,1ma,1,3,e5,0,7,mx,0,1,2,0,1,3,0,1,2,0,1,h,0,9,3,0,c,j,0,1,2,0,1,2,0,1,2,0,1,3m,0,7,1,0,4,1,0,6,2,0,6,f,0,7,1,0,4,1,0,6,1,0,3,1,0,6,1,0,3,1,0,7,1,0,4,1,0,7,1,0,4,1,0,9,1,0,3,1,0,9,1,0,3,1g,0,f,1,0,a,1,0,f,1,0,a,1,0,f,1,0,a,1,0,f,1,0,a,1k,0,1,y,6,5,a,2,q,1,1,1,1,1,q,2,0,8,61,0,5,1,0,v,1,1,1s,1,1,12,1,1,1s,e,0,g,1,0,11,4,0,f,1,0,11,4,0,g,1,0,12,4,0,f,1,0,11,4,0,l,1,0,f,1a3,0,3,eu,1,9,1,1,8,1,1,2,r,1,a,1,1,6,e,0,9,2,0,8,d,0,9,1,0,a,1,1,7,19,1,9,1,1,8,1,1,2,b,0,9,1,0,a,1,1,7,2it,0,d,o2i,0,i,1,0,3,3,0,3,4,0,8,e,0,7,2,0,7,2,0,i,1,0,1,5,0,10,1,0,2,17,0,10,1,0,2,49,0,p,2,0,l,2,0,f,o,0,10,1,0,2,4w,0,k,f0r,0,h,1e1,1,l,1,0,k,1,0,j,1,0,1h,2b,1,4,3,1,4,n6,0,n,1,0,s,3,0,n,1,0,s,3,0,l,1,0,n,3,0,l,1,0,n,j,1,4,8b,0,3,lr,0,17,15iw,0,3,a,0,b,g,0,f,4vk,0,n,2,0,4,1,0,l,3,0,n,5,0,l,5,0,4,22,0,b,6,0,f,3,0,g,3,0,f,5,0,g,1,0,b,c6,1d,11,15f,0,1p";
+
 /**
  * The other code points that draw nothing of their own (combining marks, format characters, the
  * line and paragraph separators) in the BMP and among the variation selectors and tags: pairs of

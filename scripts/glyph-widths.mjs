@@ -11,8 +11,21 @@
 // may draw. The marks and format characters (Unicode's Mn, Me, Cf, Zl and Zp) are read from this
 // Node's Unicode tables here, once, so the package itself never asks the JavaScript engine about a
 // character: the server and every browser give a label the same room.
+//
+// Every other character the three fonts have (Greek Extended, Armenian, Hebrew, Arabic, Georgian,
+// Canadian syllabics, Ogham, Lao, the presentation forms, dominoes and the rest) is drawn in
+// Chromium in each font that has it, on its own, and a letter of a script whose letters join also
+// as the first, a middle and the last letter of a word (next to a zero-width joiner), since a label
+// may hold it in any of those forms; DejaVu Sans's and Liberation Sans's presentation forms of a
+// letter (U+FB50 to U+FDFF and U+FE70 to U+FEFF) count as its forms too. Outside the tables a
+// character gets an em, or 1.25em from U+1F000 to U+1FAFF (an emoji's), whatever font draws it;
+// `WIDE_RUNS` lists the ones one of the three draws wider than that, at the widest the three draw
+// them, so the room never runs short of what these fonts draw, and the narrower letters keep the em
+// they had. The per-font tables and the symbol groups are checked against the same drawings: the
+// script stops if a font draws a character there wider than its room.
 import fs from "node:fs";
 import path from "node:path";
+import { brotliDecompressSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -27,8 +40,63 @@ const RUNS = [
 /** Arrows, technical symbols, enclosed numbers, box drawing, shapes, dingbats and supplemental arrows: one width per 16 code points, at least an emoji's. */
 const SYMBOLS = [0x2190, 0x2bff];
 const GROUP = 16;
+/** The emoji blocks, where a character outside the tables gets an emoji's room. */
+const EMOJI = [0x1f000, 0x1faff];
 const EMOJI_EM = 1.25;
 const DRAWS_NOTHING = /^[\p{Mn}\p{Me}\p{Cf}\p{Zl}\p{Zp}]$/u;
+/** The letters that take another form next to a letter they join: the scripts whose letters join, and the characters they share with them (the tatweel). */
+const JOINS =
+  /^[\p{scx=Arabic}\p{scx=Syriac}\p{scx=Nko}\p{scx=Mongolian}\p{scx=Mandaic}\p{scx=Manichaean}\p{scx=Psalter_Pahlavi}\p{scx=Hanifi_Rohingya}\p{scx=Sogdian}\p{scx=Old_Uyghur}\p{scx=Adlam}\p{scx=Phags_Pa}]$/u;
+/** The Arabic presentation forms: each is a letter in one of its forms, the letter its compatibility decomposition. */
+const PRESENTATION_FORMS = [
+  [0xfb50, 0xfdff],
+  [0xfe70, 0xfeff],
+];
+
+/**
+ * The code points a `cmap` table maps to a glyph, and the glyph of each: its Unicode subtables of
+ * format 12 or 4, the first of those found in the order of the table's records.
+ */
+function cmapOf(b, cmap) {
+  const glyphs = new Map();
+  for (let i = 0; i < b.readUInt16BE(cmap + 2); i++) {
+    const record = cmap + 4 + i * 8;
+    const [platform, encoding] = [b.readUInt16BE(record), b.readUInt16BE(record + 2)];
+    const offset = cmap + b.readUInt32BE(record + 4);
+    const format = b.readUInt16BE(offset);
+    if (!(platform === 0 || (platform === 3 && (encoding === 1 || encoding === 10)))) continue;
+    if (format === 12) {
+      for (let g = 0; g < b.readUInt32BE(offset + 12); g++) {
+        const group = offset + 16 + g * 12;
+        const start = b.readUInt32BE(group);
+        for (let cp = start; cp <= b.readUInt32BE(group + 4); cp++) {
+          const glyph = b.readUInt32BE(group + 8) + cp - start;
+          if (glyph && !glyphs.has(cp)) glyphs.set(cp, glyph);
+        }
+      }
+    } else if (format === 4) {
+      const segments = b.readUInt16BE(offset + 6) / 2;
+      const ends = offset + 14;
+      const starts = ends + segments * 2 + 2;
+      const deltas = starts + segments * 2;
+      const ranges = deltas + segments * 2;
+      for (let s = 0; s < segments; s++) {
+        const start = b.readUInt16BE(starts + s * 2);
+        const delta = b.readInt16BE(deltas + s * 2);
+        const range = b.readUInt16BE(ranges + s * 2);
+        for (let cp = start; cp <= b.readUInt16BE(ends + s * 2) && cp !== 0xffff; cp++) {
+          let glyph = (cp + delta) & 0xffff;
+          if (range !== 0) {
+            const g = b.readUInt16BE(ranges + s * 2 + range + (cp - start) * 2);
+            glyph = g === 0 ? 0 : (g + delta) & 0xffff;
+          }
+          if (glyph && !glyphs.has(cp)) glyphs.set(cp, glyph);
+        }
+      }
+    }
+  }
+  return glyphs;
+}
 
 /** A TrueType font's advances: whether it has a glyph for a code point, and its advance in em. */
 function ttf(file) {
@@ -76,23 +144,85 @@ function ttf(file) {
     }
     return 0;
   };
-  return (cp) => (glyphOf(cp) ? advance(glyphOf(cp)) / unitsPerEm : undefined);
+  const em = (cp) => (glyphOf(cp) ? advance(glyphOf(cp)) / unitsPerEm : undefined);
+  em.codePoints = () => Array.from(cmapOf(b, tables.cmap).keys());
+  return em;
+}
+
+/** A number of the WOFF2 table directory (UIntBase128), read at `at.i`, which it moves past. */
+function base128(b, at) {
+  let value = 0;
+  for (let n = 0; n < 5; n++) {
+    const byte = b[at.i++];
+    value = value * 128 + (byte & 0x7f);
+    if (!(byte & 0x80)) return value;
+  }
+  throw new Error("a WOFF2 table length runs past five bytes");
+}
+
+/** The code points a WOFF2 font has a glyph for, from the `cmap` in its Brotli stream (never transformed). */
+function woff2CodePoints(file) {
+  const b = fs.readFileSync(file);
+  const at = { i: 48 };
+  const lengths = [];
+  for (let t = 0; t < b.readUInt16BE(12); t++) {
+    const flags = b[at.i++];
+    const index = flags & 0x3f;
+    const tag = index === 63 ? b.toString("latin1", at.i, (at.i += 4)) : index;
+    const own = base128(b, at);
+    // glyf (10) and loca (11) are transformed at version 0, every other table at any other version
+    const transformed = index === 10 || index === 11 ? flags >> 6 === 0 : flags >> 6 !== 0;
+    lengths.push({ cmap: tag === 0 || tag === "cmap", length: transformed ? base128(b, at) : own });
+  }
+  const data = brotliDecompressSync(b.subarray(at.i, at.i + b.readUInt32BE(20)));
+  let offset = 0;
+  for (const { cmap, length } of lengths) {
+    if (cmap) return Array.from(cmapOf(data, offset).keys());
+    offset += length;
+  }
+  throw new Error(`${file} has no cmap table`);
+}
+
+/** The code points a stylesheet of `@font-face` rules draws from its own files: each file's within its rule's `unicode-range`. */
+function stylesheetCodePoints(file) {
+  const css = fs.readFileSync(file, "utf8");
+  const cps = new Set();
+  for (const [, rule] of css.matchAll(/@font-face\s*{([^}]*)}/g)) {
+    const src = /url\(\s*['"]?([^'")]+)['"]?\s*\)/.exec(rule)?.[1];
+    if (!src) continue;
+    const ranges = (/unicode-range:\s*([^;]+)/.exec(rule)?.[1] ?? "U+0-10FFFF").split(",").map((part) => {
+      const [from, to = from] = part.trim().replace(/^U\+/i, "").split("-");
+      return [parseInt(from, 16), parseInt(to, 16)];
+    });
+    for (const cp of woff2CodePoints(path.join(path.dirname(file), src))) if (ranges.some(([from, to]) => cp >= from && cp <= to)) cps.add(cp);
+  }
+  return Array.from(cps);
 }
 
 const fonts = path.join(root, "e2e/fixtures/fonts");
+const interDir = path.join(root, "node_modules/@fontsource-variable/inter");
 const dejavu = ttf(path.join(fonts, "DejaVuSans.ttf"));
 const liberation = ttf(path.join(fonts, "LiberationSans-Regular.ttf"));
 
 const span = ([from, to]) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const within = (cp, [from, to]) => cp >= from && cp <= to;
+const inTables = (cp) => RUNS.some((run) => within(cp, run)) || within(cp, SYMBOLS);
+const drawsNothing = (cp) => DRAWS_NOTHING.test(String.fromCodePoint(cp));
 const cps = [...RUNS.flatMap(span), ...span(SYMBOLS)];
 
-// Inter in Chromium: each character on its own at 1000px, with tabular digits and no kerning. Where
-// Inter has no glyph the browser draws the next font of the list: both bundled fonts are tried.
+/** Every code point each font has a glyph for and draws something of its own, by the family the page loads it as. */
+const FONTS = [
+  { family: "Inter Variable", codePoints: stylesheetCodePoints(path.join(interDir, "index.css")) },
+  { family: "Fixture DejaVu Sans", codePoints: dejavu.codePoints(), file: dejavu },
+  { family: "Fixture Liberation Sans", codePoints: liberation.codePoints(), file: liberation },
+].map((font) => ({ ...font, codePoints: font.codePoints.filter((cp) => !drawsNothing(cp)).sort((a, b) => a - b) }));
+
 const browser = await chromium.launch();
 let inter;
+/** For each font of `FONTS`, the widest it draws each of its code points, in em, in any of its forms. */
+let drawn;
 try {
   const page = await browser.newPage();
-  const interDir = path.join(root, "node_modules/@fontsource-variable/inter");
   await page.route("http://glyphs.local/**", (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/") {
@@ -108,6 +238,9 @@ try {
     return route.fulfill({ body: fs.readFileSync(file), contentType: file.endsWith(".css") ? "text/css" : "font/woff2" });
   });
   await page.goto("http://glyphs.local/");
+  // Inter in Chromium: each character on its own at 1000px, with tabular digits and no kerning.
+  // Where Inter has no glyph the browser draws the next font of the list: both bundled fonts are
+  // tried.
   inter = await page.evaluate(async (cps) => {
     const text = cps.map((cp) => String.fromCodePoint(cp)).join("");
     for (const family of ['"Inter Variable"', '"Fixture DejaVu Sans"', '"Fixture Liberation Sans"']) await document.fonts.load(`400 1000px ${family}`, text);
@@ -129,13 +262,61 @@ try {
     });
     return widths[0].map((w, i) => Math.max(w, widths[1][i]));
   }, cps);
+  // Every code point each font has, in that font alone, so no fallback draws it: on its own, and a
+  // letter that joins also next to a zero-width joiner (after it, before it, on both sides), less
+  // the joiner's own width.
+  drawn = [];
+  for (const font of FONTS) {
+    const chars = font.codePoints.map((cp) => String.fromCodePoint(cp));
+    drawn.push(
+      await page.evaluate(
+        async ({ family, chars, joins }) => {
+          const ZWJ = "\u200d";
+          const SIZE = 1000;
+          await document.fonts.load(`400 ${SIZE}px "${family}"`, chars.join(""));
+          await document.fonts.ready;
+          if (!document.fonts.check(`400 ${SIZE}px "${family}"`, chars.join(""))) throw new Error(`${family} did not load`);
+          const host = document.createElement("div");
+          host.style.cssText = `position: absolute; left: 0; top: 0; white-space: pre; font-size: ${SIZE}px; font-weight: 400; font-variant-numeric: tabular-nums; font-family: "${family}";`;
+          const span = (text) => {
+            const s = document.createElement("span");
+            s.textContent = text;
+            s.style.position = "absolute";
+            host.append(s);
+            return s;
+          };
+          const joiner = span(ZWJ);
+          const spans = chars.map((c, i) => (joins[i] ? [span(c), span(`${ZWJ}${c}`), span(`${c}${ZWJ}`), span(`${ZWJ}${c}${ZWJ}`)] : [span(c)]));
+          document.body.append(host);
+          const zwj = joiner.getBoundingClientRect().width;
+          const widest = spans.map((forms) => Math.max(...forms.map((s, f) => (s.getBoundingClientRect().width - (f === 0 ? 0 : f === 3 ? 2 : 1) * zwj) / SIZE)));
+          host.remove();
+          return widest;
+        },
+        { family: font.family, chars, joins: chars.map((c) => JOINS.test(c)) },
+      ),
+    );
+  }
 } finally {
   await browser.close();
 }
 const interOf = new Map(cps.map((cp, i) => [cp, inter[i]]));
+/** The widest each font draws a code point it has, in em: drawn in Chromium in every form, its advance in the font file, and those of its presentation forms. */
+const drawnOf = FONTS.map((font, f) => {
+  const widest = new Map(font.codePoints.map((cp, i) => [cp, drawn[f][i]]));
+  const raise = (cp, em) => widest.set(cp, Math.max(widest.get(cp) ?? 0, em));
+  if (font.file) {
+    for (const cp of font.codePoints) {
+      raise(cp, font.file(cp));
+      if (!PRESENTATION_FORMS.some((forms) => within(cp, forms))) continue;
+      const letter = Array.from(String.fromCodePoint(cp).normalize("NFKC"));
+      if (letter.length === 1 && !drawsNothing(letter[0].codePointAt(0))) raise(letter[0].codePointAt(0), font.file(cp));
+    }
+  }
+  return widest;
+});
 
 const hundredths = (em) => Math.ceil(em * 100 - 1e-6);
-const drawsNothing = (cp) => DRAWS_NOTHING.test(String.fromCodePoint(cp));
 /** Each font's width of a code point, in em; one it lacks takes the widest of the others. */
 function widths(cp) {
   if (drawsNothing(cp)) return [0, 0, 0];
@@ -162,6 +343,40 @@ for (let from = SYMBOLS[0]; from <= SYMBOLS[1]; from += GROUP) {
   for (let cp = from; cp < from + GROUP; cp++) if (!drawsNothing(cp)) widest = Math.max(widest, ...widths(cp));
   groups.push(hundredths(widest));
 }
+
+// What each font draws in the browser must fit the tables: a code point of the per-font tables its
+// font's width there, one of the symbol range its group's.
+for (const [f, font] of FONTS.entries()) {
+  for (const [cp, em] of drawnOf[f]) {
+    const room = RUNS.some((run) => within(cp, run)) ? hundredths(widths(cp)[f]) : within(cp, SYMBOLS) ? groups[Math.floor((cp - SYMBOLS[0]) / GROUP)] : Infinity;
+    if (em > room / 100 + 0.0005) throw new Error(`${font.family} draws U+${cp.toString(16)} ${em}em wide, wider than its room in the tables (${room / 100}em)`);
+  }
+}
+
+// The code points outside the tables that a font draws wider than the room they get otherwise (an
+// em, or an emoji's), at the widest any of the three draws them, in runs of one width.
+const otherRoom = (cp) => hundredths(within(cp, EMOJI) ? EMOJI_EM : 1);
+const wide = new Map();
+for (const widest of drawnOf) {
+  for (const [cp, em] of widest) {
+    if (inTables(cp) || drawsNothing(cp) || hundredths(em) <= otherRoom(cp)) continue;
+    wide.set(cp, Math.max(wide.get(cp) ?? 0, hundredths(em)));
+  }
+}
+const wideRuns = [];
+for (const cp of Array.from(wide.keys()).sort((a, b) => a - b)) {
+  const last = wideRuns.at(-1);
+  if (last && last.to === cp - 1 && last.width === wide.get(cp)) last.to = cp;
+  else wideRuns.push({ from: cp, to: cp, width: wide.get(cp) });
+}
+let wideEnd = 0;
+const wideText = wideRuns
+  .map(({ from, to, width }) => {
+    const triple = [(from - wideEnd).toString(36), (to - from).toString(36), (width - 100).toString(36)];
+    wideEnd = to;
+    return triple;
+  })
+  .join(",");
 
 // Every other code point that draws nothing, in the BMP and among the variation selectors and tags.
 const zero = [];
@@ -208,6 +423,21 @@ export const SYMBOL_TO = ${hex(SYMBOLS[1])};
 export const SYMBOL_GROUP = ${GROUP};
 export const SYMBOL_WIDTHS = ${JSON.stringify(encode(groups))};
 
+/** The emoji blocks, and the room of a code point there outside \`WIDE_RUNS\`, in hundredths of an em: ${EMOJI_EM}em, an emoji's. */
+export const EMOJI_FROM = ${hex(EMOJI[0])};
+export const EMOJI_TO = ${hex(EMOJI[1])};
+export const EMOJI_WIDTH = ${hundredths(EMOJI_EM)};
+
+/**
+ * The code points outside \`GLYPH_RUNS\` and the symbols that Inter, DejaVu Sans or Liberation Sans
+ * draws wider than an em, or in the emoji blocks wider than ${EMOJI_EM}em (Greek Extended capitals with
+ * breathing marks, Arabic letters at the end of a word, Canadian syllabics, Ogham, dominoes and
+ * others), at the widest the three draw them, a letter that joins in any of its forms, in
+ * hundredths of an em, rounded up. Runs of one width: triples of base 36 numbers, the distance from
+ * the end of the run before, the length less one and the width less 100.
+ */
+export const WIDE_RUNS = ${JSON.stringify(wideText)};
+
 /**
  * The other code points that draw nothing of their own (combining marks, format characters, the
  * line and paragraph separators) in the BMP and among the variation selectors and tags: pairs of
@@ -216,4 +446,6 @@ export const SYMBOL_WIDTHS = ${JSON.stringify(encode(groups))};
 export const ZERO_WIDTH = ${JSON.stringify(zeroText)};
 `;
 fs.writeFileSync(out, source);
-console.log(`glyph-widths: wrote ${path.relative(root, out)}, ${runCps.length} code points in 3 fonts, ${groups.length} symbol groups, ${zero.length} ranges that draw nothing`);
+console.log(
+  `glyph-widths: wrote ${path.relative(root, out)}, ${runCps.length} code points in 3 fonts, ${groups.length} symbol groups, ${wide.size} wider code points in ${wideRuns.length} runs, ${zero.length} ranges that draw nothing`,
+);

@@ -24,13 +24,14 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   dark, keep their colours. The darker light slots 2, 3 and 4 make some slots that are neither
   among the first four nor neighbours, which meet only in a chart of five or more series, read
   alike on a light card: slots 4 and 8 under protanopia and deuteranopia, and slots 2 and 8 and
-  slots 3 and 6 under tritanopia (light slots 1 and 7 under protanopia and deuteranopia, 6 and 8
-  under deuteranopia and 2 and 5 under tritanopia read alike before too). In dark, the lighter
-  slots 3 and 4 make dark slots 3 and 5 read alike under deuteranopia (slot 3 is `#00bba7`, where
-  it was `#009689`), and dark slots 3 and 6 under tritanopia and 4 and 8 under deuteranopia no
-  longer do (dark slots 1 and 7, 2 and 8 and 6 and 8 under deuteranopia, 2 and 5 and 2 and 8
-  under tritanopia and 2 and 8 under protanopia read alike before too). The README names them, in
-  light and in dark.
+  slots 3 and 6 under tritanopia. Light slots 3 and 5 no longer read alike under deuteranopia
+  (slot 3 is `#009689`, where it was `#00bba7`), and light slots 1 and 7 under protanopia and
+  deuteranopia, 6 and 8 under deuteranopia and 2 and 5 under tritanopia read alike before too. In
+  dark, the lighter slots 3 and 4 make dark slots 3 and 5 read alike under deuteranopia (slot 3 is
+  `#00bba7`, where it was `#009689`), and dark slots 3 and 6 under tritanopia and 4 and 8 under
+  deuteranopia no longer do (dark slots 1 and 7, 2 and 8 and 6 and 8 under deuteranopia, 2 and 5
+  and 2 and 8 under tritanopia and 2 and 8 under protanopia read alike before too). The README
+  names them, in light and in dark.
 - The labels under a plot follow its width at any width, where they changed in two steps (below
   480px and 220px) and a plot wider than 480px named no more than one 480px wide. The server works
   out the narrowest plot that holds each set of labels evenly spaced from the first, and the
@@ -70,14 +71,18 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   on). A label's room is worked out from the widths its letters have in Inter, DejaVu Sans and
   Liberation Sans (Arial's metrics), the widest of the three, so in those fonts a name of 10
   characters or fewer is shown whole or left out, never cut. In a font wider than those, a short
-  label may end in an ellipsis. A character none of the three has counts as 1em (a Chinese or
-  Arabic letter) or 1.25em and more (an emoji, an arrow or another symbol), and one that draws
-  nothing (a combining accent, a joiner) as nothing, the same on the server and in the browser.
+  label may end in an ellipsis. Most Latin, Greek and Cyrillic letters, digits and punctuation
+  count at their widths in each of the three. Any other character counts as 1em (a Chinese, Hebrew
+  or Armenian letter) or 1.25em and more (an emoji, an arrow or another symbol), or as the widest
+  the three draw it where that is wider (a Greek capital with a breathing mark, an Arabic letter
+  at the end of a word: a letter of a script whose letters join counts at its widest form), and
+  one that draws nothing (a combining accent, a joiner) as nothing, the same on the server and in
+  the browser.
 - The entries whose charts fit category labels under the plot carry the tables of letter widths the
-  labels get their room from and the code that plans the labels with them, 4.7 to 4.8KB more each,
+  labels get their room from and the code that plans the labels with them, 5.1 to 5.3KB more each,
   minified and gzipped with react and `@vaneui/ui` left out (`npm run size`): the main entry grew
-  from 19.1 to 23.9KB, `./line` and `./area` from 10.1 to 14.8KB, `./bar` from 10.2 to 15.0KB,
-  `./combo` from 10.3 to 15.1KB and `./heatmap` from 6.0 to 10.7KB. `./funnel` and `./scatter`
+  from 19.1 to 24.4KB, `./line` and `./area` from 10.1 to 15.3KB, `./bar` from 10.2 to 15.4KB,
+  `./combo` from 10.3 to 15.5KB and `./heatmap` from 6.0 to 11.1KB. `./funnel` and `./scatter`
   carry neither; they grew through the frame the x/y charts share, whose axis markup changed:
   `./funnel` grew from 4.7 to 4.8KB (81 bytes) and `./scatter` by 72 bytes, which leaves it at
   6.8KB. The stylesheet (`./css`) grew from 5.0 to 5.3KB. `./donut`, `./bar-list`, `./gauge`,
