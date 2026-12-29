@@ -27,7 +27,7 @@ export type DonutChartProps = ChartBaseProps & {
   noTooltip?: boolean;
   /** Steps of the chart's appearance instead of palette colours, strongest first, each at 3:1 or more on the card */
   monochrome?: boolean;
-  /** Called with the part under the pointer on a click or tap, or the active part on Enter (not with `noTooltip`, which makes the chart a static picture) */
+  /** Called with the part on a click, a tap or Enter. Not with `noTooltip`, which makes the chart a static picture. */
   onValueClick?: (value: ChartValue<DonutChartPart>) => void;
   /** The content of the hover card (shown with `noLegend`), in place of the part's name and value */
   renderTooltip?: ChartRenderTooltip<DonutChartPart>;
@@ -40,16 +40,7 @@ export type DonutChartComponent = ((props: DonutChartProps & RefAttributes<HTMLE
 /** The space between two parts of the ring, in px along its middle. */
 const GAP = 2.5;
 
-/**
- * A total split into a few parts, with a list of the parts beside the ring. Children go in the
- * middle of the ring.
- *
- * ```tsx
- * <DonutChart data={regions}>
- *   <Text lg fontSemibold>$128k</Text>
- * </DonutChart>
- * ```
- */
+/** A total split into a few parts, with a list beside the ring. Children go in the middle of the ring. */
 export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function DonutChart(p, ref) {
   const size = pick(p, SIZES, "md");
   const base = pick(p, APPEARANCES, "accent");
@@ -82,9 +73,7 @@ export const DonutChart = forwardRef<HTMLElement, DonutChartProps>(function Donu
     return { length, offset, mid: (offset + length / 2) / C };
   });
 
-  // The part under the pointer, from its angle and its distance to the centre. Browsers disagree
-  // on whether the gaps of a dashed stroke take the pointer, so the ring is not hit-tested.
-  // A little past the ring still counts, and a gap between two parts belongs to the part before it.
+  // By angle, not by hit test: browsers disagree on whether the gaps of a dashed stroke take the pointer.
   const locate = (x: number, y: number, width: number) => {
     const scale = width / D;
     const dx = x / scale - D / 2;

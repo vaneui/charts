@@ -86,9 +86,7 @@ test.describe("colours", () => {
     });
   }
 
-  // WCAG 1.4.11 asks 3:1 against the card for marks a reader needs, and the README promises it for
-  // every mark that carries data: every palette slot and status colour, and the muted gray, in light
-  // and in dark, with no exception (light slots 2, 3 and 4 and the warning colour were under it).
+  // WCAG 1.4.11: 3:1 on the card for every mark that carries data, in light and dark.
   for (const theme of ["light", "dark"]) {
     test(`every palette slot and status colour stands out from the card in ${theme}`, async ({ page, open }) => {
       await open(theme === "dark" ? "?theme=dark" : "");
@@ -131,12 +129,7 @@ test.describe("colours", () => {
     });
   }
 
-  // A mark shows its series by its colour alone: the legend and the data table name the series, but
-  // not on the plot. With typical vision and the three dichromacies simulated (color-vision.ts:
-  // Machado 2009, OKLab distance times 100), two colours under 5 apart read as one. The first four slots are the colours
-  // of every chart with up to four series, so each of them reads apart from the other three; every
-  // slot reads apart from the one after it, and slot 8 from slot 1, where the ring of an eight-part
-  // donut closes. The default palette, in light and dark: a seed is the app's own colour.
+  // Colour alone tells the series apart on the plot: the first four slots, neighbours, and slot 8 next to slot 1.
   const APART = 5;
   for (const theme of ["light", "dark"]) {
     test(`the first four slots and every two neighbours read apart with colour vision deficiencies in ${theme}`, async ({ page, open }) => {
@@ -159,8 +152,7 @@ test.describe("colours", () => {
         for (const probe of probes) probe.remove();
         return slots;
       });
-      // the colours measured are the palette of this scheme as charts.css declares it, so the check
-      // below covers the dark palette in dark as it covers the light one in light
+      // The colours read are this scheme's, so the check covers the dark palette too.
       const declared = await page.evaluate(
         (colors) => {
           const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
@@ -189,14 +181,7 @@ test.describe("colours", () => {
     });
   }
 
-  // Two slots that are neither among the first four nor neighbours meet only in a chart of five or
-  // more series, and some of them read alike for colour-blind readers. Whoever picks a palette for
-  // such a chart needs to know which: the CHANGELOG (for the release that made them alike) or the
-  // README names each such pair of the light palette, with the vision it reads alike under. A palette
-  // change on a light card made slots 2 and 8 and slots 3 and 6 read alike under tritanopia and slots
-  // 4 and 8 under protanopia and deuteranopia, and the CHANGELOG said only that the first four and
-  // the neighbours read apart. Checked by the pair, not by its distance, so a palette change needs
-  // only the words to follow it.
+  // Slots that read alike may meet in a chart of five or more series, so the docs name each pair.
   test("the light slots that read alike for colour-blind readers are named in the CHANGELOG or the README", async ({ page, open }) => {
     await open();
     const slots = await chart(page, "line").evaluate((root) => {
@@ -242,17 +227,7 @@ test.describe("colours", () => {
     expect(unnamed).toEqual([]);
   });
 
-  // The same for the dark palette, and in the README, where a reader picks colours: every pair of
-  // slots that reads alike (under 5 apart, color-vision.ts) with typical vision or a simulated
-  // protanopia, deuteranopia or tritanopia, in light and in dark, is named there with its vision and
-  // its scheme. Dark slot 3 moved to #00bba7 in this release and made dark slots 3 and 5 read alike
-  // under deuteranopia, while the README named the light card's pairs only (dark slots 1 and 7, 2 and
-  // 8, 3 and 5 and 6 and 8 under deuteranopia, 2 and 8 and 2 and 5 under tritanopia, 2 and 8 under
-  // protanopia). The pairs are worked out from the palette src/charts.css declares (PALETTE), so a
-  // palette change needs only the words to follow it. A pair is named in a clause of a README
-  // paragraph (its text up to a ";" or the end of a sentence) that names the vision; its scheme is
-  // the "light" or "dark" (or both) of that clause, or of the nearest clause before it in the
-  // paragraph that names one.
+  // A pair counts as named when a README clause names it and its vision; the scheme may come from a clause before.
   test("the README names every pair of slots that reads alike for colour-blind readers, in light and in dark", async ({ page, open }) => {
     await open();
     const schemes = ["light", "dark"] as const;
@@ -306,14 +281,7 @@ test.describe("colours", () => {
     expect(unnamed).toEqual([]);
   });
 
-  // The checks above read the tokens, so a mark could still draw a colour other than its slot's (a
-  // series that reads the wrong slot, a rule that paints one kind of mark, a colour written out), and
-  // the screenshots would not show it: moving light slot 2 one step in lightness (#ff6900 to #f54900)
-  // changes no pixel past their threshold. Every mark of a series is drawn in the colour charts.css
-  // declares for its slot in the scheme, the slot of the series' place in the chart (data-pattern, the
-  // place the forced-colours patterns follow), in each chart drawn in the default palette with more
-  // than one series: lines, area fills, bars, donut and segmented bar parts, points and legend keys.
-  // And a one-series chart in its appearance's colour, a status block in its status's.
+  // A mark could still draw another slot's colour, and the screenshots would not show it.
   const SERIES_MARKS: [kind: string, selector: string, property: "background" | "stroke"][] = [
     ["lines", ".vane-chart-line[data-pattern]", "stroke"],
     ["bars", ".vane-chart-bar[data-pattern]:not([data-dim])", "background"],
@@ -443,9 +411,7 @@ test.describe("colours", () => {
     for (let i = 0; i < 3; i++) expect(Math.abs(drawn[i] - seed[i]), `channel ${i}: rgb(${drawn}) for rgb(${seed})`).toBeLessThanOrEqual(1);
   });
 
-  // The contrast of a token in a chart, against the surface the chart sits on. Every probe is put in
-  // before the first is read: a read after a change works the page's styles and layout out again,
-  // and with hundreds of axis labels on the page that took a third of a second per token.
+  // Every probe goes in before the first is read, so the page is laid out once.
   const contrastOn = (root: Locator, names: string[]) =>
     root.evaluate((el, tokens) => {
       const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
@@ -480,8 +446,7 @@ test.describe("colours", () => {
       .filter(([, value]) => value < 3)
       .map(([name, value]) => `${label} ${name}: ${value}`);
 
-  // A seed is the app's brand or status colour, which may be dark (navy, forest) or light (a pale
-  // yellow): the chart draws it at a lightness that keeps 3:1 on the card in each scheme.
+  // A seed may be dark or light: the chart keeps it at 3:1 on the card in each scheme.
   const SEEDS = ["#1e3a8a", "#14532d", "#111827", "#7c3aed", "#0891b2", "#fde047", "#a5f3fc", "#fbcfe8", "#f8fafc"];
   const STATUS_SEEDS = ["accent", "success", "danger", "warning", "info"];
   for (const theme of ["light", "dark"]) {
@@ -502,13 +467,11 @@ test.describe("colours", () => {
     });
   }
 
-  // On a filled surface (a filled Card of any appearance) the marks sit on the fill, not the card
-  // colour the palette was checked on.
+  // On a filled Card the marks sit on the fill, not on the card colour the palette was checked on.
   const FILLS = ["primary", "secondary", "tertiary", "accent", "success", "danger", "warning", "info"];
   for (const theme of ["light", "dark"]) {
     test(`marks keep 3:1 on filled surfaces in ${theme}`, async ({ page, open }) => {
-      // the filled Cards alone: a probe put in or taken out of a Card works out the styles of the
-      // whole page again (a :has() rule of @vaneui/ui reaches every element around it)
+      // Only the filled Cards: a probe put in a Card restyles the whole page (a :has() rule of @vaneui/ui).
       await open(search(sections("filled"), theme === "dark" ? "theme=dark" : ""));
       const tokens = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `--chart-${n}`).concat(["--chart-success", "--chart-danger", "--chart-warning", "--chart-info", "--chart-muted"]);
       const faint: string[] = [];
@@ -597,16 +560,7 @@ test.describe("colours", () => {
   });
 });
 
-// The README tells an app to set `--chart-muted` "on the chart itself, in its `style` or in a rule for
-// a `className` you give it, after the chart stylesheet", and the CHANGELOG says the same. A value
-// given there is the app's: it wins on a filled surface as it does off one, and every mark that mixes
-// with `--chart-muted` (the bars `highlight` dims, the steps of `monochrome` and their keys, a
-// sparkline's dimmed bars) is drawn from it there as it is on an outline Card. Each chart in the
-// `user-muted-<way>` cards (fixtures.tsx) is given the first of USER_MUTED, then the second; a mark
-// drawn from the app's value moves in OKLab by a share of the step from the first to the second, the
-// share of the value in its mix, and so it moves on a fill by the share the same mark moves by on the
-// outline Card. A mark the value does not reach does not move at all. Checked by that share, not by
-// today's mixes, so a change to how much of the gray a step takes needs no change here.
+// The README says to set `--chart-muted` on the chart itself: a value given there must win on a filled surface too.
 test.describe("a --chart-muted given to the chart itself", () => {
   type Rgb = number[];
   type Drawn = Record<string, { muted: Rgb; marks: Record<string, Rgb> }>;
@@ -667,10 +621,7 @@ test.describe("a --chart-muted given to the chart itself", () => {
       test(`a --chart-muted set ${how} wins on every filled surface as off one in ${theme}`, async ({ page, open }) => {
         await page.emulateMedia({ reducedMotion: "reduce" });
         await open(search(sections(`user-muted-${way}`), theme === "dark" ? "theme=dark" : ""));
-        // The value a chart is given: through `style` the fixtures give the first value, as an app's
-        // markup does, and the second as an app that renders the chart again with a new `style`; through
-        // a className, a rule the page adds after the chart stylesheet, as an app's own stylesheet that
-        // loads after it, then a second such rule.
+        // The first value comes from the fixtures' `style`; a class rule goes after the chart stylesheet, as an app's.
         const give = async (value: string, initial: boolean) => {
           if (way === "class") {
             const rule = await page.addStyleTag({ content: `.${USER_MUTED_CLASS} { --chart-muted: ${value}; }` });
@@ -714,8 +665,7 @@ test.describe("a --chart-muted given to the chart itself", () => {
           }
         expect.soft(notGiven, "the value the chart was given").toEqual([]);
 
-        // 2. off a fill each chart draws marks from it: the dimmed bars and the weakest steps move
-        // with it, by at least a fifth of its step
+        // 2. off a fill each chart draws marks from it, which move by at least a fifth of its step
         const offFill: string[] = [];
         for (const name of USER_MUTED_CHARTS) {
           const id = userMutedId(way, "outline", name);
@@ -847,8 +797,7 @@ test.describe("bars", () => {
 });
 
 test.describe("corners", () => {
-  // --br-scale multiplies every @vaneui/ui corner; the charts follow it, so at 0 every corner is
-  // square but a circle's (points, dots, the donut ring) and a pill's.
+  // At 0 every corner is square, but not a circle's or a pill's.
   test("--br-scale reaches every corner", async ({ page, open }) => {
     // every card: the label sweeps on their own page (e2e/sections.ts), the other cards on the default page
     const round: string[] = [];
@@ -977,8 +926,7 @@ test.describe("hover and keyboard", () => {
   test("hovering a donut segment shows its share", async ({ page, open }) => {
     await open();
     const c = chart(page, "donut-plain");
-    // Just right of 12 o'clock, on the ring: the first part starts there and runs clockwise.
-    // hover() with a position scrolls the chart into view and checks what takes the pointer.
+    // Just right of 12 o'clock, where the first part starts. hover() scrolls the chart into view.
     const ring = c.locator(".vane-chart-ring");
     const { width } = await box(ring);
     await ring.hover({ position: { x: width / 2 + 15, y: 12 } });
@@ -1019,12 +967,9 @@ test.describe("hover and keyboard", () => {
   });
 
   test("the tooltip stays inside the plot of a narrow chart, from the keys and the pointer", async ({ page, open }) => {
-    // the phone card alone: a step that adds or takes away a row of a tooltip works out the styles
-    // of the whole page again (a :has() rule of @vaneui/ui reaches every element around the card),
-    // a tenth of a second a step on the fixtures page, and the walk takes about three hundred steps
+    // The phone card alone: each tooltip row restyles the whole page, and the walk takes about 300 steps.
     await open(search(sections("phone")));
-    // Inside the plot; a donut's card opens beside its ring, inside the chart. The plot and the card
-    // are read together, once the card is there: one trip to the page per step, not one per box.
+    // The plot and the card are read together, in one trip to the page per step.
     const inside = async (id: string) => {
       const { plot, tip } = await chart(page, id)
         .locator(".vane-chart-tooltip")
@@ -1047,8 +992,7 @@ test.describe("hover and keyboard", () => {
       const plot = chart(page, id).locator('[role="application"]');
       await plot.focus();
       await page.keyboard.press("Control+Home");
-      // Every point, one arrow press at a time; the longest chart (the tracker) has 30. The arrows
-      // stop at the end of a heatmap's row, so its rows are walked one by one (3 of 8 cells).
+      // One arrow press at a time. The arrows stop at the end of a heatmap's row, so its rows are walked one by one.
       for (let row = 0; row < (id === "phone-heatmap" ? 3 : 1); row++) {
         for (let i = 0; i < (id === "phone-heatmap" ? 8 : 30); i++) {
           await inside(id);
@@ -1064,8 +1008,7 @@ test.describe("hover and keyboard", () => {
     const plot = c.locator(".vane-chart-plot");
     await plot.scrollIntoViewIfNeeded();
     const b = await box(plot);
-    // from 1px inside the start edge to 1px inside the end edge: Firefox can leave a pointer on the
-    // edge itself outside the plot
+    // From 1px inside each edge: Firefox can leave a pointer on the edge itself outside the plot.
     for (let f = 0; f <= 1.001; f += 0.05) {
       await page.mouse.move(b.x + 1 + (b.width - 2) * f, b.y + b.height / 2);
       await expect(c.locator(".vane-chart-tooltip")).toBeVisible();

@@ -27,10 +27,7 @@ const GAP = 2;
 
 type Row = Record<string, unknown>;
 
-/**
- * The bar renderer, shared with ComboChart: `lineKeys` names the series drawn as lines through
- * the middle of each category instead of as bars.
- */
+/** Shared with ComboChart, whose `lineKeys` are drawn as lines instead of bars. */
 export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boolean }, ref: Ref<HTMLElement>, lineKeys?: ReadonlySet<string>) {
   const [hidden, toggle] = useHidden();
   const { size, g, shown, format, label, legend, table, title, category, xIndex, rowsAt, contentAt, exploreText } = cartesianBase(p, hidden, toggle);
@@ -255,15 +252,7 @@ export function useBars(p: BarChartProps<Row> & ChartCurveProps & { dots?: boole
   );
 }
 
-/**
- * Bars that compare amounts: grouped, stacked (with losses below zero) or horizontal.
- *
- * ```tsx
- * <BarChart data={sales} x="month" pill highlight={10} />
- * <BarChart data={plans} x="month" stacked />
- * <BarChart data={pages} x="page" horizontal />
- * ```
- */
+/** Bars that compare amounts: grouped, stacked or horizontal. `<BarChart data={sales} x="month" pill />` */
 export const BarChart = forwardRef<HTMLElement, BarChartProps>(function BarChart(p, ref) {
   return useBars(p, ref);
 }) as unknown as BarChartComponent;

@@ -3,10 +3,7 @@ import { findLabelProblems, findStubs } from "./labels";
 import { FIXTURE_PAGES, search } from "./sections";
 import { findSpills } from "./spills";
 
-// The phone pass: every fixture chart at the width of a phone's card. The fixtures sit in cards of
-// a fixed width for the screenshots; here each card takes the screen's width instead, so every
-// chart is drawn as narrow as a phone draws it. Every card is checked: the label sweeps on their own
-// page (e2e/sections.ts), the other cards on the default page.
+// Each card takes the screen's width here, so every chart is as narrow as on a phone.
 for (const fixtures of FIXTURE_PAGES) {
   test.describe(fixtures.name, () => {
     for (const width of [320, 375]) {

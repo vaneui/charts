@@ -24,15 +24,7 @@ export type GaugeProps = Omit<ChartBaseProps, "aria-label"> &
 
 export type GaugeComponent = ((props: GaugeProps & RefAttributes<HTMLDivElement>) => ReactElement | null) & { displayName?: string };
 
-/**
- * One value against its range, as a half ring that fills from the left: a score, a quota, a
- * goal. Screen readers read it as a meter.
- *
- * ```tsx
- * <Gauge value={72} aria-label="Storage used" format={{ style: "unit", unit: "percent" }} />
- * <Gauge value={4.2} max={5} aria-label="Rating" success />
- * ```
- */
+/** One value against its range, as a half ring. Screen readers read it as a meter. `<Gauge value={4.2} max={5} />` */
 export const Gauge = forwardRef<HTMLDivElement, GaugeProps>(function Gauge(p, ref) {
   const size = pick(p, SIZES, "md");
   const base = pick(p, APPEARANCES, "accent");

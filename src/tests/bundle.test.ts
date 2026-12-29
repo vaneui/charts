@@ -7,15 +7,7 @@ import { build } from "esbuild";
 import { rollup } from "rollup";
 import { GLYPH_WIDTHS, SYMBOL_WIDTHS, ZERO_WIDTH } from "../glyphs";
 
-// A page pays for what each entry it imports carries after an app's bundler drops what is never
-// used. The glyph tables (src/glyphs.ts, about 4KB gzip) are read only to fit category labels under
-// a plot (`textEm`, `fitLabels` and `categoryLabels` in src/cartesian.tsx), so an entry that lays
-// out no category labels must not carry them. src/cartesian.tsx decoded them when it loaded, so the
-// scatter entry, which imports only `valueLabels` from it, carried them: it grew from 6.8 to 11.1KB
-// gzip. Each built entry is bundled here as an app's bundler would, with esbuild (as
-// scripts/size.mjs does) and with Rollup, react and @vaneui/ui left out, and its output searched
-// for the tables. Runs on the build: after `npm run build`, and skipped while dist is older than the
-// sources it is built from.
+// The glyph tables (about 4KB gzip) must reach only the entries that lay out category labels.
 
 const root = path.join(__dirname, "..", "..");
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { exports: Record<string, { import?: { default: string } }> };
@@ -28,10 +20,7 @@ const entries = Object.keys(pkg.exports).filter((subpath) => subpath !== "." && 
 const unlabelled = entries.filter((subpath) => !LABELLED.includes(subpath));
 const fileOf = (subpath: string) => path.join(root, pkg.exports[subpath].import!.default);
 
-/**
- * Pieces of the tables' text that any bundler writes as they are: the longest run of each table
- * string that holds only letters, digits, commas, `~` and `?`, which no bundler escapes.
- */
+/** The longest run in each table of characters that no bundler escapes. */
 const MARKERS = [...GLYPH_WIDTHS, SYMBOL_WIDTHS, ZERO_WIDTH].map((table) => {
   const runs = table.match(/[A-Za-z0-9,~?]+/g) ?? [];
   const longest = runs.reduce((a, b) => (b.length > a.length ? b : a), "");

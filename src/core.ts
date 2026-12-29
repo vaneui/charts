@@ -1,6 +1,4 @@
-// Shared, framework-free parts of every chart: the boolean prop categories, per-size geometry,
-// colours, number formats, scales and paths. Nothing here touches React or the DOM, so it runs
-// the same on the server and in the browser.
+// Nothing here touches React or the DOM, so it runs the same on the server and in the browser.
 import type { ReactNode } from "react";
 
 export const SIZES = ["xs", "sm", "md", "lg", "xl"] as const;
@@ -12,11 +10,7 @@ export type ChartSize = (typeof SIZES)[number];
 export type ChartAppearance = (typeof APPEARANCES)[number];
 export type ChartShape = (typeof SHAPES)[number];
 
-/**
- * A mark's corner of `px` at its shape: a rounded corner follows `--br-scale`, as every @vaneui/ui
- * corner does, so one variable squares or softens the charts with the rest of the app; a pill stays
- * a pill and a sharp corner square.
- */
+/** A rounded corner follows `--br-scale`, as in @vaneui/ui; a pill stays a pill and a sharp corner square. */
 export function corner(shape: ChartShape, px: number): string {
   if (px === 0 || shape === "sharp") return "0";
   return shape === "pill" ? "999px" : `calc(${px}px * var(--br-scale, 1))`;
@@ -79,10 +73,7 @@ export interface ChartCurveProps {
   curveStep?: boolean;
 }
 
-/**
- * The text a chart writes for screen readers, to translate it. The chart's name comes from
- * `aria-label`; without one it is made from the series names in English.
- */
+/** The text a chart writes for screen readers, to translate it. The chart's name comes from `aria-label`. */
 export interface ChartStrings {
   /** Read after the name of a chart that can be explored with the keys */
   hint: string;
@@ -159,10 +150,7 @@ export interface ChartRangeProps {
   max?: number;
 }
 
-/**
- * The low and high end of the value axis: the data's range with `pad` of room on each side, or
- * out to `min` and `max` where they are set (no room is added on that side then).
- */
+/** `pad` adds room on each side, but not on one that `min` or `max` sets. */
 export function valueRange(lo: number, hi: number, p: ChartRangeProps, pad = 0): [number, number] {
   const min = typeof p.min === "number" && Number.isFinite(p.min) ? p.min : undefined;
   const max = typeof p.max === "number" && Number.isFinite(p.max) ? p.max : undefined;
@@ -309,11 +297,7 @@ export const GEOMETRY: Record<ChartSize, Geometry> = {
   xl: { height: 320, text: "sm", stroke: 3, dot: 10, radius: 6, ticks: 6, barMax: 40, ring: 220, spark: 52 },
 };
 
-/**
- * The colour of an appearance as a mark (a fill or a stroke), from the chart tokens. Primary,
- * secondary and tertiary are the surface's text colours (`--vane-chart-ink`, `-2`, `-3`), which a
- * filled surface sets to its own text colour.
- */
+/** The neutral ones are the surface's text colours, which a filled surface sets to its own. */
 export function appearanceColor(appearance: ChartAppearance): string {
   switch (appearance) {
     case "accent":
@@ -334,19 +318,10 @@ const isAppearance = (value: string): value is ChartAppearance => (APPEARANCES a
 /** A tint of a colour: `percent` of it over transparent. */
 export const tint = (color: string, percent: number) => `color-mix(in oklab, ${color} ${percent}%, transparent)`;
 
-/**
- * A muted step of a colour for a mark that carries data: `percent` of it mixed with
- * `--chart-muted`, a gray at 3:1 on the card, so the step keeps 3:1 as well. A tint over
- * transparent fades towards the card and fell to 1.5:1.
- */
+/** Mixed with a gray at 3:1 on the card, because a tint over transparent fell to 1.5:1. */
 export const muted = (color: string, percent: number) => `color-mix(in oklab, ${color} ${percent}%, var(--chart-muted))`;
 
-/**
- * The colour of series `index` of `count`. A set colour wins. One series takes the chart's
- * appearance. More series take palette slots in a fixed order, or with `monochrome` steps of the
- * appearance, strongest first: from the appearance towards the text colour to a muted step, each
- * at 3:1 or more on the card.
- */
+/** A set colour wins, then the appearance (one series), then palette slots or `monochrome` steps of it. */
 export function seriesColor(color: ChartColor | undefined, index: number, count: number, base: ChartAppearance, monochrome: boolean): string {
   if (typeof color === "number") return `var(--chart-${color})`;
   if (color) return isAppearance(color) ? appearanceColor(color) : color;
@@ -359,11 +334,7 @@ export function seriesColor(color: ChartColor | undefined, index: number, count:
   return `var(--chart-${(index % 8) + 1})`;
 }
 
-/**
- * The forced-colours pattern of series `index`: one of 8, like the palette slots. Forced colours
- * draw every mark in the same ink, so series are told apart by a dash (lines), a hatch (bars,
- * parts, donut segments) or a shape (points), set in `charts.css` per `data-pattern`.
- */
+/** Forced colours draw every mark in the same ink; `charts.css` tells series apart per `data-pattern`. */
 export const patternOf = (index: number | undefined): number | undefined => (index == null ? undefined : index % 8);
 
 /** A function that writes a value with the chart's format and locale. */
@@ -378,12 +349,7 @@ export function formatter(format: ChartFormat | undefined, locale = "en-US"): (v
 
 const DIGIT_OPTIONS = ["minimumFractionDigits", "maximumFractionDigits", "minimumSignificantDigits", "maximumSignificantDigits"] as const;
 
-/**
- * Axis labels: compact from 10,000 up, unless the format says otherwise. Two ticks never read the
- * same: when the format rounds them together (0.0000004 and 0.0000005 to "0", 100,100 and 100,200
- * to "100K") and sets no digits of its own, the labels get as many decimals as they need.
- * `ticks` is every tick, or the largest one.
- */
+/** Compact from 10,000 up. Ticks that would read the same get more decimals, unless `format` sets its own digits. */
 export function tickFormatter(format: ChartFormat | undefined, locale: string | undefined, ticks: number | readonly number[]): (value: number) => string {
   if (typeof format === "function") return format;
   const values = typeof ticks === "number" ? [ticks] : ticks;
@@ -546,10 +512,7 @@ export function linearScale(lo: number, hi: number, count: number): Scale {
   return { ticks, pos: (v) => yOf(v, ticks), shows: () => true };
 }
 
-/**
- * A log scale: powers of 10 that cover `lo` to `hi`, with 2 and 5 between them when the data spans
- * only a decade or two. Values at or below zero have no place on it.
- */
+/** Powers of 10, with 2 and 5 between them for a decade or two. Zero and below have no place on it. */
 export function logScale(lo: number, hi: number): Scale {
   if (!(lo > 0)) lo = hi > 0 ? hi / 10 : 1;
   if (!(hi > 0) || hi < lo) hi = lo * 10;
@@ -577,7 +540,7 @@ export function logScale(lo: number, hi: number): Scale {
 /** An x value: a category label, a number, or a date on a time axis. */
 export type XValue = string | number | Date;
 
-/** A value as milliseconds since 1970, for a time axis: a Date, or with `parse` an ISO string or a number of milliseconds. */
+/** Milliseconds since 1970, from a Date or, with `parse`, from an ISO string or a number. */
 export function toTime(value: unknown, parse: boolean): number | null {
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : null;
   if (!parse) return null;
@@ -685,10 +648,7 @@ const dateFormat = (locale: string, timeZone: string, options: Intl.DateTimeForm
   return (t: number) => f.format(t);
 };
 
-/**
- * Ticks and labels for dates. The ticks fall on round times in `timeZone` (whole hours, days, the
- * first of a month), about `count` of them; a tick on January 1 shows its year.
- */
+/** Ticks fall on round times in `timeZone`, about `count` of them. From daily steps up, January 1 shows its year. */
 export function timeAxis(times: readonly number[], count: number, locale = "en-US", timeZone = "UTC"): TimeAxis {
   const grain = times.length ? timeGrain(times, timeZone) : "day";
   const f = (o: Intl.DateTimeFormatOptions) => dateFormat(locale, timeZone, o);

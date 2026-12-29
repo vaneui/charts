@@ -22,9 +22,7 @@ import {
 } from "@vaneui/charts";
 import { LABEL_SWEEPS, ON_REQUEST } from "../sections";
 import { USER_MUTED, USER_MUTED_CLASS, USER_SURFACES, userMutedId } from "../user-colours";
-// Short names in scripts whose letters the width tables leave out, which a bundled font draws wider
-// than the em the axis gave each such letter, each letter one a bundled font draws: see
-// ../script-names.ts, which src/tests/labels.test.tsx reads too.
+// Letters the width tables leave out, each drawn by a bundled font: see ../script-names.ts.
 import {
   arabicLetters,
   arabicNarrowDays,
@@ -116,10 +114,7 @@ export const uptime = Array.from({ length: 30 }, (_, i) => ({
 // Right-to-left names that end in a left-to-right word: each must read from its own first letter.
 const quarters = ["רבעון Q1", "רבעון Q2", "רבעון Q3", "רבעון Q4"].map((quarter, i) => ({ quarter, sales: 40 - i * 8 }));
 
-// Labels whose widest is not their longest. Beside the plot: "Jill" has the most letters and is the
-// narrowest of the names, and a value axis that reads 1.5M, 1M, 500K, 0 has "500K" wider than
-// "1.5M". Under it: years in tabular digits and weekdays in capitals, wider than most text of as many
-// letters.
+// Labels whose widest is not their longest: "Jill" is narrower than "Max", "1.5M" narrower than "500K".
 const reps = ["Jill", "Max", "Will", "Mo"].map((rep, i) => ({ rep, deals: [14, 22, 9, 17][i] }));
 const repWeeks = reps.map(({ rep }, r) => {
   const row: Record<string, string | number> = { rep };
@@ -137,10 +132,7 @@ const contracts = [
 const years = Array.from({ length: 14 }, (_, i) => ({ year: String(2013 + i), revenue: 20 + i * 3 }));
 const weekdays = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"].map((day, i) => ({ day, visits: [120, 180, 150, 210, 190, 90, 70][i] }));
 
-// Category names that fit a wide plot whole, as many as the plot has room for: full weekday names,
-// years in tabular digits, month names in lower case and in capitals, weekdays in capitals, in
-// Japanese and abbreviated. Each set is drawn at several card widths by e2e/label-fit.spec.ts, which
-// checks that the chart shows as many of them as fit, not fewer.
+// Category names that fit a wide plot whole; e2e/label-fit.spec.ts checks that a plot shows as many as fit.
 const fitData = (names: readonly string[], key: string) => names.map((name, i) => ({ [key]: name, value: 20 + ((i * 7) % 11) }));
 const fullDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const capsDays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
@@ -154,11 +146,7 @@ const yearRows = ["North", "South", "East"].map((region, r) => {
   return row;
 });
 
-// Category names in other scripts, each with letters wider or narrower than Latin ones: Cyrillic in
-// lower case and in capitals (Ш, Ж, Щ and М are wider than most capitals), Greek, Arabic (joined
-// letters), Chinese and Korean (a full em each) and Devanagari (vowel signs that take room of their
-// own, and ones that do not). No name is cut, in Inter, in the wider bundled fonts and in whatever
-// font the machine draws the scripts Inter lacks with (e2e/whole-labels.spec.ts).
+// Names in other scripts, with letters wider or narrower than Latin ones. None may be cut.
 const cyrillicMonths = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 const cyrillicCaps = ["ШАХТЫ", "ЖЕЛЕЗО", "ЩЕБЕНЬ", "МЕДЬ", "НИКЕЛЬ", "ШЕЛК", "ЖЕМЧУГ", "МРАМОР"];
 const greekMonths = ["Ιαν", "Φεβ", "Μάρ", "Απρ", "Μάι", "Ιούν", "Ιούλ", "Αύγ", "Σεπ", "Οκτ", "Νοέ", "Δεκ"];
@@ -168,17 +156,11 @@ const chineseMonths = ["一月", "二月", "三月", "四月", "五月", "六月
 const koreanDays = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"];
 const hindiMonths = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
 
-// Names whose room is close to their width: on a plot just over 220px (bars) and just over 480px
-// (a line) "REFERRER" has room for its width in Inter but not in a font with wider capitals, and
-// "Submitted" not in one with wider lower case letters. In every bundled font each is shown whole or
-// left out (e2e/whole-labels.spec.ts).
+// "REFERRER" and "Submitted" fit in Inter but not in a wider font: each must be shown whole or left out.
 const sources = ["REFERRER", "SEARCH", "SOCIAL", "EMAIL", "DIRECT", "PAID"];
 const states = ["Settled", "Queued", "Muted", "Limited", "Submitted", "Timed out"];
 
-// Axes of more than 40 categories, which the markup cannot name one by one: every set of labels
-// they show comes from one densest set, every k-th category for the smallest k that names at most
-// 40, and a plot shows the set with the most labels it holds among that set's every 2k-th, 3k-th
-// and so on. e2e/label-fit.spec.ts checks them at several card widths in each bundled font.
+// More than 40 categories, which the markup cannot name one by one.
 const manyDays = (n: number) => Array.from({ length: n }, (_, i) => ({ day: `Day ${i + 1}`, value: 20 + ((i * 7) % 11) }));
 const manyColumns = Array.from({ length: 90 }, (_, i) => ({ key: `d${i}`, label: `Day ${i + 1}` }));
 const manyRows = ["North", "South"].map((region, r) => {
@@ -187,25 +169,13 @@ const manyRows = ["North", "South"].map((region, r) => {
   return row;
 });
 
-// Charts that name one thing: a report filtered to one month or one plan, a chart of one date, and
-// a time axis whose span holds one round time. The axis writes one label, under the chart's one bar
-// or point (under the point at its time), centred on it where it fits, inside the plot at every
-// width, whole while the plot holds it, and cut with its first letters kept when it is longer
-// (e2e/rtl.spec.ts, phone.spec.ts, whole-labels.spec.ts). The plan's name is wider than a phone's
-// plot and narrower than a 600px card's.
+// Charts that name one thing: the one label sits under its mark, inside the plot, whole while it fits.
 const oneMonth = [{ month: "Nov", revenue: 48100 }];
 const onePlan = [{ plan: "Enterprise annual plan, billed yearly, for large organisations", revenue: 48100 }];
 const oneDay = [{ date: new Date(Date.UTC(2026, 10, 1)), visits: 420 }];
-// Every 30 seconds from 12:05:30 AM (UTC): over six and a half minutes the axis names 12:10 AM
-// alone, the 10th point, at 69% of the plot; over five minutes on an xs chart, the same point at
-// 90%, too near the plot's end for its label to centre on it on a phone.
+// The axis names 12:10 AM alone: at 69% of the plot, and at 90%, too near the end to centre on a phone.
 const every30s = (count: number) => Array.from({ length: count }, (_, i) => ({ time: new Date(Date.UTC(2026, 0, 1, 0, 5, 30 + i * 30)), requests: 300 + ((i * 53) % 170) }));
-// A point at 1:30:30 AM, then one every five minutes from 1:35 to 2:30 AM, in New York on the night
-// its clocks go back (the first six points from 1:30:30 to 1:55 AM daylight time, the others from
-// 1:00 AM standard time, as the clock runs from 1:00 to 2:00 AM twice): the axis names 2:00 AM, the
-// 19th point, at 75% of the plot, and 2:30 AM at its end. A plot narrower than about 313px, a
-// phone's or a 300px card's, shows 2:00 AM alone, past the middle of the plot, inside it and over
-// its point (e2e/rtl.spec.ts, phone.spec.ts).
+// From 1:30:30 AM to 2:30 AM in New York on the night the clocks go back, so the hour from 1:00 runs twice.
 const nightClocksGoBack = [Date.UTC(2026, 10, 1, 5, 30, 30), ...Array.from({ length: 24 }, (_, i) => Date.UTC(2026, 10, 1, 5, 35 + i * 5))].map((t, i) => ({
   time: new Date(t),
   requests: 300 + ((i * 53) % 170),
@@ -469,8 +439,7 @@ function Phone() {
   );
 }
 
-// Content a real dashboard brings: a month of days, hundreds of points, long names. Every chart
-// with labels gets some, so the phone pass and the label checks see them.
+// What a real dashboard brings: a month of days, hundreds of points, long names.
 const month = Array.from({ length: 30 }, (_, i) => ({ day: `Dec ${i + 1}`, orders: 40 + ((i * 17) % 23), returns: 5 + ((i * 7) % 9) }));
 const many = Array.from({ length: 200 }, (_, i) => ({ point: `Day ${i + 1}`, load: 50 + Math.round(30 * Math.sin(i / 9)) + (i % 7) }));
 const longNames = ["Enterprise annual plan", "Business monthly plan", "Professional with add-ons", "Starter for small teams", "Education and nonprofit", "Legacy grandfathered plan"];
@@ -539,14 +508,7 @@ function Stress() {
   );
 }
 
-/**
- * The charts that mix a colour with `--chart-muted` (the bars `highlight` dims, the steps of
- * `monochrome` and their keys, a sparkline's dimmed bars), each given a value of the app's own for
- * it, on an outline Card and on a filled Card of each appearance: through the chart's `style`
- * (`way="style"`, the first of `USER_MUTED`), or through a className (`way="class"`), which a rule
- * render.spec.ts adds after the chart stylesheet gives its value. Drawn on request only (`ON_REQUEST`
- * in ../sections.ts).
- */
+/** Every chart that mixes `--chart-muted`, given an app's own value, on an outline and on each filled Card. */
 function UserMuted({ way }: { way: "style" | "class" }) {
   const given = way === "style" ? { style: { "--chart-muted": USER_MUTED[0] } as CSSProperties } : { className: USER_MUTED_CLASS };
   return (
@@ -594,16 +556,14 @@ export function mount() {
   const fonts: Record<string, string> = { dejavu: "Fixture DejaVu Sans", liberation: "Fixture Liberation Sans" };
   const font = fonts[params.get("font") ?? ""];
   if (font) document.documentElement.style.setProperty("--font-sans", `"${font}", sans-serif`);
-  // Every card at one width from the first paint (`auto`: the screen's), so nothing is measured
-  // half way through a resize.
+  // Set from the first paint, so nothing is measured half way through a resize.
   const cards = params.get("cards");
   if (cards && /^(auto|\d+px)$/.test(cards)) {
     const style = document.createElement("style");
     style.textContent = `[data-fixture] { width: ${cards} !important; }`;
     document.head.append(style);
   }
-  // The label sweeps (e2e/sections.ts) only where the page names them: `?sections=` lists the cards
-  // to draw, by id, and the page draws those alone; without it, every card but the label sweeps.
+  // The label sweeps (e2e/sections.ts) draw only when `?sections=` names them.
   const named = params.get("sections")?.split(",").filter(Boolean);
   // The cards drawn on request (ON_REQUEST) likewise appear only where the page names them.
   const drawn = named ? (id: string) => named.includes(id) : (id: string) => !LABEL_SWEEPS.includes(id) && !ON_REQUEST.includes(id);

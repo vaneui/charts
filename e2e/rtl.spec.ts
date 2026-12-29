@@ -6,10 +6,7 @@ import { FIXTURE_PAGES, search } from "./sections";
 import type { FixturePage } from "./sections";
 import { findSpills } from "./spills";
 
-// Right-to-left pages. A chart's plots, tracks and scales run left to right in every direction,
-// like its axes, so a period, a part or a step sits in the same place on any page; its lists (the
-// legend, a bar list, a donut's parts) follow the page. Each check runs on a left-to-right page too,
-// so the two directions are held to the same picture.
+// Plots run left to right on every page; lists such as the legend follow the page.
 
 const centreX = (b: { x: number; width: number }) => b.x + b.width / 2;
 const centreY = (b: { y: number; height: number }) => b.y + b.height / 2;
@@ -26,10 +23,7 @@ async function hoverCentre(page: Page, mark: Locator) {
   await page.mouse.move(centreX(b), centreY(b));
 }
 
-/**
- * The charts with a category axis that must be among those checked at every width, on the default
- * page and on the page of the label sweeps (e2e/sections.ts).
- */
+/** The charts that must be among those checked at every width. */
 const CATEGORY_CHARTS = (fixtures: FixturePage) =>
   fixtures.sweeps
     ? ["stress-long-bar", "stress-long-line", "stress-long-heatmap", "widths-years", "widths-caps"]
@@ -56,10 +50,7 @@ async function categoryEnds(page: Page, c: CategoryChart) {
   return { first, last };
 }
 
-// Each category label names the category under it: the middle of a label lies in its own
-// category's slot (bars, a heatmap's columns) or nearer its own point than any other (lines,
-// areas). Only the first and the last category own the ends of the plot. Long axes thin their
-// labels, and a label that ended at the plot's end then sat under the bars of later days.
+// A label at the plot's end once sat under the bars of later days.
 async function checkCategoryLabels(page: Page, fixtures: FixturePage, { viewport, card }: (typeof LABEL_WIDTHS)[number]) {
   await page.setViewportSize({ width: viewport, height: 900 });
   await page.addStyleTag({ content: `[data-fixture] { width: ${card} !important; }` });
@@ -72,8 +63,7 @@ async function checkCategoryLabels(page: Page, fixtures: FixturePage, { viewport
     const { first, last } = await categoryEnds(page, c);
     problems.push(...(await page.evaluate(findLabelsOffTheirCategory, { chart: c, first, last, width })));
   }
-  // and, as before, no label runs out of its chart, covers another or is cut to a stub, and a
-  // short name is never cut to another one
+  // A short name is never cut: it would read as another one.
   expect([
     ...problems,
     ...(await page.evaluate(findLabelProblems, "[data-fixture]")),
@@ -82,12 +72,7 @@ async function checkCategoryLabels(page: Page, fixtures: FixturePage, { viewport
   ]).toEqual([]);
 }
 
-/**
- * The charts that name one thing, on the default page: one category, one date, and a time axis whose
- * span holds one round time. `point` is the point the label names, from the first: the data of
- * `lone-tick` and `lone-tick-edge` runs every 30 seconds from 12:05:30 AM, and 12:10 AM, the one
- * time their axes name, is the 10th point (at 69% of the plot, and at 90% of the xs chart's).
- */
+/** `point` is the index of the point the label names. */
 const LONE: { id: string; kind: CategoryChart["kind"]; point: number; title: RegExp }[] = [
   { id: "lone-bar", kind: "slots", point: 0, title: /^Nov$/ },
   { id: "lone-bar-long", kind: "slots", point: 0, title: /^Enterprise annual plan/ },
@@ -97,20 +82,11 @@ const LONE: { id: string; kind: CategoryChart["kind"]; point: number; title: Reg
   { id: "lone-tick-edge", kind: "points", point: 9, title: /12:10:00 AM$/ },
 ];
 
-/**
- * A time axis whose first time lies past the middle of the plot (`lone-first` in the fixtures):
- * 2:00 AM, the 19th point, at 75% of the plot, and 2:30 AM at its end, on the night New York's
- * clocks go back. A phone's plot and a 300px card's are too narrow for both, so the axis shows 2:00
- * AM alone, and the label holds to what a label of a chart of one thing holds to.
- */
+/** The axis shows 2:00 AM alone where the plot is too narrow for 2:30 AM too. */
 const FIRST_ALONE: typeof LONE = [{ id: "lone-first", kind: "points", point: 18, title: /, 2:00:00 AM$/ }];
 const FIRST_ALONE_WIDTHS = LABEL_WIDTHS.filter((w) => w.card === "auto" || parseInt(w.card) <= 300);
 
-// A chart that names one thing writes one label, and the plot is all its own: the label sits over
-// the chart's one bar or point (the point at its time, on a time axis whose span holds one round
-// time), centred on it where it fits, inside the plot, whole while the plot holds it, and cut with
-// an ellipsis and its first letters kept when it is longer. The mark is read from the keyboard
-// (Home, then the right arrow), so the label is held to what the chart draws.
+// The mark is read from the keyboard, so the label is held to what the chart draws.
 async function checkLoneLabels(page: Page, { name, viewport, card }: (typeof LABEL_WIDTHS)[number], charts = LONE) {
   await page.setViewportSize({ width: viewport, height: 900 });
   await page.addStyleTag({ content: `[data-fixture] { width: ${card} !important; }` });

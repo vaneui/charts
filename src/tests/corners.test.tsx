@@ -2,8 +2,7 @@ import { render } from "@testing-library/react";
 import { BarChart, BarList, FunnelChart, Heatmap, Sparkline, StatusTracker } from "../index";
 import { pages, profit, visits } from "./data";
 
-// Every @vaneui/ui corner is multiplied by --br-scale, so an app that squares or softens its corners
-// with one variable gets the same corners on its charts. Pill and sharp keep their shape.
+// One variable, --br-scale, squares or softens the charts with the rest of the app. Pill and sharp keep their shape.
 
 const week = [
   { d: "Mon", am: 1, pm: 2 },

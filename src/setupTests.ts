@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom';
 
-// jsdom has no PointerEvent, so fireEvent.pointerMove would drop clientX, clientY and
-// pointerType. A MouseEvent with those fields is enough for the charts' pointer handling.
+// jsdom has no PointerEvent; a MouseEvent with these fields is enough for the charts.
 if (typeof window !== 'undefined' && !('PointerEvent' in window)) {
   class PointerEvent extends MouseEvent {
     pointerType: string;

@@ -1,13 +1,9 @@
 import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 
-/**
- * Which characters a font has: every code point its `cmap` maps to a glyph, read from the font file
- * (TrueType `.ttf`, or `.woff2`), with no browser. A spec draws these characters in the browser and
- * knows that the font drew each of them, not a fallback font of the machine.
- */
+/** Which characters a font has, read from its `cmap` with no browser, so a spec knows no fallback font drew them. */
 
-/** The code points the `cmap` table at `at` in `b` maps to a glyph other than .notdef: its Unicode subtables of format 4 and 12. */
+/** The code points a `cmap` table maps to a glyph other than .notdef, in its subtables of format 4 and 12. */
 function cmapCodePoints(b: Buffer, at: number): Set<number> {
   const out = new Set<number>();
   for (let i = 0; i < b.readUInt16BE(at + 2); i++) {
@@ -63,11 +59,7 @@ function base128(b: Buffer, at: { i: number }): number {
   throw new Error("a WOFF2 table length runs past five bytes");
 }
 
-/**
- * The code points a font file has a glyph for: a TrueType file's `cmap`, or a WOFF2 file's, from its
- * Brotli stream (the `cmap` table is never transformed: the tables lie in the stream in the order of
- * the directory, each its transformed length or its own).
- */
+/** The code points a font file has a glyph for. A WOFF2 file is one Brotli stream, its tables in directory order. */
 export function fontCodePoints(file: string | URL): Set<number> {
   const b = readFileSync(file);
   const signature = b.toString("latin1", 0, 4);
@@ -102,11 +94,7 @@ export function fontCodePoints(file: string | URL): Set<number> {
   throw new Error(`${file} has no cmap table`);
 }
 
-/**
- * The code points a stylesheet of `@font-face` rules draws from its own files: each file's code
- * points within its rule's `unicode-range` (a browser takes a character from a file only inside
- * that range). `url(...)` paths are read relative to the stylesheet.
- */
+/** The code points a stylesheet draws from its own files, each file's within its rule's `unicode-range`. */
 export function stylesheetCodePoints(stylesheet: URL): Set<number> {
   const css = readFileSync(stylesheet, "utf8");
   const out = new Set<number>();

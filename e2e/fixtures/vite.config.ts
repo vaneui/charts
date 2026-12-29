@@ -3,11 +3,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { lower } from "../lowering";
 
-/**
- * Compiles `lowered.css`, once Vite has inlined its imports, the way an app's bundler compiles its
- * stylesheet for browsers without light-dark() (`lower`, Next.js's default targets). Every other
- * stylesheet passes through as written.
- */
+/** Compiles `lowered.css` as an app's bundler does for browsers without light-dark(), after its imports. */
 function loweredCss(): Plugin {
   return {
     name: "e2e-lowered-css",
@@ -20,9 +16,7 @@ function loweredCss(): Plugin {
   };
 }
 
-// The e2e harness: three pages that render the same fixtures. One on the prebuilt @vaneui/ui
-// stylesheet and one on a Tailwind consumer build, each with the charts stylesheet as written, and
-// one on that Tailwind build and the published charts stylesheet compiled without light-dark().
+// The same fixtures on the prebuilt stylesheet, on a Tailwind build, and on one compiled without light-dark().
 export default defineConfig({
   plugins: [react(), loweredCss()],
   root: import.meta.dirname,

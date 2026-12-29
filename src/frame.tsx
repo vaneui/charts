@@ -1,18 +1,12 @@
-// The parts the charts share: keys, legend, tooltip, the hidden data table, and the frame of the
-// x/y charts (value labels, plot, category labels).
 import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
 import { Card, Row, Text } from "@vaneui/ui";
 import type { ChartColor, ChartSize, XValue } from "./core";
 import { GEOMETRY, patternOf, seriesColor, tint } from "./core";
 
-/** `area` and `point` draw a square like `square`; in forced colours they take the pattern of an area's line and a point's shape. */
+/** `area` and `point` are squares too; only forced colours draw them as a line and a shape. */
 export type KeyKind = "line" | "dash" | "square" | "area" | "point";
 
-/**
- * A small mark that names a series: a line for lines, a square for bars, areas, points and parts.
- * `pattern` is the series' place in the chart: in forced colours, where every mark takes the same
- * ink, it picks the dash, hatch or shape that tells the series apart, and the key draws the same.
- */
+/** `pattern` is the series' place in the chart, which picks its dash, hatch or shape in forced colours. */
 export function Key({ color, kind, pattern }: { color: string; kind: KeyKind; pattern?: number }) {
   return (
     <span
@@ -25,11 +19,7 @@ export function Key({ color, kind, pattern }: { color: string; kind: KeyKind; pa
   );
 }
 
-/**
- * The hatches of patterns 1 to 7 for SVG marks that cannot take a CSS background (donut
- * segments), as `<pattern>`s named `${id}-p1` to `${id}-p7`. They match the hatches `charts.css`
- * gives bars and keys in forced colours, and are used only there.
- */
+/** For SVG marks, which take no CSS background: `${id}-p1` to `${id}-p7`, the same as in `charts.css`. */
 export function Hatches({ id, turn = 0 }: { id: string; /** Degrees that undo a rotation of the marks that use them */ turn?: number }) {
   const tile = (n: number, children: ReactNode, rotate = 0) => (
     <pattern key={n} id={`${id}-p${n}`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform={rotate + turn ? `rotate(${rotate + turn})` : undefined}>
@@ -69,10 +59,7 @@ export interface LegendItem {
   hidden?: boolean;
 }
 
-/**
- * The series names under the plot. A plain legend is hidden from screen readers, which read the
- * data table. With `onToggle` each name is a button that shows or hides its series.
- */
+/** A plain legend is hidden from screen readers, which read the data table. `onToggle` makes the names buttons. */
 export function Legend({ items, onToggle, label }: { items: LegendItem[]; onToggle?: (key: string) => void; label?: string }) {
   if (onToggle)
     return (
@@ -120,14 +107,7 @@ export interface TooltipRow {
   pattern?: number;
 }
 
-/**
- * One card with every series at the active point, at `x`/`y` percent of the plot. It opens
- * towards the wider side of the point and never past the plot's edges: a full-width row holds a
- * spacer as wide as the room before the card, and the spacer gives way when the card would cross
- * the edge, so no script measures the card. `middle` centres it on `y` instead of hanging below it;
- * in a narrow chart, where the card may be pushed over the point, it sits `gap` above or below the
- * point instead.
- */
+/** A spacer before the card gives way at the plot's edge, so no script measures the card. */
 export function Tooltip({
   x,
   y,
@@ -195,8 +175,7 @@ export const describeRows = (title: string, rows: { label: string; value: string
 /** The data as a table for screen readers: the same numbers the chart draws. */
 export function DataTable({ caption, head, rows }: { caption: string; head: string[]; rows: string[][] }) {
   return (
-    // The clipped box wraps the table: a caption is laid out outside the table's own box, and
-    // one browser left it over the chart, where it took the pointer.
+    // The clipped box wraps the table, because a caption lies outside the table's own box and took the pointer.
     <div className="vane-chart-sr">
       <table>
         <caption>{caption}</caption>
@@ -237,17 +216,9 @@ export interface AxisLabel {
   thin?: 2 | 4;
   /** A value label: few and far apart, so thinned by fixed widths (see `valueLabels`) */
   value?: boolean;
-  /**
-   * The first (`start`) or the last (`end`) label of the axis, and its only one by the end nearer its
-   * point: it moves off its point as far as that end of the plot when it needs the room. A value
-   * label starts or ends at its point instead.
-   */
+  /** This end's label moves off its point to stay in the plot. A value label starts or ends at its point instead. */
   edge?: "start" | "end";
-  /**
-   * A category label's room in each plan of the axis (see `fitLabels`), densest first, in
-   * thousandths of a percent of the axis: twice the distance to where it meets a neighbour. 0 where
-   * the plan does not show it.
-   */
+  /** The room in each plan, densest first, in thousandths of a percent of the axis. 0 where the plan leaves it out. */
   rooms?: readonly number[];
 }
 
@@ -283,10 +254,7 @@ export interface FrameProps {
 /** A number for the stylesheet: at most three decimals, no trailing zeros. */
 const decimal = (v: number) => String(Math.round(v * 1000) / 1000);
 
-/**
- * The custom properties of the x axis: the narrowest plot each plan of its category labels shows on
- * (`--vane-chart-w1` for the densest; the last plan shows at every width).
- */
+/** `--vane-chart-w1` is the narrowest plot of the densest plan; the last plan shows at every width. */
 function planStyle(plans: readonly number[] | undefined): CSSProperties | undefined {
   if (!plans?.length) return undefined;
   const style: Record<string, string> = {};
@@ -296,12 +264,7 @@ function planStyle(plans: readonly number[] | undefined): CSSProperties | undefi
   return style as CSSProperties;
 }
 
-/**
- * The custom properties of a category label's slot: its point (`--vane-chart-pos`, in percent of
- * the axis) and, for each plan, how its room changes from the next sparser plan
- * (`--vane-chart-d1` ...): the stylesheet adds up the changes of the plans that fit the plot, so
- * the sum is the room in the densest of them, 0 where that plan does not show the label.
- */
+/** `--vane-chart-d*` is how the room changes from plan to plan, so their sum is the room in the densest that fits. */
 function slotStyle(label: AxisLabel): CSSProperties {
   const style: Record<string, string> = { "--vane-chart-pos": decimal(label.pos) };
   const rooms = label.rooms ?? [];
@@ -316,9 +279,7 @@ function slotStyle(label: AxisLabel): CSSProperties {
 export function Frame(props: FrameProps) {
   const g = GEOMETRY[props.size];
   const text = { xs: g.text === "xs", sm: g.text === "sm" };
-  // The column of labels beside the plot is as wide as its widest label (up to its max-width): a
-  // hidden copy of every label, one to a line, sizes it, since the label with the most characters is
-  // not always the widest ("Mon" and "Wed", "1.5M" and "500K").
+  // A hidden copy of every label sizes the column: the one with the most characters is not always the widest.
   const sizes = Array.from(new Set(props.yLabels.map((l) => l.text))).flatMap((t, i) => (i ? [<br key={i} />, t] : [t]));
   return (
     <figure
@@ -437,7 +398,7 @@ export function ReferenceLines({ lines, pos, format, vertical = false }: { lines
 export interface ReferenceRange {
   /** A band across the plot between two values: a target zone, a normal range */
   y?: readonly [number, number];
-  /** A band along the x axis between two x values (category labels, numbers, or dates on a time axis): a weekend, a sale */
+  /** A band along the x axis between two x values, such as a weekend or a sale. */
   x?: readonly [XValue, XValue];
   /** A name at the band's corner */
   label?: string;
@@ -448,10 +409,7 @@ export interface ReferenceRange {
 /** The value ends of the y bands, so the value axis reaches them. */
 export const rangeValues = (ranges: readonly ReferenceRange[] | undefined) => (ranges ?? []).flatMap((r) => (r.y ? [r.y[0], r.y[1]] : []));
 
-/**
- * Shaded bands behind the marks. `ypos` places a value, `xspan` the start and end of an x band
- * (null when its values are not on the axis). On a horizontal bar chart `vertical` turns them round.
- */
+/** `ypos` places a value, `xspan` the ends of an x band (null when they are not on the axis). */
 export function ReferenceRanges({
   ranges,
   ypos,

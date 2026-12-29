@@ -8,6 +8,11 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ## Unreleased
 
+### Changed
+
+- Every comment in the shipped code, types and stylesheet is one line of at most 120 characters, so the
+  editor describes each prop in one line.
+
 ## 0.5.0
 
 `2026-12-29`

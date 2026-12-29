@@ -95,15 +95,7 @@ type Row = Record<string, unknown>;
 const keyOf = (k: ScatterChartKey<Row>): string => (typeof k === "string" ? k : k.key);
 const nameOf = (k: ScatterChartKey<Row>): string | undefined => (typeof k === "string" ? undefined : k.label);
 
-/**
- * Points on two value axes: how two measures relate. A `size` key makes it a bubble chart, a
- * `group` key colours the points by group.
- *
- * ```tsx
- * <ScatterChart data={cities} x="income" y="rent" label="city" />
- * <ScatterChart data={countries} x="gdp" y="lifeExpectancy" size="population" group="continent" />
- * ```
- */
+/** Points on two value axes. `size` makes it a bubble chart, and `group` colours the points by group. */
 export const ScatterChart = forwardRef<HTMLElement, ScatterChartProps>(function ScatterChart(p, ref) {
   const size = pick(p, SIZES, "md");
   const base = pick(p, APPEARANCES, "accent");

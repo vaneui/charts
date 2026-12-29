@@ -1,5 +1,3 @@
-// What LineChart, AreaChart, BarChart and ComboChart share: their props, the series list, the x
-// axis (categories or dates), the legend, the tooltip content and the data table.
 import type { CSSProperties, ComponentPropsWithoutRef } from "react";
 import type { ChartAppearance, ChartBaseProps, ChartColor, ChartRangeProps, ChartRenderTooltip, ChartValue, XValue } from "./core";
 import { APPEARANCES, GEOMETRY, SIZES, chartStrings, formatter, humanize, listNames, pick, seriesColor, timeAxis, toNumber, toTime } from "./core";
@@ -48,7 +46,7 @@ export interface CartesianToggles {
 export type CartesianProps<T extends object> = ChartBaseProps &
   ChartRangeProps &
   CartesianToggles & {
-    /** Called with the row under the pointer on a click or tap, or the active row on Enter (not with `noTooltip`, which makes the chart a static picture) */
+    /** Called with the row on a click, a tap or Enter. Not with `noTooltip`, which makes the chart a static picture. */
     onValueClick?: (value: ChartValue<T>) => void;
     /** Rows of data: one row per position on the x axis, oldest first on a time axis */
     data: readonly T[];
@@ -101,7 +99,7 @@ export function normalizeSeries(data: readonly Row[], x: string, series: readonl
 
 /** The space between two labels, in px: the stylesheet keeps half of it on each side of a label's room. */
 const LABEL_GAP = 4;
-/** The space a label centred on its point keeps from the ends of the plot, in px: only the first and the last category's labels reach them. */
+/** Px a centred label keeps from the ends of the plot; only the first and last labels reach them. */
 const EDGE_GAP = 1;
 /** The text sizes of the labels, in px. */
 const TEXT_PX = { xs: 12, sm: 14 } as const;
@@ -109,16 +107,11 @@ const TEXT_PX = { xs: 12, sm: 14 } as const;
 const LABEL_CHARS = 10;
 /** The widest plot the labels are planned for, in px: a wider one shows the labels of this width. */
 const MAX_PLOT = 2400;
-/**
- * The most plans an axis switches between: the stylesheet reads this many (`--vane-chart-w*`,
- * `--vane-chart-d*` in charts.css). `MAX_NAMED` labels make at most 16 plans that each show more
- * labels than the next sparser one (40, 39, 20, 19, 14, 13, 10, 9, 8, 7, 6, 5, 4, 3, 2 and the
- * first label alone), so every one is kept.
- */
+/** The stylesheet reads this many plans, and `MAX_NAMED` labels never make more. */
 const MAX_PLANS = 16;
 /** The most labels an axis writes, across all its plans: a long axis shows evenly spaced ones. */
 const MAX_NAMED = 40;
-/** The room of a label with no neighbour on its side, in percent of the axis: the stylesheet keeps it inside the axis. */
+/** Percent of the axis for a label with no neighbour on its side; the stylesheet keeps it inside. */
 const NO_LIMIT = 400;
 
 type TextSize = "xs" | "sm";
@@ -133,11 +126,7 @@ function decodeWidths(text: string): Uint8Array {
   return Uint8Array.from(out);
 }
 
-/**
- * A table of runs of code points read back (`WIDE_RUNS`, `ZERO_WIDTH`): base 36 numbers, `stride` to
- * a run, the distance from the end of the run before, the length less one and, with a stride of 3,
- * a width less 100. The first and last code point of each run, in order, and the width of each.
- */
+/** Reads a base 36 run table: distance from the end of the run before, length - 1 and, with stride 3, width - 100. */
 function decodeRuns(text: string, stride: 2 | 3): { ranges: number[]; widths: number[] } {
   const parts = text.split(",");
   const ranges: number[] = [];
@@ -167,11 +156,7 @@ interface GlyphTables {
 }
 let glyphTables: GlyphTables | undefined;
 
-/**
- * The width tables, read back on the first label laid out (see `textEm`), not when the module
- * loads: an entry that lays out no category labels (a scatter chart's) never reads them, so an
- * app's bundler leaves the tables out of it.
- */
+/** Read on the first use, not on load, so an app's bundler can leave the tables out of a scatter chart. */
 function tables(): GlyphTables {
   if (glyphTables) return glyphTables;
   const wide = decodeRuns(WIDE_RUNS, 3);
@@ -204,16 +189,7 @@ function rangeOf(cp: number, ranges: readonly number[]): number {
   return -1;
 }
 
-/**
- * How wide a code point outside the tables of `GLYPH_WIDTHS` is, in hundredths of an em: nothing
- * for a mark, a joiner, a selector or a direction mark; the widest of its group for a symbol; an
- * emoji's width; and a full em for everything else: CJK, kana, Hangul and full-width forms are an
- * em wide, a letter of a script none of the three fonts has (Devanagari, Thai) counts as one, and
- * so does a letter they draw narrower (Hebrew, most Arabic letters). One they draw wider than that
- * room (`WIDE_RUNS`: a Greek capital with a breathing mark, an Arabic letter at the end of a word,
- * a Canadian syllabic, a domino) gets the widest of the three, a letter that joins at its widest
- * form.
- */
+/** The width of a code point outside `GLYPH_WIDTHS`, in hundredths of an em: a full em when nothing else is known. */
 function otherWidth(cp: number, t: GlyphTables): number {
   if (rangeOf(cp, t.zero) >= 0) return 0;
   const wide = rangeOf(cp, t.wide);
@@ -223,15 +199,7 @@ function otherWidth(cp: number, t: GlyphTables): number {
   return 100;
 }
 
-/**
- * How wide a label is, in em, as the axis works it out from its letters alone: the sum of its
- * characters' advances in Inter (with the tabular digits the charts set), DejaVu Sans and
- * Liberation Sans, the widest of the three sums (see src/glyphs.ts), with the room `otherWidth`
- * gives a character outside their tables. Marks, joiners and selectors take no room. With `chars`,
- * only the first `chars` characters that take room count: a longer label ends in an ellipsis. The
- * tables are fixed code points, so the server and every browser give a label the same room,
- * whatever their Unicode version and whatever form a browser draws a joining letter in.
- */
+/** A label's width in em, the widest of the three fonts. Read from fixed tables, so server and browsers agree. */
 export function textEm(text: string, chars = Infinity): number {
   const t = tables();
   const sums = t.fonts.map(() => 0);
@@ -251,13 +219,7 @@ export function textEm(text: string, chars = Infinity): number {
   return Math.max(...sums) / 100;
 }
 
-/**
- * A label to fit: its point along the axis in percent, how wide it is in px (see `textEm`), and
- * whether it is the first (`start`) or the last (`end`) of the axis: those may move off their point
- * to stay inside the plot, the first as far as the start of the axis and the last as far as its
- * end. An axis's only label is held to the end nearer its point (see `marksOf`). Every other label
- * is centred on its point.
- */
+/** `start` and `end`: only the first and the last label may move off their point to stay in the plot. */
 interface Mark {
   x: number;
   width: number;
@@ -270,10 +232,7 @@ interface Plan {
   plot: number;
 }
 
-/**
- * Collects lower bounds on the plot width: `need(c1, c0)` asks that `c1 * W / 100 >= c0`, with
- * `c1` zero or more.
- */
+/** `need(c1, c0)` asks that `c1 * W / 100 >= c0` for the plot width W, with `c1` zero or more. */
 function bounds() {
   let least = 0;
   return {
@@ -287,18 +246,14 @@ function bounds() {
   };
 }
 
-/** What a label reaches past its point along the axis, as `W * coef / 100 + px`: each form is a bound its edge never passes. */
+/** An edge of a label on the axis: the largest of these `W * coef / 100 + px`, or for a left edge the smallest. */
 type Reach = readonly (readonly [coef: number, px: number])[];
 /** The right edge of a label, from its own point: centred, or the first label held at the start of the axis. */
 const rightOf = (m: Mark): Reach => (m.edge === "start" ? [[m.x, m.width / 2], [0, m.width]] : [[m.x, m.width / 2]]);
 /** The left edge of a label: centred, or the last label held at the end of the axis. */
 const leftOf = (m: Mark): Reach => (m.edge === "end" ? [[m.x, -m.width / 2], [100, -m.width]] : [[m.x, -m.width / 2]]);
 
-/**
- * The narrowest plot, in px, on which every label of `members` fits whole: inside the plot and
- * `LABEL_GAP` apart. A label is centred on its point; the first and the last of the axis move as far
- * as the plot's edge when they need to. Infinity when they never fit.
- */
+/** The narrowest plot, in px, on which the labels fit whole, `LABEL_GAP` apart. Infinity when they never fit. */
 function narrowest(marks: readonly Mark[], members: readonly number[]): number {
   const b = bounds();
   members.forEach((k, j) => {
@@ -315,13 +270,7 @@ function narrowest(marks: readonly Mark[], members: readonly number[]): number {
   return b.least;
 }
 
-/**
- * The room of each label of a plan on a plot `plot` px wide, in thousandths of a percent of the
- * axis: twice the distance from its point to where its room meets a neighbour's, on the nearer
- * side. Where two neighbours' rooms meet, each gets room in proportion to what it needs there, so
- * the space between them is shared. A side with no neighbour (the ends of the axis) sets no limit:
- * the stylesheet keeps the label inside the axis.
- */
+/** In thousandths of a percent of the axis. Two neighbours share the space between them by what each needs. */
 function roomsAt(marks: readonly Mark[], members: readonly number[], plot: number): number[] {
   const X = (m: Mark) => (m.x * plot) / 100;
   const right = (m: Mark) => (m.edge === "start" ? Math.max(m.width, Math.min(X(m) + m.width / 2, plot)) : X(m) + m.width / 2);
@@ -343,10 +292,7 @@ function roomsAt(marks: readonly Mark[], members: readonly number[], plot: numbe
   });
 }
 
-/**
- * The narrowest plot, in px, on which every label of a plan gets the room it needs from the rooms
- * the stylesheet is given (`rooms`, rounded down): its room less the gap, and inside the axis.
- */
+/** The narrowest plot, in px, on which every label fits the room the stylesheet gets, which is rounded down. */
 function narrowestWithRooms(marks: readonly Mark[], members: readonly number[], rooms: readonly number[]): number {
   const b = bounds();
   members.forEach((k, j) => {
@@ -372,11 +318,7 @@ export interface FittedLabels {
   plans: number[];
 }
 
-/**
- * The labels an axis of `n` categories can name, as indexes: each, up to `MAX_NAMED`; past that
- * every k-th from the first, for the smallest k whose set names at most `MAX_NAMED`, with its last
- * member if it still fits and without it otherwise (the set with it names one more).
- */
+/** Past `MAX_NAMED`, every k-th category, for the smallest k with at most one too many, left out at the end. */
 function densestOf(n: number): number[] {
   // every k-th from the first names floor((n - 1) / k) + 1 categories, and one fewer without its last
   let k = 1;
@@ -385,23 +327,7 @@ function densestOf(n: number): number[] {
   return Array.from({ length: count }, (_, i) => i * k);
 }
 
-/**
- * Fits labels to the plot without measuring it. Every evenly spaced choice of labels from the
- * first (every label, every 2nd, 3rd and so on, each with and without its last label) is a plan
- * that fits plots from some width up, worked out from the labels' widths (see `textEm`). An axis of
- * more than `MAX_NAMED` categories cannot name each one, so it plans on one densest set: every k-th
- * category from the first, for the smallest k whose set names at most `MAX_NAMED`, with its last
- * member or without it, whichever names more and still fits. Its plans are that set and its
- * sub-sets of every 2k-th, 3k-th and so on from the first, each with and without its last member,
- * so the markup holds the labels of every plan and names the densest set's categories only. The
- * axis keeps the plans that show more labels than every narrower one, up to `MAX_PLANS` (as many
- * as `MAX_NAMED` labels make, so none is left out), and the stylesheet shows the densest plan that
- * fits the plot's width (`--vane-chart-w*` in charts.css), so a plot of any width shows as many
- * labels as fit it whole.
- * The narrowest plan shows the first label alone, at every width. Each label gets its room in each
- * plan it belongs to (`rooms`): a name longer than `LABEL_CHARS` characters ends in an ellipsis
- * there, and a font wider than the estimate's does too, rather than run into its neighbour.
- */
+/** Plans which labels show at each plot width, from their letters alone; the stylesheet picks the densest that fits. */
 function fitMarks(marks: readonly Mark[], texts: readonly string[], positions: readonly number[]): FittedLabels {
   const n = marks.length;
   if (!n) return { labels: [], plans: [] };
@@ -414,10 +340,7 @@ function fitMarks(marks: readonly Mark[], texts: readonly string[], positions: r
     const plot = narrowest(marks, members);
     if (plot <= MAX_PLOT) candidates.push({ members, plot });
   };
-  // the densest set: every label, or past MAX_NAMED every `base`-th one for the smallest step that
-  // names at most MAX_NAMED, with or without its last member. Every plan takes its labels from it,
-  // so the markup holds every plan: steps that are no multiple of each other name other categories,
-  // and a few of them fill the markup
+  // Every plan takes its labels from this one set, so the markup holds few of them.
   const densest = densestOf(n);
   const base = densest.length > 1 ? densest[1] : 1;
   for (let step = base; step < n; step += base) {
@@ -459,13 +382,7 @@ function fitMarks(marks: readonly Mark[], texts: readonly string[], positions: r
   return { labels, plans };
 }
 
-/**
- * The labels' marks: a point and a width each, the first and the last held inside the axis. An
- * axis's only label owns both ends, and is held to the one nearer its point (the start when its
- * point is at or before the middle): text too wide to centre on its point starts or ends there,
- * over its point. Held to the far end, its box would reach from that end past its point and centre
- * the text on its point's mirror image.
- */
+/** An axis's only label is held to the end nearer its point; at the far end it would sit over the wrong place. */
 function marksOf(texts: readonly string[], positions: readonly number[], size: TextSize): Mark[] {
   const n = texts.length;
   return texts.map((text, k) => {
@@ -476,43 +393,26 @@ function marksOf(texts: readonly string[], positions: readonly number[], size: T
   });
 }
 
-/**
- * Fits axis labels, in their order along the axis, to the width of the plot without measuring it
- * (see `fitMarks`): as many as fit whole at every width, evenly spaced from the first. A label is
- * centred on its point; the first and the last move as far as the plot's edges when they need to.
- */
+/** Fits axis labels to any plot width without measuring: as many as fit whole, evenly spaced from the first. */
 export function fitLabels(all: readonly AxisLabel[], text: TextSize = "xs"): FittedLabels {
   const texts = all.map((l) => l.text);
   const positions = all.map((l) => l.pos);
   return fitMarks(marksOf(texts, positions, text), texts, positions);
 }
 
-/**
- * Value labels along x (a scatter chart's), from the left: every 2nd hidden under a plot narrower
- * than 360px and all but every 4th below 220px, whatever their count, so wide labels never run into
- * each other.
- */
+/** For a scatter chart: every 2nd label is hidden below 360px, and all but every 4th below 220px. */
 export function valueLabels(ticks: readonly number[], text: (v: number) => string, pos: (v: number) => number): AxisLabel[] {
   return ticks.map((t, i) => ({ text: text(t), pos: pos(t), thin: i % 4 !== 0 ? (i % 2 !== 0 ? 2 : 4) : undefined, value: true }));
 }
 
-/**
- * The category labels: as many as fit the plot at its width, evenly spaced from the first (see
- * `fitMarks`). Each sits over its own category, centred on its bar, its column or its point: only
- * the first and the last category's labels may start or end at an end of the axis. The tooltip, the
- * live region and the data table name every category.
- */
+/** As many as fit, each over its own category; the tooltip, the live region and the table name every one. */
 export function categoryLabels(n: number, text: (i: number) => string, pos: (i: number) => number, size: TextSize = "xs"): FittedLabels {
   const texts = Array.from({ length: n }, (_, i) => text(i));
   const positions = Array.from({ length: n }, (_, i) => pos(i));
   return fitMarks(marksOf(texts, positions, size), texts, positions);
 }
 
-/**
- * What every x/y chart works out first: size, series, number format, the x axis, name, legend,
- * tooltip content and table. `hidden` holds the series a toggling legend switched off, and
- * `toggle` switches one (both from `useHidden`, in the client renderer).
- */
+/** `hidden` holds the series the legend switched off, and `toggle` switches one (both from `useHidden`). */
 export function cartesianBase(p: CartesianProps<Row>, hidden: ReadonlySet<string>, toggle: (key: string) => void) {
   const size = pick(p, SIZES, "md");
   const appearance = pick(p, APPEARANCES, "accent");

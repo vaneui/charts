@@ -2,22 +2,7 @@ import { textEm } from "../cartesian";
 import { CHARTS_CSS, CHARTS_RULES, compileLength } from "./stylesheet";
 import type { CssRule } from "./stylesheet";
 
-// The category and time labels under a plot, read from the markup, and where the stylesheet puts
-// them on a plot of a given width. jsdom has no layout, so this lays the labels out by the rules of
-// `.vane-chart-xslot` and its labels in src/charts.css, read from the stylesheet itself (see
-// `labelRules`): the axis carries the width from which each plan of labels shows
-// (`--vane-chart-w1` for the densest; a plan without one shows at every width), and each label's
-// slot carries its point (`--vane-chart-pos`, in percent of the axis) and how its room changes from
-// each plan to the next denser one (`--vane-chart-dK`, in percent of the axis). The stylesheet adds
-// up the changes of the plans whose width the plot is wider than (`roomAt`), and the slot, and its
-// label, show while the slot's width is above the width at which its container query hides the
-// label. Where the label sits in its slot and how wide it may be (its `left` or `right`, `min-width`,
-// `max-width`, `transform` and `text-align`, and the custom properties they read) are worked out
-// from the rules that apply to it, by its attributes (`data-edge`), so a change to those rules
-// reaches these checks without a change here; a rule or a value this cannot read throws. The checks
-// below take every label as wide as it may be, so text of any width stays where they say, and read
-// how wide a name is from `textEm`, which src/tests/label-width.test.ts holds to the fonts the
-// labels are drawn in.
+// jsdom has no layout, so this lays the labels out by the rules of `.vane-chart-xslot`, read from src/charts.css.
 
 /** The space the stylesheet keeps between two labels, in px. */
 export const GAP = 4;
@@ -29,11 +14,7 @@ const KEPT_CHARS = 3;
 const TEXT_PX: Record<string, number> = { xs: 12, sm: 14 };
 /** Lengths are compared to a millionth of a px or a percent. */
 const EPS = 1e-6;
-/**
- * Room and gaps are compared to 0.03px: the markup writes the widths of the plans in hundredths of
- * a px and points and rooms in thousandths of a percent, which moves a label by up to 0.014px on a
- * 2800px plot, and two neighbours towards each other by twice that.
- */
+/** The markup rounds plan widths to 0.01px and rooms to 0.001%, which moves two neighbours up to 0.028px closer. */
 const PX = 0.03;
 
 const CSS = CHARTS_CSS;
@@ -54,14 +35,14 @@ interface Placing {
   textAlign: string;
 }
 
-/** The custom properties a label reads from its slot: its point, in percent of the axis, and its room, which the plans give it. */
+/** What a label reads from its slot: its point, in percent of the axis, and its room. */
 const FROM_SLOT = { "--vane-chart-pos": "number", "--vane-chart-room": "length" } as const;
 
-/** Properties that move a box or change its width, or its text's. A rule that may apply to a label and sets one the model does not read throws. */
+/** A rule that may apply to a label and sets one of these that the model does not read throws. */
 const GEOMETRY = /^(left|right|inset|width|min-width|max-width|inline-size|min-inline-size|max-inline-size|transform|translate|scale|rotate|margin|padding|text-align|text-indent|position|white-space|overflow|text-overflow|border|box-sizing|letter-spacing|word-spacing|font|display|float|zoom|contain|container|direction|writing-mode)/;
 /** The label's own properties the model works out its box from. */
 const PLACING = new Set(["left", "right", "min-width", "max-width", "transform", "text-align"]);
-/** The label's properties the model takes as given: absolutely placed, on one line, its text cut at its box with an ellipsis. */
+/** Taken as given: absolutely placed, on one line, cut with an ellipsis. */
 const GIVEN: Record<string, RegExp> = { position: /^absolute$/, "white-space": /^nowrap$/, "overflow-x": /^(clip|hidden)$/, "text-overflow": /^ellipsis$/ };
 
 /** A label selector of the slot labels: its attribute filters, or null when it is no such selector. */
@@ -73,13 +54,7 @@ function slotLabelSelector(selector: string): [string, string | undefined][] | n
 
 const geometryOf = (rule: CssRule) => rule.declarations.filter((d) => GEOMETRY.test(d.property)).map((d) => `${d.property}: ${d.value}`);
 
-/**
- * The rules of src/charts.css that place a category or time label in its slot, read once: the
- * slot's width, the container query that hides a label whose slot is too narrow, and the label's
- * own rules, which apply by the label's attributes. Throws on a rule that may apply to a slot label
- * and moves or sizes it in a way this does not read, so the checks never lay labels out by rules
- * the stylesheet no longer has.
- */
+/** Throws on a rule it cannot read, so the checks never use a layout the stylesheet no longer has. */
 export const labelRules = (() => {
   let read: ReturnType<typeof readLabelRules> | undefined;
   return () => (read ??= readLabelRules(CHARTS_RULES));
@@ -243,7 +218,7 @@ export function readAxis(root: ParentNode): Axis {
   return { thresholds, slots, problems };
 }
 
-/** A label's room on a plot `width` px wide, in percent of the axis: the changes of the plans that plot is wider than. */
+/** In percent of the axis: the changes of the plans that a plot `width` px wide is wider than. */
 export function roomAt(axis: Axis, slot: Slot, width: number): number {
   let room = 0;
   for (const [k, change] of slot.changes) if (CSS_PLANS.has(k) && width > (axis.thresholds.get(k) ?? 0)) room += change;
@@ -264,7 +239,7 @@ export interface Placed {
   box(t: number): { left: number; right: number };
 }
 
-/** Reads a `transform` the model can follow: none, or a shift across (`translateX()`, or `translate()` with no shift down). */
+/** None, or a shift across: `translateX()`, or `translate()` with no shift down. */
 function shiftOf(transform: string, vars: ReadonlyMap<string, string>): Length | null {
   if (transform === "none") return null;
   const m = /^translate(X)?\((.*)\)$/.exec(transform);
@@ -276,11 +251,7 @@ function shiftOf(transform: string, vars: ReadonlyMap<string, string>): Length |
 /** Each slot's declarations, read once. */
 const placings = new WeakMap<Slot, Placing>();
 
-/**
- * Where the stylesheet puts a label of room `room` (percent of the axis) on a plot `width` px wide,
- * or null where its slot hides it: by the label's own rules (`labelRules`), with `--vane-chart-pos`
- * the slot's and `--vane-chart-room` the room the plans give it.
- */
+/** `room` is in percent of the axis and `width` in px. Null where the slot hides the label. */
 function place(slot: Slot, room: number, width: number): Placed | null {
   const rules = labelRules();
   // the slot: its percentages read against the axis
@@ -323,17 +294,13 @@ export function shownAt(axis: Axis, width: number): Placed[] {
 /** How wide a name is, in px: its whole text, or its first `chars` characters. */
 export const widthOf = (text: string, px: number, chars?: number) => textEm(text, chars) * px;
 
-/** The room a label needs: its whole name, or its first few letters and an ellipsis when it is longer than `WHOLE_CHARS`. */
+/** The whole name, or its first few letters and an ellipsis when it is longer than `WHOLE_CHARS`. */
 export function needOf(slot: Slot): number {
   const chars = Array.from(slot.text);
   return chars.length <= WHOLE_CHARS ? widthOf(slot.text, slot.px) : widthOf(`${chars.slice(0, KEPT_CHARS).join("")}\u2026`, slot.px);
 }
 
-/**
- * The widths a test reads the axis at, in px: a fine grid from a phone's narrowest plot to past the
- * widest plot the labels are planned for, and both sides of every width at which the axis changes
- * plan, where the labels of the denser plan have the least room.
- */
+/** A fine grid, and both sides of every width where the plan changes, where labels have the least room. */
 export function widthsOf(axis: Axis, from = 100, to = 2800): number[] {
   const out = new Set<number>();
   for (let w = from; w <= to; w *= 1.025) out.add(Math.round(w * 64) / 64);
@@ -344,11 +311,7 @@ export function widthsOf(axis: Axis, from = 100, to = 2800): number[] {
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
 
-/**
- * What a reader cannot read on a plot `width` px wide: no label at all, a label past the plot's
- * ends, two labels closer than the gap, a label with less room than its name needs (whole up to
- * `WHOLE_CHARS` characters, its first letters otherwise), or labels out of order.
- */
+/** No label, one past the plot's ends, two closer than the gap, one with too little room, or out of order. */
 export function crowdingAt(axis: Axis, width: number): string[] {
   const problems: string[] = [];
   const at = `at ${fmt(width)}px`;
@@ -368,7 +331,7 @@ export function crowdingAt(axis: Axis, width: number): string[] {
   return problems;
 }
 
-/** Every problem of `crowdingAt` at every width of `widthsOf`, and what the markup holds that the stylesheet cannot read. */
+/** At every width of `widthsOf`, with what the markup holds that the stylesheet cannot read. */
 export function crowding(axis: Axis, widths = widthsOf(axis)): string[] {
   return [...axis.problems, ...widths.flatMap((w) => crowdingAt(axis, w))];
 }
@@ -388,7 +351,7 @@ export function fewerWhenWider(axis: Axis, widths = widthsOf(axis)): string[] {
   return problems;
 }
 
-/** Where category `i` of `n` lies along the axis, in percent: its slot, or the stretch nearer its own point than any other. */
+/** In percent: its slot, or the stretch nearer its own point than any other. */
 export function ownPlace(kind: "slots" | "points", i: number, n: number) {
   if (kind === "slots") return { from: (i * 100) / n, to: ((i + 1) * 100) / n, at: ((i + 0.5) * 100) / n };
   if (n <= 1) return { from: 0, to: 100, at: 50 };
@@ -397,14 +360,7 @@ export function ownPlace(kind: "slots" | "points", i: number, n: number) {
   return { from: Math.max(0, at - half), to: Math.min(100, at + half), at };
 }
 
-/**
- * Category labels somewhere other than over their own category on a plot `width` px wide: a label
- * that names no category, sits at another category's point, has its middle outside its own slot
- * (bars, a heatmap's columns) or outside the stretch nearer its own point than any other (lines,
- * areas), or reaches an end of the plot that belongs to another category. Only the first category's
- * label may start at the plot's start and only the last's end at its end; any other label keeps
- * clear of them. Labels are taken at every text width up to the widest they may show.
- */
+/** Only the first category's label may start at the plot's start, and only the last's may end at its end. */
 export function offCategoryAt(axis: Axis, names: readonly string[], kind: "slots" | "points", width: number): string[] {
   const problems: string[] = [];
   const at = `at ${fmt(width)}px`;
@@ -421,8 +377,7 @@ export function offCategoryAt(axis: Axis, names: readonly string[], kind: "slots
     if (Math.abs(p.slot.pos - own.at) > 0.001) problems.push(`${at}: ${name} has its point at ${fmt(p.slot.pos)}%, its category's is ${fmt(own.at)}%`);
     const from = (own.from * width) / 100;
     const to = (own.to * width) / 100;
-    // at every text width it may show: flush with its own end of the plot (only the first and the
-    // last category own one), or clear of both ends with its middle over its own category
+    // At every text width: flush with its own end of the plot, or its middle over its own category.
     const off = new Set<string>();
     for (const t of [0.01, p.cap / 4, p.cap / 2, (3 * p.cap) / 4, p.cap, Infinity]) {
       const b = p.box(t);
@@ -439,10 +394,7 @@ export function offCategoryAt(axis: Axis, names: readonly string[], kind: "slots
   return problems;
 }
 
-/**
- * Labels shown on a plot `width` px wide that are not evenly spaced from the first category: the
- * first shown names another category, or two neighbours are a different number of categories apart.
- */
+/** The first label shown names another category, or two neighbours are a different number of categories apart. */
 export function unevenAt(axis: Axis, names: readonly string[], width: number): string[] {
   const at = shownAt(axis, width).map((p) => names.indexOf(p.slot.text));
   if (!at.length) return [];
@@ -454,13 +406,7 @@ export function unevenAt(axis: Axis, names: readonly string[], width: number): s
   return [];
 }
 
-/**
- * The most labels evenly spaced from the first that fit a plot `width` px wide, each as wide as
- * `textEm` says its first `WHOLE_CHARS` characters are (a longer name ends in an ellipsis) and
- * `GAP` apart: every label, every 2nd, 3rd and so on, each with and without its last one. A label
- * is centred on its point inside the plot; the first and the last category's labels may instead
- * start or end at the plot's edges.
- */
+/** As wide as `textEm` says and `GAP` apart; a name longer than `WHOLE_CHARS` ends in an ellipsis. */
 export function mostThatFit(names: readonly string[], points: readonly number[], px: number, width: number): number {
   const n = names.length;
   if (!n) return 0;
@@ -494,13 +440,7 @@ export interface Tick {
   at: number;
 }
 
-/**
- * Time labels somewhere other than at their own time on a plot `width` px wide. A time axis names
- * round times, and it can repeat a text ("12:00 PM" on each of three days, "Jul" in each of two
- * years), so a label's own tick is one with its text at its point that no other label shown at that
- * width names. At every text width it may show, the label's box holds its own time, and it is
- * centred on it or reaches an end of the plot (only the first and the last tick's label may).
- */
+/** A label's own tick has its text at its point. The label holds its time, centred or at an end of the plot. */
 export function offTimeAt(axis: Axis, ticks: readonly Tick[], width: number): string[] {
   const problems: string[] = [];
   const at = `at ${fmt(width)}px`;
@@ -537,17 +477,7 @@ export function offTimeAt(axis: Axis, ticks: readonly Tick[], width: number): st
   return problems;
 }
 
-/**
- * What a reader cannot read of an axis that names one thing alone on a plot `width` px wide: a
- * chart of one category, of one date, or a time axis whose span holds one round time. `name` is the
- * label it must show, and `at` where its mark lies along the axis, in percent (its one bar or
- * point, or the point at that time). The axis shows that label and no other, inside the plot, and
- * the plot is all its own: text that fits the plot is shown whole, and text longer than the plot is
- * cut to the plot, keeping at least its first `KEPT_CHARS` letters and an ellipsis. Text that fits
- * centred on its mark inside the plot is centred on it; wider text reaches an end of the plot, with
- * its mark still under it. Text of every width up to twice the plot's is checked, so a font wider
- * than the estimate is held to the same.
- */
+/** For a chart that names one thing: `name` is the label it must show, and `at` its mark's place in percent. */
 export function loneAt(axis: Axis, name: string, at: number, width: number): string[] {
   const where = `at ${fmt(width)}px`;
   const shown = shownAt(axis, width);
@@ -582,17 +512,7 @@ export function loneAt(axis: Axis, name: string, at: number, width: number): str
   return [...problems];
 }
 
-/**
- * What a reader cannot read under a plot too narrow for any label of an axis but its first, which
- * the axis then shows alone: `name` is that label, and `at` where its mark lies along the axis, in
- * percent (on a time axis the point at its time, which a span that starts just after a round time
- * puts past the middle of the plot). The label stays inside the plot and over its mark, centred on
- * it, or starting at the plot's start (the first label's own end) with its mark under it; the
- * plot's end belongs to the axis's last label, which this plot leaves out. Its text is whole
- * wherever the plot holds it centred on its mark, and cut with an ellipsis otherwise, keeping its
- * first `KEPT_CHARS` letters wherever that room holds them. Text of every width up to twice the
- * plot's is checked, so a font wider than the estimate is held to the same.
- */
+/** Alone, the first label stays inside the plot and over its mark. `at` is the mark's place in percent. */
 export function firstAloneAt(axis: Axis, name: string, at: number, width: number): string[] {
   const where = `at ${fmt(width)}px`;
   const shown = shownAt(axis, width);
@@ -627,12 +547,7 @@ export function firstAloneAt(axis: Axis, name: string, at: number, width: number
 /** The most labels the markup of an axis holds, across all the sets it shows. */
 export const MOST_NAMED = 40;
 
-/**
- * The categories an axis of `n` categories names at its densest, as indexes, and the step between
- * them. Up to `MOST_NAMED` categories it names each. Past that it names every k-th category from
- * the first, for the smallest k whose set names at most `MOST_NAMED`: the set with its last
- * member, or without it, whichever names more and still fits.
- */
+/** Past `MOST_NAMED`, every k-th category, for the smallest k with at most one too many, left out at the end. */
 export function densestSet(n: number): { step: number; members: number[] } {
   const every = (k: number) => Array.from({ length: Math.floor((n - 1) / k) + 1 }, (_, i) => i * k);
   if (n <= MOST_NAMED) return { step: 1, members: every(1) };
@@ -643,13 +558,7 @@ export function densestSet(n: number): { step: number; members: number[] } {
   }
 }
 
-/**
- * The sets of labels an axis of more than `MOST_NAMED` categories promises, each as indexes in
- * order: its densest set (see `densestSet`, every k-th category), and its sub-sets of every 2k-th,
- * 3k-th and so on from the first, each with and without its last member, down to the first label
- * alone. `alsoAllowed` holds the densest set without its last member, which the promise neither
- * asks for nor rules out.
- */
+/** The promised `sets`: the densest, then its every 2nd, 3rd and so on, these with and without their last member. */
 export function promisedSets(n: number): { densest: number[]; step: number; sets: number[][]; alsoAllowed: number[][] } {
   const { step, members } = densestSet(n);
   const seen = new Set<string>();
@@ -668,17 +577,12 @@ export function promisedSets(n: number): { densest: number[]; step: number; sets
     if (every.length > 1) add(every.slice(0, -1));
     if (every.length <= 1) break;
   }
+  // The densest set without its last member may show too, but the promise does not ask for it.
   const alsoAllowed = members.length > 1 && !seen.has(members.slice(0, -1).join(",")) ? [members.slice(0, -1)] : [];
   return { densest: members, step, sets, alsoAllowed };
 }
 
-/**
- * Whether the labels `members` of `names` fit a plot `width` px wide whole, as the stylesheet
- * places them: each as wide as `textEm` says its first `WHOLE_CHARS` characters are (the widest of
- * Inter, DejaVu Sans and Liberation Sans, which src/tests/label-width.test.ts holds to those fonts),
- * at least `GAP` apart, a label centred on its category's place 1px clear of the plot's ends, and
- * the first and the last category's labels moved as far as the plot's edges when they need to.
- */
+/** Each as wide as `textEm` says and `GAP` apart; only the first and last labels reach the plot's ends. */
 export function fitsWhole(names: readonly string[], kind: "slots" | "points", px: number, members: readonly number[], width: number): boolean {
   const n = names.length;
   let before = -Infinity;

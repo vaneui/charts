@@ -4,16 +4,7 @@ import { lower } from "./lowering";
 import { PALETTE } from "./palette";
 import { FIXTURE_PAGES, search } from "./sections";
 
-// The palette is declared as light-dark() pairs. An app whose bundler compiles light-dark() for
-// browsers without it (Next.js by default, and lowered.html here) gets each pair as
-// `var(--lightningcss-light, A) var(--lightningcss-dark, B)`, except the seed pairs inside
-// `@supports (color: light-dark(...))`, which it leaves as written (the browsers it compiles for
-// skip that block); and only the rules that set color-scheme set those two variables: @vaneui/ui
-// sets it on data-theme elements alone. Where no rule sets them (a page with no data-theme, a light
-// <html>) the pair is "A B", no colour, and every mark that reads it drew nothing. Each place a page
-// can put a chart is checked here, in the page itself, in a shadow root and with a data-theme on the
-// chart itself: the palette has the values it declares for the scheme there, every mark has a colour,
-// and on the compiled page every mark has the colour the same page draws with light-dark() as written.
+// Compiled for browsers without light-dark(), a pair is a colour only where a rule sets color-scheme.
 
 /** The compiled page (see lowering.ts and fixtures/vite.config.ts). */
 const LOWERED = "/lowered.html";
@@ -24,12 +15,7 @@ const REFERENCE: Record<string, string> = { [LOWERED]: "/tailwind.html" };
 const SEEDED = new Set(["--chart-1", "--chart-success", "--chart-danger", "--chart-warning", "--chart-info"]);
 /** Dark and light seeds, so the lightness a chart gives each one differs between the schemes. */
 const SEEDS = { accent: "#7c3aed", success: "#14532d", danger: "#fbcfe8", warning: "#fde047", info: "#0891b2" };
-/**
- * Seeds all far lighter than the light step's cap (OKLCH lightness 0.6): pale violet, green, red,
- * yellow and cyan, each at 0.8 or more. The light step changes every one of them, so a light step
- * written with another cap shows on each seed, where a seed darker than the cap (the accent and
- * success above) is drawn as given under any cap.
- */
+/** All lighter than the light step's cap, so a light step with another cap shows on each of them. */
 const LIGHT_SEEDS = { accent: "#c4b5fd", success: "#86efac", danger: "#fca5a5", warning: "#fde047", info: "#67e8f9" };
 /** The seed each seeded token follows. */
 const SEED_OF: Record<string, keyof typeof SEEDS> = {
@@ -75,23 +61,11 @@ type Place = {
   seed?: "root" | "wrapper";
   /** the app's own CSS, after the stylesheets (compiled with them on the compiled page) */
   app?: string;
-  /**
-   * the fixture cards in a shadow root that adopts the page's stylesheets (on the compiled page the
-   * compiled ones), as in an app that renders its charts in a web component, on a host with this
-   * data-theme ("none": a host with no data-theme)
-   */
+  /** The cards in a shadow root on a host with this data-theme ("none": without one), as in a web component. */
   shadow?: "light" | "dark" | "system" | "none";
-  /**
-   * data-theme on every chart root itself (.vane-chart, .vane-chart-spark, .vane-chart-gauge) and on
-   * nothing around it, as `<LineChart data-theme="dark">` renders: a chart passes the attributes it
-   * does not read to its root, as it does the fixtures' data-testid
-   */
+  /** data-theme on every chart root itself, and on nothing around it. */
   chart?: "light" | "dark" | "system";
-  /**
-   * for a shadow place: the place in the page itself whose @vaneui/ui cards the cards in the shadow
-   * tree draw as; for a chart place: the place with the same data-theme around the charts instead (on
-   * <html>, or on the cards where the page has a data-theme of its own), whose charts these draw as
-   */
+  /** The place in the page whose cards, or charts, these must draw as. */
   like?: string;
   /** for a shadow place: the background the cards there paint instead of the one in `like`, a known gap of @vaneui/ui */
   cardsGap?: string;
@@ -110,9 +84,7 @@ const PLACES: Place[] = [
   { name: 'a data-theme="dark" island in a data-theme="light" page', root: "light", island: "dark", scheme: "dark" },
   { name: 'a data-theme="dark" island in a page with no data-theme', island: "dark", scheme: "dark" },
   { name: 'a data-theme="system" island in a data-theme="light" page, on a system that prefers dark', root: "light", island: "system", prefers: "dark", scheme: "dark" },
-  // The app's own CSS sets color-scheme where @vaneui/ui sets none: @vaneui/ui declares its dark
-  // colours on its own data-theme values alone, so the cards there stay light, and the charts on them
-  // draw the light palette too (checked below with the cards).
+  // @vaneui/ui goes dark on its own data-theme values alone, so the cards and the charts stay light.
   { name: "a page with no data-theme whose own CSS sets color-scheme: light dark, on a system that prefers dark", app: ":root { color-scheme: light dark; }", prefers: "dark", scheme: "light" },
   { name: "a page with no data-theme whose own CSS sets color-scheme: dark", app: ":root { color-scheme: dark; }", scheme: "light" },
   { name: 'data-theme="light" on <html> whose own CSS sets color-scheme: light dark, on a system that prefers dark', root: "light", app: ":root { color-scheme: light dark; }", prefers: "dark", scheme: "light" },
@@ -120,37 +92,19 @@ const PLACES: Place[] = [
   { name: "seeds on :root of a page with no data-theme", seed: "root", scheme: "light" },
   { name: 'seeds on a wrapper in a data-theme="light" page', root: "light", seed: "wrapper", scheme: "light" },
   { name: 'seeds on :root of a data-theme="dark" page', root: "dark", seed: "root", scheme: "dark" },
-  // The light places below reach the light step of the seed pair, which is written apart from the plain
-  // light step a page with no data-theme reads: they must draw the seeds as that page does (see below).
+  // The seed pair writes its light step apart from the plain one, and both must draw the same.
   { name: 'seeds on :root of a data-theme="dark" page, in a data-theme="light" island', root: "dark", island: "light", seed: "root", scheme: "light" },
   { name: 'seeds on :root of a data-theme="system" page, on a system that prefers light', root: "system", prefers: "light", seed: "root", scheme: "light" },
   { name: "seeds on :root of a page whose own CSS sets color-scheme: light dark, on a system that prefers dark", app: ":root { color-scheme: light dark; }", prefers: "dark", seed: "root", scheme: "light" },
   { name: 'a data-theme="dark" page in print', root: "dark", print: true, scheme: "light" },
-  // A stylesheet in a shadow root sees the page around the host only through :host(), so a chart in a
-  // shadow tree draws in the scheme of its host's data-theme, as the @vaneui/ui cards in it do (checked
-  // below with the cards).
+  // A stylesheet in a shadow root sees the page only through :host().
   { name: 'a shadow root on a data-theme="dark" host, in a page with no data-theme', shadow: "dark", like: 'data-theme="dark" on <html>', scheme: "dark" },
   { name: 'a shadow root on a data-theme="light" host, in a dark page', root: "dark", shadow: "light", like: 'a data-theme="light" island in a dark page', scheme: "light" },
   { name: 'a shadow root on a data-theme="system" host, in a page with no data-theme, on a system that prefers dark', shadow: "system", prefers: "dark", like: 'data-theme="system" on <html>, on a system that prefers dark', scheme: "dark" },
-  // With no data-theme on the host, the @vaneui/ui tokens in the shadow tree are the light ones it
-  // declares on :host, whatever the page around it, and the charts there draw the light palette too.
-  // All but one: --color-bg-raised, which @vaneui/ui declares in its dark rule alone and unsets only
-  // on a light data-theme, comes through the host from the dark page, so the cards there paint the
-  // dark raised step (neutral-900) under the light scheme's text. A known gap of @vaneui/ui, pinned at
-  // its measured value. The charts there draw a light page's palette, ink and grid, all but
-  // --chart-surface: it reads --color-bg-raised, so it follows the card's dark background, and the
-  // rings it draws around dots and points and the halo behind reference line labels match the card
-  // (checked below).
+  // A gap of @vaneui/ui: --color-bg-raised comes through from the dark page, so --chart-surface follows it.
   { name: "a shadow root on a host with no data-theme, in a dark page", root: "dark", shadow: "none", like: "a page with no data-theme", cardsGap: "background 23, 23, 23, 255", scheme: "light" },
   { name: 'seeds on :root of a data-theme="dark" page, in a shadow root on a data-theme="light" host', root: "dark", shadow: "light", seed: "root", like: 'seeds on :root of a data-theme="dark" page, in a data-theme="light" island', scheme: "light" },
-  // A data-theme on a chart itself (`<LineChart data-theme="dark">`) is the app asking for that chart
-  // in that scheme. @vaneui/ui gives every element with a data-theme its scheme and tokens, the chart
-  // root too, and nothing around it: the cards there carry no data-theme and draw as in the same place
-  // without it, while each chart draws as with that data-theme around it (the place named by `like`):
-  // its palette, its ink, grid and surface, and its seeds (checked below with the cards). The rules that
-  // match a chart inside a data-theme do not match these: without one for the chart root itself, the
-  // charts on a page with no data-theme draw the light palette under the dark ink, and a light page's
-  // seeds where a chart in a dark page draws the dark ones.
+  // The chart alone draws in that scheme, as with that data-theme around it; the cards do not change.
   { name: 'data-theme="dark" on the charts of a page with no data-theme', chart: "dark", like: 'data-theme="dark" on <html>', scheme: "dark" },
   { name: 'data-theme="system" on the charts of a page with no data-theme, on a system that prefers dark', chart: "system", prefers: "dark", like: 'data-theme="system" on <html>, on a system that prefers dark', scheme: "dark" },
   { name: 'data-theme="light" on the charts of a dark page', root: "dark", chart: "light", like: 'a data-theme="light" island in a dark page', scheme: "light" },
@@ -160,24 +114,14 @@ const PLACES: Place[] = [
 /** The light page whose seeded tokens every other light place with seeds must match. */
 const SEED_REFERENCE = PLACES.find((p) => p.seed && !p.root && !p.island && !p.app && !p.prefers && !p.shadow && !p.chart)!;
 
-/**
- * @vaneui/ui 1.15 sets color-scheme on data-theme="system" (and on a :host with it), and 1.14 a
- * light one on a dark page in print. The installed @vaneui/ui may predate them; then the place gets
- * the rule those versions declare, compiled like the rest of the page, so the charts meet what an
- * app on a current @vaneui/ui has.
- */
+/** The rules a current @vaneui/ui declares for these places, in case the installed one predates them. */
 const STAND_INS = {
   system: ':root[data-theme="system"], [data-theme="system"] { color-scheme: light dark; }',
   host: ':host([data-theme="system"]) { color-scheme: light dark; }',
   print: '@media print { :root[data-theme="dark"], [data-theme="dark"], :root[data-theme="system"], [data-theme="system"] { color-scheme: light; } }',
 };
 
-/**
- * Moves the fixtures into a shadow root, as an app that renders its charts in a web component does.
- * The shadow root adopts each of the page's stylesheets as the page has it (on the compiled page,
- * compiled), and the host takes the data-theme. Returns the charts left in the page and in the
- * shadow tree.
- */
+/** The shadow root adopts the page's stylesheets as they are. Returns the charts left in each tree. */
 const intoShadowRoot = (page: Page, theme: NonNullable<Place["shadow"]>) =>
   page.evaluate(async (theme) => {
     const root = document.getElementById("root")!;
@@ -209,11 +153,7 @@ const addCss = async (page: Page, css: string) => {
   }, css);
 };
 
-/**
- * Opens a harness page with the fixtures `query` draws (e2e/sections.ts) and puts the charts in the
- * place, with the seeds given where it sets them. Returns how many chart roots took a data-theme of
- * their own, and how many of those carry no data-testid.
- */
+/** Returns how many chart roots took a data-theme, and how many of those carry no data-testid. */
 async function loadPage(page: Page, path: string, place: Place, seeds: Record<string, string>, query: string) {
   await page.emulateMedia({ media: "screen", colorScheme: place.prefers ?? "light", reducedMotion: "reduce" });
   await page.goto(`${path}${search(query)}`);
@@ -267,12 +207,7 @@ async function load(page: Page, path: string, place: Place, seeds: Record<string
   expectThemed(place, [await loadPage(page, path, place, seeds, "")]);
 }
 
-/**
- * What `measure` reads in the place on each page of fixtures in turn: the default page and the page
- * of the label sweeps (e2e/sections.ts), which hold every card between them. The checks that walk
- * every chart or card read both and merge what they read; the chart and card names they read by
- * are each on one page only.
- */
+/** Reads the default page and the label sweeps, which hold every card between them. */
 async function acrossPages<T>(page: Page, path: string, place: Place, measure: (sweeps: boolean) => Promise<T>, seeds: Record<string, string> = SEEDS): Promise<T[]> {
   const themed = [];
   const read: T[] = [];
@@ -284,11 +219,7 @@ async function acrossPages<T>(page: Page, path: string, place: Place, measure: (
   return read;
 }
 
-/**
- * Reads the compiled page the way a browser without light-dark() reads it: rules under an @supports
- * that asks for light-dark() do not apply, a property written with light-dark() is dropped, and a
- * custom property that holds one is no colour.
- */
+/** As a browser without light-dark() reads it: such a property is dropped, such a custom property no colour. */
 async function withoutLightDark(page: Page) {
   await page.evaluate(() => {
     const walk = (owner: CSSStyleSheet | CSSGroupingRule) => {
@@ -322,11 +253,7 @@ type Drawn = number[] | null;
 type Mark = { kind: string; colors: Drawn[]; written: string[] };
 type Token = { at: string; got: Drawn; want: Drawn; written: string };
 
-/**
- * What the page draws: every mark of every chart, by chart, kind and place among them, with the
- * colours it is painted with; and the palette tokens in a chart root of each kind (`roots`, which are
- * on the default page), with the values the palette declares for the scheme.
- */
+/** Every mark with its colours, and the palette tokens in a chart root of each kind. */
 async function read(page: Page, scheme: "light" | "dark", roots: string[] = ROOTS): Promise<{ marks: Record<string, Mark>; tokens: Token[] }> {
   return page.evaluate(
     ({ kinds, roots, expected }) => {
@@ -430,7 +357,6 @@ const allMarks = async (page: Page, path: string, place: Place) =>
 const allCards = async (page: Page, path: string, place: Place) =>
   Object.assign({}, ...(await acrossPages(page, path, place, () => cards(page)))) as Record<string, string>;
 
-/** Every chart root and ring, read on each page of fixtures in the place, and the tokens of `read` on the default page. */
 async function allSurfaces(page: Page, path: string, place: Place) {
   const read = await acrossPages(page, path, place, async (sweeps) => ({ ...(await surfaces(page)), tokens: sweeps ? [] : (await readTokens(page, place.scheme)) }));
   return {
@@ -479,9 +405,7 @@ for (const place of PLACES) {
       expect(unpainted(marks)).toEqual(ALL_PAINTED);
     });
 
-    // Where the app sets the color-scheme, the scheme the charts must draw in is the one the
-    // @vaneui/ui cards around them draw in: a chart that followed the app's color-scheme drew the dark
-    // palette on a white card. Should @vaneui/ui start to follow it, this fails and the place changes.
+    // The charts draw in the scheme of the cards around them, not in the app's color-scheme.
     if (place.app) {
       test(`the cards around the charts are ${place.scheme}, as on a page with no data-theme`, async ({ page, harnessPage }) => {
         expect(place.scheme).toBe("light");
@@ -490,12 +414,7 @@ for (const place of PLACES) {
       });
     }
 
-    // In a shadow tree the @vaneui/ui cards take their scheme from the host (its data-theme, which the
-    // page's rules match and :host() in the stylesheets the tree adopts), and the charts must draw in
-    // the scheme the cards there draw in: the one of the place in the page itself named by `like`,
-    // whose cards draw as these (but for a pinned gap of @vaneui/ui).
-    // A chart that followed the color-scheme it inherits drew the dark palette in a shadow tree with no
-    // data-theme on its host in a dark page, where the cards draw the light scheme's text.
+    // In a shadow tree the charts draw in the scheme of the cards there, not in the color-scheme they inherit.
     if (place.shadow) {
       test("the cards in the shadow tree draw as in the place in the page itself the charts are held to", async ({ page, harnessPage }) => {
         const like = PLACES.find((p) => p.name === place.like && !p.shadow);
@@ -508,10 +427,7 @@ for (const place of PLACES) {
       });
     }
 
-    // Where the cards paint a background a light page's would not (the pinned gap), the charts on them
-    // still draw a light page's ink and grid, but --chart-surface, which draws the rings around dots
-    // and points and the halo behind reference line labels, is the card's background as drawn: a ring
-    // in a light page's surface colour would draw a white circle around every dot and point there.
+    // The rings around dots take the card's background as drawn, or they would show as white circles.
     if (place.cardsGap) {
       test("the rings and halos of every chart are the card under it, and its ink and grid a light page's", async ({ page, harnessPage }) => {
         const like = PLACES.find((p) => p.name === place.like && !p.shadow)!;
@@ -534,17 +450,7 @@ for (const place of PLACES) {
       });
     }
 
-    // With a data-theme on the charts themselves the cards carry none, so the cards check reads the
-    // other way round: the data-theme reaches nothing around the charts (the cards draw as in the same
-    // place without it), and the charts draw in the scheme it gives their own root, as in the place
-    // named by `like`, which has that data-theme around them. The palette is held above to the values
-    // it declares; here the ink, grid and surface each chart reads from @vaneui/ui at its root, and the
-    // seeds, whose lightness each scheme sets apart: a chart with a dark data-theme that took a light
-    // page's seeds would draw a dark one (a navy brand) as given, too dark for its scheme's dark card.
-    // The charts straight on a fill (the eight filled Cards of the `filled` fixture) are left out of the
-    // ink, grid and surface: @vaneui/ui makes any element with a data-theme an island that starts over
-    // (`[data-theme]` sets --text-color and --bg-color again), so a chart with one on a fill reads its
-    // scheme's page text and background where the same chart in `like` reads the fill's.
+    // Charts straight on a fill are left out: an element with a data-theme starts over and does not read the fill.
     if (place.chart) {
       test("the cards draw as without the data-theme on the charts, and the charts as with it around them", async ({ page, harnessPage }) => {
         const like = PLACES.find((p) => p.name === place.like && !p.chart && !p.shadow);
@@ -587,14 +493,7 @@ for (const place of PLACES) {
   });
 }
 
-/**
- * Where each chart is drawn: every chart root, by fixture and place among the roots in it, with the
- * background of the nearest element around it that paints one (its card), whether it sits on a fill
- * (the nearest element around it with a variant is a filled one) and the --chart-surface,
- * --vane-chart-ink and --chart-grid it has; and the colours of the rings around its dots and points
- * (the first box-shadow) and of the halo behind its reference line labels (every text-shadow). As
- * drawn (r, g, b, a), in the page, or in the shadow tree the fixtures are in.
- */
+/** Every chart root with the background it is drawn on, whether that is a fill, and its rings and halos. */
 const surfaces = (page: Page) =>
   page.evaluate(() => {
     const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
@@ -676,10 +575,7 @@ const surfaces = (page: Page) =>
     return { roots, rings };
   });
 
-/**
- * The background and text colour of every fixture card, by fixture, as drawn (r, g, b, a): the
- * compiled page may write one colour another way. In the page, or in the shadow tree the fixtures are in.
- */
+/** As drawn (r, g, b, a), because the compiled page may write one colour another way. */
 const cards = (page: Page): Promise<Record<string, string>> =>
   page.evaluate(() => {
     const scope = document.querySelector("[data-shadow-host]")?.shadowRoot ?? document;
@@ -700,12 +596,7 @@ const cards = (page: Page): Promise<Record<string, string>> =>
     );
   });
 
-// A seed's light step is written twice: as a plain colour on the chart roots (a page with no
-// data-theme, a light <html>) and as the light side of the seed's light-dark() pair (a light island,
-// a light system, a light shadow host). The palette is checked against the values it declares, but a
-// seed's colour is derived from the seed, so the light places with seeds are held to the page with no
-// data-theme. With seeds darker than the light step's cap the two can differ in the cap and still
-// agree, as each draws such a seed as given; seeds lighter than the cap show any difference.
+// A seed's light step is written twice, on the chart roots and in a light-dark() pair: both must agree.
 test.describe("a seed's light step", () => {
   const SETS = [
     { what: "dark and light seeds", seeds: SEEDS, allLighter: false },

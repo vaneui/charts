@@ -32,11 +32,7 @@ export async function pixels(page: Page, clip: { x: number; y: number; width: nu
   return decodePng(page, await page.screenshot({ clip }));
 }
 
-/**
- * The colours of an element, from a screenshot of the element itself, with the image's width. Use it
- * for an element further down the page: after a scroll, WebKit reads a clipped page screenshot from
- * another area than the one the element's box names.
- */
+/** After a scroll, WebKit reads a clipped page screenshot from the wrong area, so this shoots the element. */
 export async function elementPixels(locator: Locator): Promise<{ width: number; data: number[][] }> {
   const png = await locator.screenshot();
   const width = png.readUInt32BE(16);

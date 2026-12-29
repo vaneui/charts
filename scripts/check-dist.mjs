@@ -1,9 +1,4 @@
-// The last step of `npm run build`: fails the build when dist would break a consumer.
-//
-// - Every chart module starts with "use client" (the charts hold the hover and keyboard state), and
-//   the shared modules that only compute or lay out (index, core, frame, cartesian) do not.
-// - Every `exports` entry loads in plain Node, with `import` (ESM) and `require` (CJS).
-// - Every `exports` target exists.
+// The last step of `npm run build`: "use client", every entry in plain Node, and every `exports` target.
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";

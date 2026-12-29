@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 
-// The palette as charts.css declares it, for the checks that hold the charts to it whatever it
-// declares (light-dark.spec.ts, render.spec.ts): a change of palette needs no change in a test.
+// Read from charts.css, so a change of palette needs no change in a test.
 
 /** The value of each palette token, and the variable of charts.css it is declared in. */
 const DECLARED_IN: Record<string, string> = {
@@ -31,14 +30,7 @@ function argsOf(value: string, fn: string): string[] | null {
   return [...out, inner.slice(start).trim()];
 }
 
-/**
- * The values the palette declares, light and dark, read from the stylesheet the fixtures load (the
- * published one is built from it): the light step is the plain value on the chart roots, the dark
- * step the second half of the light-dark() pair in the rule for the data-theme elements that set
- * color-scheme (a colour with no pair there keeps its light step), each without the seed it gives
- * way to. Read from the stylesheet so that a change of palette needs no change here: these checks
- * ask that every place draws what the palette declares, whatever it declares.
- */
+/** The light step is the plain value on the chart roots, the dark step the second half of the light-dark() pair. */
 export function declaredPalette(css: string): Record<string, [light: string, dark: string]> {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const declarations = (rule: RegExp, what: string) => {

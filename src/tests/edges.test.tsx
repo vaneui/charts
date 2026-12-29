@@ -3,14 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { AreaChart, BarChart, ComboChart, Heatmap, LineChart, ScatterChart } from "../index";
 import { niceTicks, tickFormatter } from "../core";
 
-// Data at the edges of what the charts draw: values far below 1, counts that start at zero, a log
-// scale with lines it cannot place, every series hidden, and the keys at the edges of a grid.
-
 const ticksOf = (container: HTMLElement) => Array.from(container.querySelectorAll(".vane-chart-tick")).map((t) => t.textContent ?? "");
 const live = (container: HTMLElement) => container.querySelector('[aria-live="polite"]') as HTMLElement;
 
-// Every case fails on any console.error, which is how React reports duplicate keys, invalid
-// nesting, NaN in a style and state set outside act(): data at an edge must render cleanly.
+// React reports duplicate keys, invalid nesting, NaN in a style and state set outside act() on console.error.
 let consoleError: jest.SpyInstance;
 beforeEach(() => {
   consoleError = jest.spyOn(console, "error").mockImplementation(() => {});

@@ -6,10 +6,7 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Two wider fonts, also bundled (see fonts/LICENSES.txt), for the pages that draw the labels in
-   them (`?font=dejavu`, `?font=liberation`): DejaVu Sans, the sans-serif font of many Linux
-   desktops, where @vaneui/ui's `ui-sans-serif, system-ui` lands, and Liberation Sans, with the
-   widths of Arial and Helvetica. Their own names, so a copy installed on the machine is not used. */
+/* Fonts wider than Inter, under names of their own so that an installed copy is not used (fonts/LICENSES.txt). */
 @font-face {
   font-family: "Fixture DejaVu Sans";
   src: url("./fonts/DejaVuSans.ttf") format("truetype");
