@@ -46,6 +46,12 @@ const BLOCKS: [name: string, from: number, to: number][] = [
  * only to choose what is compared.
  */
 const DRAWS_NOTHING = /^[\p{Mn}\p{Me}\p{Cf}\p{Zl}\p{Zp}]$/u;
+/**
+ * What the check of every character a font has leaves out: what draws nothing of its own, the
+ * controls, and the private use code points, which name another glyph in every font, so no room
+ * can be promised for them.
+ */
+const NOT_COMPARED = /^[\p{Mn}\p{Me}\p{Cf}\p{Zl}\p{Zp}\p{Cc}\p{Co}]$/u;
 
 const hex = (cp: number) => `U+${cp.toString(16).toUpperCase().padStart(4, "0")}`;
 const fixed = (em: number) => `${Math.round(em * 1000) / 1000}em`;
@@ -62,6 +68,41 @@ describe("the width of a label, worked out from its letters", () => {
         if (room + 0.0005 < drawn) short.push(`${hex(cp)} "${c}": ${fixed(room)}, drawn ${fixed(drawn)} wide`);
       }
       expect(short).toEqual([]);
+    });
+
+    it("leaves every character it has a glyph for at least the room it is drawn in, outside the tables too, a joining letter at its widest form", () => {
+      // A character outside the tables was counted at an em, and DejaVu Sans draws the Arabic س at
+      // 1.22em on its own and 1.28em as the last letter of a word (its final form, U+FEB2), the
+      // Georgian ლ at 1.06em, Canadian syllabics and Ogham up to 1.63em, and both fonts draw Greek
+      // Extended capitals with breathing marks wider than an em. A letter that joins is drawn in
+      // the form of its place in a word, which the font file holds as the glyph of a presentation
+      // form (U+FB50 to U+FDFF and U+FE70 to U+FEFF, the forms whose compatibility decomposition is
+      // the letter); e2e/letter-widths.spec.ts draws every form in a browser.
+      const forms = new Map<number, number[]>();
+      for (const cp of metrics.codePoints()) {
+        if (!((cp >= 0xfb50 && cp <= 0xfdff) || (cp >= 0xfe70 && cp <= 0xfeff))) continue;
+        const letter = Array.from(String.fromCodePoint(cp).normalize("NFKC"));
+        if (letter.length !== 1) continue;
+        const of = letter[0].codePointAt(0)!;
+        forms.set(of, [...(forms.get(of) ?? []), cp]);
+      }
+      const short: { line: string; by: number }[] = [];
+      let compared = 0;
+      for (const cp of metrics.codePoints()) {
+        const c = String.fromCodePoint(cp);
+        if (NOT_COMPARED.test(c)) continue;
+        compared++;
+        const own = metrics.em(cp);
+        const widest = Math.max(own, ...(forms.get(cp) ?? []).map((f) => metrics.em(f)));
+        const room = textEm(c);
+        if (room + 0.0005 < widest) {
+          const form = widest > own ? ` in a form of its own (${(forms.get(cp) ?? []).filter((f) => metrics.em(f) === widest).map(hex).join(", ")})` : "";
+          short.push({ line: `${hex(cp)} "${c}": ${fixed(room)}, drawn ${fixed(widest)} wide${form}`, by: widest - room });
+        }
+      }
+      short.sort((a, b) => b.by - a.by);
+      const report = short.length ? [`${short.length} of the ${compared} characters ${name} draws are drawn wider than their room, the widest past it first:`, ...short.slice(0, 40).map((s) => s.line)] : [];
+      expect(report).toEqual([]);
     });
 
     it("leaves the names of the e2e label sets at least the room they take", () => {

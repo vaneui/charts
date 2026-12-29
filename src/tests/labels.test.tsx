@@ -1,7 +1,9 @@
 import { render } from "@testing-library/react";
+import { join } from "node:path";
 import type { ReactElement } from "react";
 import { AreaChart, BarChart, ComboChart, Heatmap, LineChart } from "../index";
 import { GEOMETRY, timeAxis } from "../core";
+import { loadFont } from "./fontMetrics";
 import { CHARTS_CSS, compileMath, cssRules } from "./stylesheet";
 import type { Axis, Tick } from "./xAxis";
 import {
@@ -733,6 +735,75 @@ describe("the layout the label checks read from the stylesheet", () => {
     // and lays them out by a rule it can read, wherever the stylesheet puts it
     const later = readLabelRules(cssRules(`${CHARTS_CSS}\n.vane-chart-xslot > .vane-chart-xlabel[data-edge="start"] { max-width: 10px; min-width: 0; }`));
     expect(later.placing(start).maxWidth!(200, { "--vane-chart-pos": 75, "--vane-chart-room": 800 })).toBe(10);
+  });
+});
+
+describe("short names in the scripts the width tables leave out", () => {
+  // The checks above read how wide a name is from `textEm`, the estimate the room is planned from,
+  // so they cannot see a letter it counts narrower than a font draws it: a letter outside its tables
+  // was counted at an em, and DejaVu Sans draws the Arabic س at 1.22em on its own and 1.28em as the
+  // last letter of a word, the Pashto ښ at 1.22em, the Georgian ლ at 1.06em, and both bundled fonts
+  // draw Greek Extended capitals with breathing marks (Ὅ, Ἥ) wider than an em. These read the width
+  // of each name from the font files bundled with the e2e fixtures instead, each letter at the
+  // widest the fonts draw it, in any of the forms a joining letter takes in a word (the glyphs of its
+  // presentation forms), and check the room each label shown has at every width the axis is read at
+  // above. e2e/whole-labels.spec.ts draws the same names (the label-scripts fixtures) in a browser,
+  // at a few widths.
+  const fonts = ["DejaVuSans.ttf", "LiberationSans-Regular.ttf"].map((file) => loadFont(join(__dirname, "../../e2e/fixtures/fonts", file)));
+  /** The widest each font draws a letter, in em, in any of its forms. */
+  const widest = new Map<number, number>();
+  for (const font of fonts) {
+    for (const cp of font.codePoints()) {
+      const formOf = (cp >= 0xfb50 && cp <= 0xfdff) || (cp >= 0xfe70 && cp <= 0xfeff) ? Array.from(String.fromCodePoint(cp).normalize("NFKC")) : [];
+      const letter = formOf.length === 1 ? formOf[0].codePointAt(0)! : cp;
+      widest.set(letter, Math.max(widest.get(letter) ?? 0, font.em(cp)));
+    }
+  }
+  /** What draws nothing of its own: combining marks and format characters. */
+  const DRAWS_NOTHING = /^[\p{Mn}\p{Me}\p{Cf}]$/u;
+  /** How wide the fonts draw a name, in em: each letter at its widest. */
+  const drawnEm = (name: string) =>
+    Array.from(name).reduce((sum, c) => {
+      if (DRAWS_NOTHING.test(c)) return sum;
+      const em = widest.get(c.codePointAt(0)!);
+      if (em === undefined) throw new Error(`no bundled font draws "${c}"`);
+      return sum + em;
+    }, 0);
+  /** The markup rounds the room of a label by up to 0.03px (see PX in ./xAxis). */
+  const ROUNDING = 0.03;
+
+  const sets: [set: string, names: readonly string[], chart: "bars" | "line"][] = [
+    ["Arabic narrow weekday names", ["ح", "ن", "ث", "ر", "خ", "ج", "س"], "bars"],
+    ["Persian narrow weekday names", ["ی", "د", "س", "چ", "پ", "ج", "ش"], "bars"],
+    ["Arabic letters", Array.from("ابتثجحخدذرزسشصضطظعغفقكلمنهوي"), "bars"],
+    ["Persian letters", Array.from("ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی"), "bars"],
+    ["Pashto letters", ["ټ", "ځ", "څ", "ډ", "ړ", "ږ", "ښ", "ګ", "ڼ", "ۍ", "ې", "ی"], "bars"],
+    ["widest Arabic letters two at a time", ["س", "ش", "ص", "ض"].flatMap((a) => ["س", "ش", "ص", "ض"].map((b) => a + b)).slice(0, 14), "bars"],
+    ["Hebrew short month names", ["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"], "bars"],
+    ["Hebrew narrow weekday names", ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"], "line"],
+    ["Georgian short month names", ["იან", "თებ", "მარ", "აპრ", "მაი", "ივნ", "ივლ", "აგვ", "სექ", "ოქტ", "ნოე", "დეკ"], "bars"],
+    ["Georgian letters", Array.from("აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ"), "bars"],
+    ["Armenian short month names", ["հնվ", "փտվ", "մրտ", "ապր", "մյս", "հնս", "հլս", "օգս", "սեպ", "հոկ", "նոյ", "դեկ"], "line"],
+    ["polytonic Greek names", ["Ἥρα", "Ἄρης", "Ἑρμῆς", "Ὅμηρος", "Ὕδρα", "Ἀθηνᾶ", "Ἥβη", "Ὦτος", "Ἣρως", "Ὃς"], "bars"],
+  ];
+
+  it.each(sets)("leave each of the %s shown the room the bundled fonts draw it in, at every plot width", (_, names, chart) => {
+    const data = names.map((name, i) => ({ name, value: 20 + ((i * 7) % 11) }));
+    const axis = axisOf(chart === "bars" ? <BarChart data={data} x="name" /> : <LineChart data={data} x="name" />);
+    const short = new Map<string, { width: number; cap: number; drawn: number }>();
+    let shown = 0;
+    for (const width of widthsOf(axis)) {
+      for (const p of shownAt(axis, width)) {
+        shown++;
+        if (Array.from(p.slot.text).length > 10) continue;
+        const drawn = drawnEm(p.slot.text) * p.slot.px;
+        const was = short.get(p.slot.text);
+        if (p.cap + ROUNDING < drawn && (!was || p.cap - drawn < was.cap - was.drawn)) short.set(p.slot.text, { width, cap: p.cap, drawn });
+      }
+    }
+    expect(shown).toBeGreaterThan(0);
+    const fmt = (v: number) => Math.round(v * 100) / 100;
+    expect(Array.from(short, ([name, s]) => `"${name}" on a ${fmt(s.width)}px plot: ${fmt(s.cap)}px of room, drawn ${fmt(s.drawn)}px wide`)).toEqual([]);
   });
 });
 

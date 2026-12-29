@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 export interface FontMetrics {
   has(codePoint: number): boolean;
   em(codePoint: number): number;
+  /** Every code point the font has a glyph for, in order */
+  codePoints(): number[];
 }
 
 /**
@@ -68,5 +70,26 @@ export function loadFont(file: string): FontMetrics {
     }
     return 0;
   };
-  return { has: (cp) => glyphOf(cp) !== 0, em: (cp) => advance(glyphOf(cp)) / unitsPerEm };
+  // the code points of the subtable read above, from its groups or segments, without asking each one
+  const codePoints = (): number[] => {
+    const out: number[] = [];
+    if (format12 >= 0) {
+      const groups = b.readUInt32BE(format12 + 12);
+      for (let i = 0; i < groups; i++) {
+        const group = format12 + 16 + i * 12;
+        const start = b.readUInt32BE(group);
+        const end = b.readUInt32BE(group + 4);
+        for (let cp = start; cp <= end; cp++) if (glyphOf(cp) !== 0) out.push(cp);
+      }
+    } else {
+      const segments = b.readUInt16BE(format4 + 6) / 2;
+      const ends = format4 + 14;
+      const starts = ends + segments * 2 + 2;
+      for (let i = 0; i < segments; i++) {
+        for (let cp = b.readUInt16BE(starts + i * 2); cp <= b.readUInt16BE(ends + i * 2) && cp < 0xffff; cp++) if (glyphOf(cp) !== 0) out.push(cp);
+      }
+    }
+    return Array.from(new Set(out)).sort((a, c) => a - c);
+  };
+  return { has: (cp) => glyphOf(cp) !== 0, em: (cp) => advance(glyphOf(cp)) / unitsPerEm, codePoints };
 }

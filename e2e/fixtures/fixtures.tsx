@@ -150,6 +150,31 @@ const chineseMonths = ["一月", "二月", "三月", "四月", "五月", "六月
 const koreanDays = ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"];
 const hindiMonths = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
 
+// Short names in scripts whose letters the width tables leave out, which a bundled font draws wider
+// than the em the axis gave each such letter: DejaVu Sans draws the Arabic س ش ص ض and the Pashto ښ
+// over 1.2em wide (their final forms wider still), ف just over an em and the Georgian ლ at 1.06em,
+// and all three fonts draw the Greek Extended capitals with breathing marks (Ἥ, Ὅ, Ὕ) wider than an
+// em. A short name is where that shows: one or two such letters leave no other letter whose room is
+// larger than it draws, and a name of 10 characters or fewer must be shown whole or left out. The
+// weekday names are what `Intl.DateTimeFormat(locale, { weekday: "narrow" })` gives in Arabic and
+// Persian, drawn on a chart 144px wide (a tile of a dashboard), where all seven show with little to
+// spare; the months are its short months in Hebrew, Georgian and Armenian; the letters are what a
+// chart of letter frequencies names, and the pairs the widest letters two at a time, the second in
+// its final form. Written out, so every machine draws the same names, and no two alike, so each
+// label names one category. e2e/whole-labels.spec.ts checks each in the three bundled fonts.
+const arabicNarrowDays = ["ح", "ن", "ث", "ر", "خ", "ج", "س"];
+const persianNarrowDays = ["ی", "د", "س", "چ", "پ", "ج", "ش"];
+const arabicLetters = Array.from("ابتثجحخدذرزسشصضطظعغفقكلمنهوي");
+const persianLetters = Array.from("ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی");
+const pashtoLetters = ["ټ", "ځ", "څ", "ډ", "ړ", "ږ", "ښ", "ګ", "ڼ", "ۍ", "ې", "ی"];
+const widePairs = ["س", "ش", "ص", "ض"].flatMap((a) => ["س", "ش", "ص", "ض"].map((b) => a + b)).slice(0, 14);
+const hebrewMonths = ["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"];
+const hebrewNarrowDays = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+const georgianMonths = ["იან", "თებ", "მარ", "აპრ", "მაი", "ივნ", "ივლ", "აგვ", "სექ", "ოქტ", "ნოე", "დეკ"];
+const georgianLetters = Array.from("აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ");
+const armenianMonths = ["հնվ", "փտվ", "մրտ", "ապր", "մյս", "հնս", "հլս", "օգս", "սեպ", "հոկ", "նոյ", "դեկ"];
+const polytonicNames = ["Ἥρα", "Ἄρης", "Ἑρμῆς", "Ὅμηρος", "Ὕδρα", "Ἀθηνᾶ", "Ἥβη", "Ὦτος", "Ἣρως", "Ὃς"];
+
 // Names whose room is close to their width: on a plot just over 220px (bars) and just over 480px
 // (a line) "REFERRER" has room for its width in Inter but not in a font with wider capitals, and
 // "Submitted" not in one with wider lower case letters. In every bundled font each is shown whole or
@@ -406,6 +431,18 @@ function Fixtures() {
         <BarChart data-testid="script-chinese" data={fitData(chineseMonths, "month")} x="month" />
         <LineChart data-testid="script-korean" data={fitData(koreanDays, "day")} x="day" />
         <BarChart data-testid="script-devanagari" data={fitData(hindiMonths, "month")} x="month" />
+        <BarChart data-testid="script-arabic-days" data={fitData(arabicNarrowDays, "day")} x="day" style={{ width: 144 }} />
+        <BarChart data-testid="script-persian-days" data={fitData(persianNarrowDays, "day")} x="day" style={{ width: 144 }} />
+        <BarChart data-testid="script-arabic-letters" data={fitData(arabicLetters, "letter")} x="letter" />
+        <BarChart data-testid="script-persian-letters" data={fitData(persianLetters, "letter")} x="letter" />
+        <BarChart data-testid="script-pashto-letters" data={fitData(pashtoLetters, "letter")} x="letter" />
+        <BarChart data-testid="script-arabic-pairs" data={fitData(widePairs, "letters")} x="letters" />
+        <BarChart data-testid="script-hebrew" data={fitData(hebrewMonths, "month")} x="month" />
+        <LineChart data-testid="script-hebrew-days" data={fitData(hebrewNarrowDays, "day")} x="day" />
+        <BarChart data-testid="script-georgian" data={fitData(georgianMonths, "month")} x="month" />
+        <BarChart data-testid="script-georgian-letters" data={fitData(georgianLetters, "letter")} x="letter" />
+        <LineChart data-testid="script-armenian" data={fitData(armenianMonths, "month")} x="month" />
+        <BarChart data-testid="script-greek-polytonic" data={fitData(polytonicNames, "name")} x="name" />
       </Fixture>
       <Fixture id="label-tight">
         <BarChart data-testid="tight-sources-bar" data={fitData(sources, "source")} x="source" />
