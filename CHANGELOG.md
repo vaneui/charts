@@ -10,6 +10,15 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
 
 ### Changed
 
+- Every comment in the shipped code, types and stylesheet is one line of at most 120 characters, so the
+  editor describes each prop in one line.
+
+## 0.5.0
+
+`2026-12-29`
+
+### Changed
+
 - Every series colour and status colour now reaches 3:1 on the card in light and dark, as marks
   that carry data need. On a light card the orange, teal and amber series (slots 2, 3 and 4) and
   the warning colour were too faint (2.89, 2.42, 2.13 and 2.13:1): they are now a darker orange
@@ -85,10 +94,9 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   `./combo` from 10.3 to 15.5KB and `./heatmap` from 6.0 to 11.1KB. `./funnel` and `./scatter`
   carry neither; they grew through the frame the x/y charts share, whose axis markup changed:
   `./funnel` grew from 4.7 to 4.8KB (81 bytes) and `./scatter` by 72 bytes, which leaves it at
-  6.8KB. The stylesheet (`./css`) grew from 5.0 to 5.3KB. `./donut`, `./bar-list`, `./gauge`,
-  `./segmented-bar`, `./sparkline` and `./status-tracker` keep their size.
-- Every comment in the shipped code, types and stylesheet is one line of at most 120 characters, so the
-  editor describes each prop in one line.
+  6.8KB. The stylesheet (`./css`) grew from 5.0 to 5.4KB, with the rules of these labels and the
+  colours a filled surface gives the chart tokens (under Fixed). `./donut`, `./bar-list`,
+  `./gauge`, `./segmented-bar`, `./sparkline` and `./status-tracker` keep their size.
 
 ### Fixed
 
@@ -117,9 +125,20 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   end in an ellipsis where narrow ones of as many letters would fit: 14 years on a 560px card and
   `WEDNESDAY` on a 600px one were cut by a pixel or two. A name of 10 characters or fewer is shown
   whole or left out at that width.
-- The README said `--chart-muted` could be set on a wrapper around a chart, which changed
-  nothing: every chart declares it on its own root. It now says to set it on the chart itself (in
-  its `style`, or in a rule for a `className` given to it).
+- A colour an app gives `--chart-muted` on the chart itself is drawn on a filled surface as off
+  one. The 0.4.1 README said to set `--chart-muted` on a chart or on a wrapper around it. On a
+  wrapper it changed nothing, since every chart declares it on its own root. On a chart in a filled
+  Card, Section or table cell, a rule for a `className` given to the chart changed nothing either,
+  whatever the order of the stylesheets: the chart stylesheet set the token for a filled surface in
+  a `@scope` rule, which wins over a rule of the same specificity outside any, so the bars
+  `highlight` dims, the steps of `monochrome` and their keys kept the muted colour the chart mixes
+  from the fill and its text colour. Only a value in the chart's `style` was drawn there. The same
+  held for the series colours (`--chart-1` to `--chart-8`), the status colours (`--chart-success`,
+  `--chart-danger`, `--chart-warning`, `--chart-info`), `--chart-grid` and `--chart-surface`. The
+  rule for a filled surface now sets colours of the chart's own, which the tokens read on the chart
+  root, so a value in the chart's `style` or in a rule for a `className` given to the chart, after
+  the chart stylesheet, is drawn on a fill as off one. A chart given no value of the app's draws
+  the colours it drew before. The README now says to set `--chart-muted` on the chart itself.
 
 ## 0.4.1
 
