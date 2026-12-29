@@ -29,7 +29,7 @@ const PRESENTATION_FORMS = [
   [0xfe70, 0xfeff],
 ];
 
-/** The glyph of each code point, from the first Unicode subtable of format 12 or 4. */
+/** The glyph of each code point, from the first Unicode subtable (format 12 or 4) that has one for it. */
 function cmapOf(b, cmap) {
   const glyphs = new Map();
   for (let i = 0; i < b.readUInt16BE(cmap + 2); i++) {

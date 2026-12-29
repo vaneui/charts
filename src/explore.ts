@@ -97,7 +97,7 @@ export function useExplore(options: ExploreOptions): Explore {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const from = current.current ?? last.current;
     let next: number | null | undefined;
-    // In a grid the arrows stop at the ends of a row, as Home and End do; with Control they reach the ends of the grid.
+    // In a grid left and right stop at the ends of a row; Home and End go there, or with Control to the grid's ends.
     const rowStep = columns && columns > 0 ? columns : 1;
     const grid = rowStep > 1;
     const rowStart = from - (from % rowStep);

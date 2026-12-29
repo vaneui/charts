@@ -132,7 +132,7 @@ const contracts = [
 const years = Array.from({ length: 14 }, (_, i) => ({ year: String(2013 + i), revenue: 20 + i * 3 }));
 const weekdays = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"].map((day, i) => ({ day, visits: [120, 180, 150, 210, 190, 90, 70][i] }));
 
-// Category names that fit a wide plot whole; e2e/label-fit.spec.ts checks that none is left out.
+// Category names that fit a wide plot whole; e2e/label-fit.spec.ts checks that a plot shows as many as fit.
 const fitData = (names: readonly string[], key: string) => names.map((name, i) => ({ [key]: name, value: 20 + ((i * 7) % 11) }));
 const fullDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const capsDays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];

@@ -8,7 +8,7 @@ import { FIXTURE_PAGES } from "./sections";
 // A page load per width: after a resize, Chromium can still hold the container queries of the wider page.
 const WIDTHS = [{ name: "the cards' own widths", viewport: 1280, card: "" }, ...LABEL_WIDTHS];
 
-// The room is worked out on the server for these three fonts: the default, the widest, and Arial's widths.
+// The room is worked out on the server for these three fonts: the fixtures' own, the widest, and Arial's widths.
 const FONTS = [
   { name: "Inter", param: "" },
   { name: "DejaVu Sans", param: "dejavu" },

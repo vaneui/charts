@@ -547,7 +547,7 @@ export function firstAloneAt(axis: Axis, name: string, at: number, width: number
 /** The most labels the markup of an axis holds, across all the sets it shows. */
 export const MOST_NAMED = 40;
 
-/** Past `MOST_NAMED`, every k-th category for the smallest k that names at most `MOST_NAMED`. */
+/** Past `MOST_NAMED`, every k-th category, for the smallest k with at most one too many, left out at the end. */
 export function densestSet(n: number): { step: number; members: number[] } {
   const every = (k: number) => Array.from({ length: Math.floor((n - 1) / k) + 1 }, (_, i) => i * k);
   if (n <= MOST_NAMED) return { step: 1, members: every(1) };
@@ -558,7 +558,7 @@ export function densestSet(n: number): { step: number; members: number[] } {
   }
 }
 
-/** The densest set, and its every 2nd, 3rd and so on from the first, each with and without its last member. */
+/** The promised `sets`: the densest, then its every 2nd, 3rd and so on, these with and without their last member. */
 export function promisedSets(n: number): { densest: number[]; step: number; sets: number[][]; alsoAllowed: number[][] } {
   const { step, members } = densestSet(n);
   const seen = new Set<string>();
@@ -577,6 +577,7 @@ export function promisedSets(n: number): { densest: number[]; step: number; sets
     if (every.length > 1) add(every.slice(0, -1));
     if (every.length <= 1) break;
   }
+  // The densest set without its last member may show too, but the promise does not ask for it.
   const alsoAllowed = members.length > 1 && !seen.has(members.slice(0, -1).join(",")) ? [members.slice(0, -1)] : [];
   return { densest: members, step, sets, alsoAllowed };
 }

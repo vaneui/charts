@@ -240,6 +240,7 @@
   left: 0;
   height: 0;
   container: vane-chart-label / inline-size;
+  /* In percent: container units in hundreds of labels slow every style change on the page. */
   --vane-chart-room: calc(
     var(--vane-chart-d1, 0) * clamp(0%, (100% - var(--vane-chart-w1, 0px)) * 1000000, 1%) +
     var(--vane-chart-d2, 0) * clamp(0%, (100% - var(--vane-chart-w2, 0px)) * 1000000, 1%) +

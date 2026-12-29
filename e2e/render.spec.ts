@@ -227,7 +227,7 @@ test.describe("colours", () => {
     expect(unnamed).toEqual([]);
   });
 
-  // A pair counts as named when one clause of a README paragraph names it with its vision and scheme.
+  // A pair counts as named when a README clause names it and its vision; the scheme may come from a clause before.
   test("the README names every pair of slots that reads alike for colour-blind readers, in light and in dark", async ({ page, open }) => {
     await open();
     const schemes = ["light", "dark"] as const;
@@ -560,7 +560,7 @@ test.describe("colours", () => {
   });
 });
 
-// The README promises that a `--chart-muted` set on the chart itself also wins on a filled surface.
+// The README says to set `--chart-muted` on the chart itself: a value given there must win on a filled surface too.
 test.describe("a --chart-muted given to the chart itself", () => {
   type Rgb = number[];
   type Drawn = Record<string, { muted: Rgb; marks: Record<string, Rgb> }>;

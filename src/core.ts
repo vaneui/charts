@@ -349,7 +349,7 @@ export function formatter(format: ChartFormat | undefined, locale = "en-US"): (v
 
 const DIGIT_OPTIONS = ["minimumFractionDigits", "maximumFractionDigits", "minimumSignificantDigits", "maximumSignificantDigits"] as const;
 
-/** Compact from 10,000 up. Two ticks never read the same: the labels get as many decimals as they need. */
+/** Compact from 10,000 up. Ticks that would read the same get more decimals, unless `format` sets its own digits. */
 export function tickFormatter(format: ChartFormat | undefined, locale: string | undefined, ticks: number | readonly number[]): (value: number) => string {
   if (typeof format === "function") return format;
   const values = typeof ticks === "number" ? [ticks] : ticks;
@@ -648,7 +648,7 @@ const dateFormat = (locale: string, timeZone: string, options: Intl.DateTimeForm
   return (t: number) => f.format(t);
 };
 
-/** Ticks fall on round times in `timeZone`, about `count` of them. A tick on January 1 shows its year. */
+/** Ticks fall on round times in `timeZone`, about `count` of them. From daily steps up, January 1 shows its year. */
 export function timeAxis(times: readonly number[], count: number, locale = "en-US", timeZone = "UTC"): TimeAxis {
   const grain = times.length ? timeGrain(times, timeZone) : "day";
   const f = (o: Intl.DateTimeFormatOptions) => dateFormat(locale, timeZone, o);

@@ -48,7 +48,7 @@ type Row = Record<string, unknown>;
 /** The lightest cell's tint of the colour, in percent; the darkest is the colour itself. */
 const LIGHTEST = 10;
 
-/** A grid of cells whose shade shows a value, light for low and dark for high. `<Heatmap data={week} y="day" />` */
+/** A grid of cells shaded by value, from a faint tint to the full colour. `<Heatmap data={week} y="day" />` */
 export const Heatmap = forwardRef<HTMLElement, HeatmapProps>(function Heatmap(p, ref) {
   const size = pick(p, SIZES, "md");
   const base = pick(p, APPEARANCES, "accent");

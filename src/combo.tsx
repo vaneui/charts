@@ -23,7 +23,7 @@ export type ComboChartComponent = (<T extends object>(props: ComboChartProps<T> 
 type Row = Record<string, unknown>;
 const keyOf = (s: ChartSeries<Row>) => (typeof s === "string" ? s : s.key);
 
-/** Bars and lines on one value axis, so give them the same unit. `<ComboChart bars={["revenue"]} />` */
+/** Bars and lines on one value axis: give them one unit. `<ComboChart data={sales} x="month" lines={["target"]} />` */
 export const ComboChart = forwardRef<HTMLElement, ComboChartProps>(function ComboChart(p, ref) {
   const first = (p.data[0] ?? {}) as Row;
   const numeric = Object.keys(first).filter((key) => key !== p.x && typeof first[key] === "number");

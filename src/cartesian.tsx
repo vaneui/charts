@@ -246,7 +246,7 @@ function bounds() {
   };
 }
 
-/** How far a label reaches past its point, as `W * coef / 100 + px`: its edge never passes any of these bounds. */
+/** Where an edge of a label lies on the axis: the furthest from its point of these `W * coef / 100 + px`. */
 type Reach = readonly (readonly [coef: number, px: number])[];
 /** The right edge of a label, from its own point: centred, or the first label held at the start of the axis. */
 const rightOf = (m: Mark): Reach => (m.edge === "start" ? [[m.x, m.width / 2], [0, m.width]] : [[m.x, m.width / 2]]);
@@ -318,7 +318,7 @@ export interface FittedLabels {
   plans: number[];
 }
 
-/** Past `MAX_NAMED`, every k-th category for the smallest k that names at most `MAX_NAMED`. */
+/** Past `MAX_NAMED`, every k-th category, for the smallest k with at most one too many, left out at the end. */
 function densestOf(n: number): number[] {
   // every k-th from the first names floor((n - 1) / k) + 1 categories, and one fewer without its last
   let k = 1;

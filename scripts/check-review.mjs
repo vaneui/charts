@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 const RELEASE_FILES = [/^CHANGELOG\.md$/, /^README\.md$/, /^\.claude\/reviews\//];
 /** Files whose `version` fields a release commit may change, and nothing else in them. */
 const VERSION_FILES = ['package.json', 'package-lock.json'];
-/** A project .npmrc could answer from another registry, so npm runs in the temporary directory. */
+/** A scoped registry in an .npmrc beats `--registry`, so name the scope too; npm runs in the temporary directory. */
 const PUBLIC_REGISTRY = ['--registry=https://registry.npmjs.org/', '--@vaneui:registry=https://registry.npmjs.org/'];
 
 /** @param {string[]} args */
