@@ -10,6 +10,14 @@
  */
 export const LABEL_SWEEPS = ["label-widths", "label-fit", "label-many", "label-scripts", "label-tight", "stress-long"];
 
+/**
+ * Cards drawn only on a page that names them, for the one spec that reads them: copies of charts
+ * the other cards hold, each given a colour of the app's own (`UserMuted` in fixtures/fixtures.tsx,
+ * read by render.spec.ts). They add no chart or prop of their own, so the specs that walk every card
+ * (`FIXTURE_PAGES`) leave them out.
+ */
+export const ON_REQUEST = ["user-muted-style", "user-muted-class"];
+
 /** The query that draws these cards and no others, by their ids (`data-fixture`). */
 export const sections = (...ids: string[]) => `sections=${ids.join(",")}`;
 
@@ -29,7 +37,8 @@ export interface FixturePage {
 
 /**
  * The pages that draw every fixture between them, for the specs that walk them all: the default
- * page, with every card but the label sweeps, and the page of the label sweeps.
+ * page, with every card but the label sweeps, and the page of the label sweeps. The cards drawn on
+ * request (`ON_REQUEST`) are on neither.
  */
 export const FIXTURE_PAGES: FixturePage[] = [
   { name: "the fixtures page", query: "", sweeps: false },

@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import "@fontsource-variable/inter";
@@ -20,7 +20,8 @@ import {
   Sparkline,
   StatusTracker,
 } from "@vaneui/charts";
-import { LABEL_SWEEPS } from "../sections";
+import { LABEL_SWEEPS, ON_REQUEST } from "../sections";
+import { USER_MUTED, USER_MUTED_CLASS, USER_SURFACES, userMutedId } from "../user-colours";
 // Short names in scripts whose letters the width tables leave out, which a bundled font draws wider
 // than the em the axis gave each such letter, each letter one a bundled font draws: see
 // ../script-names.ts, which src/tests/labels.test.tsx reads too.
@@ -444,6 +445,8 @@ function Fixtures() {
       <Phone />
       <Stress />
       <Clicks />
+      <UserMuted way="style" />
+      <UserMuted way="class" />
     </Col>
   );
 }
@@ -536,6 +539,35 @@ function Stress() {
   );
 }
 
+/**
+ * The charts that mix a colour with `--chart-muted` (the bars `highlight` dims, the steps of
+ * `monochrome` and their keys, a sparkline's dimmed bars), each given a value of the app's own for
+ * it, on an outline Card and on a filled Card of each appearance: through the chart's `style`
+ * (`way="style"`, the first of `USER_MUTED`), or through a className (`way="class"`), which a rule
+ * render.spec.ts adds after the chart stylesheet gives its value. Drawn on request only (`ON_REQUEST`
+ * in ../sections.ts).
+ */
+function UserMuted({ way }: { way: "style" | "class" }) {
+  const given = way === "style" ? { style: { "--chart-muted": USER_MUTED[0] } as CSSProperties } : { className: USER_MUTED_CLASS };
+  return (
+    <Fixture id={`user-muted-${way}`}>
+      {USER_SURFACES.map((surface) => {
+        const id = (chart: string) => userMutedId(way, surface, chart);
+        const surfaceProps = surface === "outline" ? {} : { filled: true, [surface]: true };
+        return (
+          <Card key={surface} {...surfaceProps} data-surface={surface}>
+            <BarChart data-testid={id("highlight")} data={visits} x="day" highlight={2} {...given} />
+            <BarChart data-testid={id("bars")} data={revenue} x="month" monochrome danger {...given} />
+            <SegmentedBar data-testid={id("split")} data={plans} monochrome {...given} />
+            <DonutChart data-testid={id("donut")} data={parts} monochrome {...given} />
+            <Sparkline data-testid={id("spark")} data={[2, 4, 8, 5]} bars {...given} />
+          </Card>
+        );
+      })}
+    </Fixture>
+  );
+}
+
 /** Charts with onValueClick; the last value picked shows in a line of text. */
 function Clicks() {
   const [picked, setPicked] = useState("none");
@@ -573,7 +605,8 @@ export function mount() {
   // The label sweeps (e2e/sections.ts) only where the page names them: `?sections=` lists the cards
   // to draw, by id, and the page draws those alone; without it, every card but the label sweeps.
   const named = params.get("sections")?.split(",").filter(Boolean);
-  const drawn = named ? (id: string) => named.includes(id) : (id: string) => !LABEL_SWEEPS.includes(id);
+  // The cards drawn on request (ON_REQUEST) likewise appear only where the page names them.
+  const drawn = named ? (id: string) => named.includes(id) : (id: string) => !LABEL_SWEEPS.includes(id) && !ON_REQUEST.includes(id);
   const app = (
     <ThemeProvider>
       <Drawn.Provider value={drawn}>

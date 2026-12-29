@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { box, chart, css, elementPixels, expect, pixels, rgbOf, test } from "./base";
-import { distance, VISIONS } from "./color-vision";
+import { distance, oklab, simulate, VISIONS } from "./color-vision";
 import { PALETTE } from "./palette";
 import { FIXTURE_PAGES, search, sections } from "./sections";
+import { USER_MUTED, USER_MUTED_CHARTS, USER_MUTED_CLASS, USER_SURFACES, userMutedId } from "./user-colours";
 
 // Colours the palette promises: slot 1 in light and dark, and a seed that replaces it.
 const BLUE_LIGHT = "rgb(21, 93, 252)";
@@ -594,6 +595,160 @@ test.describe("colours", () => {
       }, tokens);
     expect(await colours("filled-outline")).toEqual(await colours("line"));
   });
+});
+
+// The README tells an app to set `--chart-muted` "on the chart itself, in its `style` or in a rule for
+// a `className` you give it, after the chart stylesheet", and the CHANGELOG says the same. A value
+// given there is the app's: it wins on a filled surface as it does off one, and every mark that mixes
+// with `--chart-muted` (the bars `highlight` dims, the steps of `monochrome` and their keys, a
+// sparkline's dimmed bars) is drawn from it there as it is on an outline Card. Each chart in the
+// `user-muted-<way>` cards (fixtures.tsx) is given the first of USER_MUTED, then the second; a mark
+// drawn from the app's value moves in OKLab by a share of the step from the first to the second, the
+// share of the value in its mix, and so it moves on a fill by the share the same mark moves by on the
+// outline Card. A mark the value does not reach does not move at all. Checked by that share, not by
+// today's mixes, so a change to how much of the gray a step takes needs no change here.
+test.describe("a --chart-muted given to the chart itself", () => {
+  type Rgb = number[];
+  type Drawn = Record<string, { muted: Rgb; marks: Record<string, Rgb> }>;
+
+  /** Every chart of the card: its `--chart-muted` as drawn, and each of its marks as drawn. */
+  const readCharts = (page: Page, way: "style" | "class"): Promise<Drawn> =>
+    page.evaluate((prefix) => {
+      const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const rgb = (color: string) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      };
+      const charts = Array.from(document.querySelectorAll<HTMLElement>(`[data-testid^="${prefix}"]`));
+      // every probe in place before the first read, so the page's styles are worked out once
+      const probes = charts.map((root) => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--chart-muted)";
+        root.append(probe);
+        return probe;
+      });
+      const kinds: [kind: string, selector: string, property: string][] = [
+        ["bar", ".vane-chart-bar", "background-color"],
+        ["part", ".vane-chart-split-part", "background-color"],
+        ["segment", ".vane-chart-segment", "stroke"],
+        ["spark bar", ".vane-chart-spark-bar", "background-color"],
+        ["key", ".vane-chart-key", "background-color"],
+      ];
+      const out: Record<string, { muted: number[]; marks: Record<string, number[]> }> = {};
+      charts.forEach((root, i) => {
+        const marks: Record<string, number[]> = {};
+        for (const [kind, selector, property] of kinds) {
+          // the marks on the plot and in the legend, not the ones a hover card or the data table holds
+          const found = Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((el) => !el.closest("table, .vane-chart-tip"));
+          found.forEach((el, n) => (marks[`${kind} ${n}${el.hasAttribute("data-dim") ? " (dimmed)" : ""}`] = rgb(getComputedStyle(el).getPropertyValue(property))));
+        }
+        out[root.dataset.testid!] = { muted: rgb(getComputedStyle(probes[i]).color), marks };
+      });
+      for (const probe of probes) probe.remove();
+      return out;
+    }, `um-${way}-`);
+
+  const lab = (rgb: Rgb) => oklab(simulate(rgb, "typical"));
+  const minus = (a: number[], b: number[]) => a.map((v, i) => v - b[i]);
+  const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+  /** How far a mark moved with the app's value: the share of the value's step, and what is left over. */
+  const moved = (before: Rgb, after: Rgb, step: number[]) => {
+    const change = minus(lab(after), lab(before));
+    const share = dot(change, step) / dot(step, step);
+    const rest = Math.hypot(...minus(change, step.map((v) => v * share)));
+    return { share, rest };
+  };
+
+  for (const way of ["style", "class"] as const) {
+    for (const theme of ["light", "dark"]) {
+      const how = way === "style" ? "in the chart's style" : "by a rule for a className given to the chart, after the chart stylesheet";
+      test(`a --chart-muted set ${how} wins on every filled surface as off one in ${theme}`, async ({ page, open }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await open(search(sections(`user-muted-${way}`), theme === "dark" ? "theme=dark" : ""));
+        // The value a chart is given: through `style` the fixtures give the first value, as an app's
+        // markup does, and the second as an app that renders the chart again with a new `style`; through
+        // a className, a rule the page adds after the chart stylesheet, as an app's own stylesheet that
+        // loads after it, then a second such rule.
+        const give = async (value: string, initial: boolean) => {
+          if (way === "class") {
+            const rule = await page.addStyleTag({ content: `.${USER_MUTED_CLASS} { --chart-muted: ${value}; }` });
+            // the last stylesheet of the page, after the one that holds the chart rules
+            expect(await rule.evaluate((el) => Array.from(document.styleSheets).at(-1) === (el as HTMLStyleElement).sheet)).toBe(true);
+          } else if (!initial)
+            await page.evaluate(
+              ({ prefix, value }) => {
+                for (const root of Array.from(document.querySelectorAll<HTMLElement>(`[data-testid^="${prefix}"]`))) root.style.setProperty("--chart-muted", value);
+              },
+              { prefix: `um-${way}-`, value },
+            );
+        };
+        const given = await page.evaluate((colors) => {
+          const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+          return colors.map((color) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+          });
+        }, [...USER_MUTED]);
+        await give(USER_MUTED[0], true);
+        const first = await readCharts(page, way);
+        await give(USER_MUTED[1], false);
+        const second = await readCharts(page, way);
+        const step = minus(lab(given[1]), lab(given[0]));
+
+        const ids = USER_SURFACES.flatMap((surface) => USER_MUTED_CHARTS.map((name) => userMutedId(way, surface, name)));
+        expect(Object.keys(first).sort(), "the charts of the card").toEqual([...ids].sort());
+
+        // 1. the chart holds the app's value, as given, on every surface (one line per surface and value)
+        const notGiven: string[] = [];
+        for (const [i, read] of [first, second].entries())
+          for (const surface of USER_SURFACES) {
+            const off = USER_MUTED_CHARTS.map((name) => ({ name, muted: read[userMutedId(way, surface, name)].muted })).filter(({ muted }) =>
+              muted.some((v, c) => Math.abs(v - given[i][c]) > 1),
+            );
+            if (off.length)
+              notGiven.push(`${surface}: --chart-muted is ${[...new Set(off.map(({ muted }) => `rgb(${muted})`))].join(" or ")}, not ${USER_MUTED[i]}, on ${off.map(({ name }) => name).join(", ")}`);
+          }
+        expect.soft(notGiven, "the value the chart was given").toEqual([]);
+
+        // 2. off a fill each chart draws marks from it: the dimmed bars and the weakest steps move
+        // with it, by at least a fifth of its step
+        const offFill: string[] = [];
+        for (const name of USER_MUTED_CHARTS) {
+          const id = userMutedId(way, "outline", name);
+          const shares = Object.keys(first[id].marks).map((mark) => ({ mark, ...moved(first[id].marks[mark], second[id].marks[mark], step) }));
+          if (!shares.some((s) => s.share >= 0.2)) offFill.push(`${id}: no mark moves with the value (${shares.map((s) => `${s.mark} ${s.share.toFixed(2)}`).join(", ")})`);
+          for (const s of shares) if (s.mark.endsWith("(dimmed)") && s.share < 0.2) offFill.push(`${id} ${s.mark}: moves ${s.share.toFixed(2)} of the value's step`);
+        }
+        expect.soft(offFill, "the marks drawn from the value off a fill").toEqual([]);
+
+        // 3. on each fill every mark moves with it as the same mark does off a fill
+        const unlike: string[] = [];
+        for (const surface of USER_SURFACES.filter((s) => s !== "outline"))
+          for (const name of USER_MUTED_CHARTS) {
+            const id = userMutedId(way, surface, name);
+            const ref = userMutedId(way, "outline", name);
+            expect(Object.keys(first[id].marks), `${id}: the marks of the chart off a fill`).toEqual(Object.keys(first[ref].marks));
+            // one line per chart, with its first few marks that move otherwise
+            const off: string[] = [];
+            for (const mark of Object.keys(first[id].marks)) {
+              const here = moved(first[id].marks[mark], second[id].marks[mark], step);
+              const there = moved(first[ref].marks[mark], second[ref].marks[mark], step);
+              if (Math.abs(here.share - there.share) > 0.06 || here.rest > 0.02)
+                off.push(
+                  `${mark} rgb(${first[id].marks[mark]}) then rgb(${second[id].marks[mark]}), ${here.share.toFixed(2)} of the value's step` +
+                    ` (off a fill ${there.share.toFixed(2)})${here.rest > 0.02 ? `, ${here.rest.toFixed(3)} off its direction` : ""}`,
+                );
+            }
+            if (off.length) unlike.push(`${id}: ${off.length} of ${Object.keys(first[id].marks).length} marks, ${off.slice(0, 3).join("; ")}${off.length > 3 ? "; ..." : ""}`);
+          }
+        expect.soft(unlike, "the marks drawn from the value on a fill, as off one").toEqual([]);
+      });
+    }
+  }
 });
 
 test.describe("bars", () => {
