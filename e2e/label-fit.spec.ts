@@ -40,7 +40,7 @@ for (const font of FONTS) {
   });
 }
 
-// Past 40 categories the axis names every k-th, for the smallest k that names at most 40 of them.
+// Past 40 categories the axis names every k-th, for the smallest k with at most one too many, left out at the end.
 const MANY = ["many-41", "many-81", "many-90-heatmap", "many-120", "many-200"];
 for (const font of FONTS) {
   test.describe(`more than 40 labels in ${font.name}`, () => {

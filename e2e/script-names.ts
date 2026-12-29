@@ -1,4 +1,4 @@
-// Names in letters the width tables leave out, some over 1em wide. A bundled font draws each; others are not promised.
+// Names with letters the width tables leave out, some over 1em. A bundled font draws each; others are not promised.
 export const arabicNarrowDays = ["ح", "ن", "ث", "ر", "خ", "ج", "س"];
 export const persianNarrowDays = ["ی", "د", "س", "چ", "پ", "ج", "ش"];
 export const arabicLetters = Array.from("ابتثجحخدذرزسشصضطظعغفقكلمنهوي");

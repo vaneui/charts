@@ -246,7 +246,7 @@ function bounds() {
   };
 }
 
-/** Where an edge of a label lies on the axis: the furthest from its point of these `W * coef / 100 + px`. */
+/** An edge of a label on the axis: the largest of these `W * coef / 100 + px`, or for a left edge the smallest. */
 type Reach = readonly (readonly [coef: number, px: number])[];
 /** The right edge of a label, from its own point: centred, or the first label held at the start of the axis. */
 const rightOf = (m: Mark): Reach => (m.edge === "start" ? [[m.x, m.width / 2], [0, m.width]] : [[m.x, m.width / 2]]);
