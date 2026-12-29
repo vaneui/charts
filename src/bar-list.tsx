@@ -23,13 +23,7 @@ export type BarListProps = ChartBaseProps &
 
 export type BarListComponent = ((props: BarListProps & RefAttributes<HTMLElement>) => ReactElement | null) & { displayName?: string };
 
-/**
- * A ranked list: each row's bar sits behind its name, sized to its share of the largest row.
- *
- * ```tsx
- * <BarList data={[{ label: "/pricing", value: 1840 }, { label: "/docs", value: 1220 }]} />
- * ```
- */
+/** A ranked list with a bar behind each name. `<BarList data={[{ label: "/docs", value: 1220 }]} />` */
 export const BarList = forwardRef<HTMLElement, BarListProps>(function BarList(p, ref) {
   const size = pick(p, SIZES, "md");
   const base = pick(p, APPEARANCES, "accent");

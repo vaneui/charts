@@ -1,13 +1,6 @@
-// A colour of the app's own given to a chart, as the README tells an app to give `--chart-muted`:
-// on the chart itself, in its `style` or in a rule for a `className` it gives the chart, after the
-// chart stylesheet. The fixtures (`UserMuted` in fixtures/fixtures.tsx) and render.spec.ts share
-// these, so the colours the spec asks for are the ones the charts were given.
+// An app's own `--chart-muted`, shared by the fixtures and the spec so both use the same values.
 
-/**
- * Two values an app might give `--chart-muted`, far apart in OKLab and in the sRGB gamut, so a
- * mark drawn from the value moves when it changes from one to the other. The fixtures give the first
- * through `style`; the spec gives the second, and both through a class rule.
- */
+/** Far apart in OKLab and inside sRGB, so a mark drawn from the value moves when it changes. */
 export const USER_MUTED = ["rgb(200, 30, 100)", "rgb(20, 150, 110)"] as const;
 
 /** The className the class rule is written for. */

@@ -1,11 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The rules of src/charts.css and the CSS math in their values, read so a test can lay out what the
-// stylesheet lays out without a browser (jsdom has no layout). Only what the tests need: style rules
-// and the at-rules around them, and math of lengths in px and percent and plain numbers (`calc()`,
-// `min()`, `max()`, `clamp()`, `var()`, `+ - * /`). Anything else throws, so a stylesheet that
-// starts to use it fails the tests that read it instead of being read wrong.
+// The CSS math of src/charts.css without a browser. Anything the tests do not know throws, so nothing is read wrong.
 
 /** The text of src/charts.css. */
 export const CHARTS_CSS = readFileSync(join(__dirname, "../charts.css"), "utf8");
@@ -230,19 +226,14 @@ export function parseMath(src: string): MathNode {
   return node;
 }
 
-/** CSS math made into a function: of what 100% is (`basis`, in px), and of the custom properties it reads from where it is used (`values`, a number or a length in px each). */
+/** `basis` is what 100% is, in px; `values` holds the custom properties, a number or a length in px each. */
 export interface CompiledMath {
   /** Whether it comes to a length (in px), or to a plain number */
   length: boolean;
   run(basis: number, values: Readonly<Record<string, number>>): number;
 }
 
-/**
- * Makes CSS math into a function. `given` names the custom properties it may read from outside, a
- * number or a length each; `declared` holds the custom properties declared where it is used, whose
- * own math is worked out there too (as `var()` does). Math CSS would reject (a length times a
- * length, a number added to a length) throws, and so does a custom property with no value.
- */
+/** Math that CSS would reject throws, and so does a custom property with no value. */
 export function compileMath(src: string, given: Readonly<Record<string, "number" | "length">>, declared: ReadonlyMap<string, string> = new Map()): CompiledMath {
   const gen = (node: MathNode, depth: number): { code: string; length: boolean } => {
     if (depth > 50) throw new Error(`CSS math: custom properties that read each other in "${src}"`);

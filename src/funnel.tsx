@@ -38,14 +38,7 @@ export type FunnelChartComponent = ((props: FunnelChartProps & RefAttributes<HTM
 /** The tallest bar reaches this share of the plot, leaving room for its percentage above it. */
 const TOP = 0.82;
 
-/**
- * Steps that people drop out of, as columns: each step's share of the first sits above its bar,
- * and a lighter bar behind it shows how many the step before had.
- *
- * ```tsx
- * <FunnelChart data={[{ label: "Visited", value: 12400 }, { label: "Signed up", value: 3100 }, { label: "Paid", value: 420 }]} />
- * ```
- */
+/** Steps that people drop out of. A lighter bar behind each step shows how many the step before had. */
 export const FunnelChart = forwardRef<HTMLElement, FunnelChartProps>(function FunnelChart(p, ref) {
   const size = pick(p, SIZES, "md");
   const base = pick(p, APPEARANCES, "accent");

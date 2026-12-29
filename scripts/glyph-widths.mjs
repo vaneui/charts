@@ -1,28 +1,4 @@
-// Writes src/glyphs.ts: how wide each character is drawn, the table the x axis lays its labels
-// out with (`textEm` in src/cartesian.tsx). Run `node scripts/glyph-widths.mjs` after a change to
-// the fonts the promise is made for; it needs the Chromium of the e2e tests
-// (`npx playwright install chromium`).
-//
-// The widths are advances, with no kerning (which only narrows a word): Inter with the tabular
-// digits the charts set, read in Chromium from the @fontsource-variable/inter files the e2e
-// fixtures load, and DejaVu Sans and Liberation Sans (the metrics of Arial and Helvetica), read
-// from the font files bundled with the e2e fixtures. Each is rounded up to a hundredth of an em. A
-// character a font has no glyph for takes the widest of the others, which is what a fallback font
-// may draw. The marks and format characters (Unicode's Mn, Me, Cf, Zl and Zp) are read from this
-// Node's Unicode tables here, once, so the package itself never asks the JavaScript engine about a
-// character: the server and every browser give a label the same room.
-//
-// Every other character the three fonts have (Greek Extended, Armenian, Hebrew, Arabic, Georgian,
-// Canadian syllabics, Ogham, Lao, the presentation forms, dominoes and the rest) is drawn in
-// Chromium in each font that has it, on its own, and a letter of a script whose letters join also
-// as the first, a middle and the last letter of a word (next to a zero-width joiner), since a label
-// may hold it in any of those forms; DejaVu Sans's and Liberation Sans's presentation forms of a
-// letter (U+FB50 to U+FDFF and U+FE70 to U+FEFF) count as its forms too. Outside the tables a
-// character gets an em, or 1.25em from U+1F000 to U+1FAFF (an emoji's), whatever font draws it;
-// `WIDE_RUNS` lists the ones one of the three draws wider than that, at the widest the three draw
-// them, so the room never runs short of what these fonts draw, and the narrower letters keep the em
-// they had. The per-font tables and the symbol groups are checked against the same drawings: the
-// script stops if a font draws a character there wider than its room.
+// Writes src/glyphs.ts, the widths `textEm` reads. Rerun after a font change; needs the Chromium of Playwright.
 import fs from "node:fs";
 import path from "node:path";
 import { brotliDecompressSync } from "node:zlib";
@@ -31,20 +7,20 @@ import { chromium } from "@playwright/test";
 const root = path.resolve(import.meta.dirname, "..");
 const out = path.join(root, "src/glyphs.ts");
 
-/** The code points with a width of their own in each font's table: Latin, IPA, Greek, Cyrillic, Latin Extended Additional, punctuation, currency, letterlike forms and number forms. */
+/** The characters with a width of their own in each font's table. */
 const RUNS = [
   [0x20, 0x52f],
   [0x1e00, 0x1eff],
   [0x2000, 0x218f],
 ];
-/** Arrows, technical symbols, enclosed numbers, box drawing, shapes, dingbats and supplemental arrows: one width per 16 code points, at least an emoji's. */
+/** Symbols take one width per 16 code points, at least an emoji's. */
 const SYMBOLS = [0x2190, 0x2bff];
 const GROUP = 16;
 /** The emoji blocks, where a character outside the tables gets an emoji's room. */
 const EMOJI = [0x1f000, 0x1faff];
 const EMOJI_EM = 1.25;
 const DRAWS_NOTHING = /^[\p{Mn}\p{Me}\p{Cf}\p{Zl}\p{Zp}]$/u;
-/** The letters that take another form next to a letter they join: the scripts whose letters join, and the characters they share with them (the tatweel). */
+/** The scripts whose letters join, and the characters they share with them. */
 const JOINS =
   /^[\p{scx=Arabic}\p{scx=Syriac}\p{scx=Nko}\p{scx=Mongolian}\p{scx=Mandaic}\p{scx=Manichaean}\p{scx=Psalter_Pahlavi}\p{scx=Hanifi_Rohingya}\p{scx=Sogdian}\p{scx=Old_Uyghur}\p{scx=Adlam}\p{scx=Phags_Pa}]$/u;
 /** The Arabic presentation forms: each is a letter in one of its forms, the letter its compatibility decomposition. */
@@ -53,10 +29,7 @@ const PRESENTATION_FORMS = [
   [0xfe70, 0xfeff],
 ];
 
-/**
- * The code points a `cmap` table maps to a glyph, and the glyph of each: its Unicode subtables of
- * format 12 or 4, the first of those found in the order of the table's records.
- */
+/** The glyph of each code point, from the first Unicode subtable of format 12 or 4. */
 function cmapOf(b, cmap) {
   const glyphs = new Map();
   for (let i = 0; i < b.readUInt16BE(cmap + 2); i++) {
@@ -183,7 +156,7 @@ function woff2CodePoints(file) {
   throw new Error(`${file} has no cmap table`);
 }
 
-/** The code points a stylesheet of `@font-face` rules draws from its own files: each file's within its rule's `unicode-range`. */
+/** The code points a stylesheet draws from its own files, each file's within its rule's `unicode-range`. */
 function stylesheetCodePoints(file) {
   const css = fs.readFileSync(file, "utf8");
   const cps = new Set();
@@ -238,9 +211,7 @@ try {
     return route.fulfill({ body: fs.readFileSync(file), contentType: file.endsWith(".css") ? "text/css" : "font/woff2" });
   });
   await page.goto("http://glyphs.local/");
-  // Inter in Chromium: each character on its own at 1000px, with tabular digits and no kerning.
-  // Where Inter has no glyph the browser draws the next font of the list: both bundled fonts are
-  // tried.
+  // Measured at 1000px with tabular digits and no kerning. Where Inter has no glyph, the next font is measured.
   inter = await page.evaluate(async (cps) => {
     const text = cps.map((cp) => String.fromCodePoint(cp)).join("");
     for (const family of ['"Inter Variable"', '"Fixture DejaVu Sans"', '"Fixture Liberation Sans"']) await document.fonts.load(`400 1000px ${family}`, text);
@@ -262,9 +233,7 @@ try {
     });
     return widths[0].map((w, i) => Math.max(w, widths[1][i]));
   }, cps);
-  // Every code point each font has, in that font alone, so no fallback draws it: on its own, and a
-  // letter that joins also next to a zero-width joiner (after it, before it, on both sides), less
-  // the joiner's own width.
+  // Every code point in its font alone, so no fallback draws it, and a joining letter in each of its forms.
   drawn = [];
   for (const font of FONTS) {
     const chars = font.codePoints.map((cp) => String.fromCodePoint(cp));
@@ -301,7 +270,7 @@ try {
   await browser.close();
 }
 const interOf = new Map(cps.map((cp, i) => [cp, inter[i]]));
-/** The widest each font draws a code point it has, in em: drawn in Chromium in every form, its advance in the font file, and those of its presentation forms. */
+/** The widest each font draws a code point, in em: in every form in Chromium, and by the font file's advances. */
 const drawnOf = FONTS.map((font, f) => {
   const widest = new Map(font.codePoints.map((cp, i) => [cp, drawn[f][i]]));
   const raise = (cp, em) => widest.set(cp, Math.max(widest.get(cp) ?? 0, em));
@@ -344,8 +313,7 @@ for (let from = SYMBOLS[0]; from <= SYMBOLS[1]; from += GROUP) {
   groups.push(hundredths(widest));
 }
 
-// What each font draws in the browser must fit the tables: a code point of the per-font tables its
-// font's width there, one of the symbol range its group's.
+// What each font draws must fit the tables.
 for (const [f, font] of FONTS.entries()) {
   for (const [cp, em] of drawnOf[f]) {
     const room = RUNS.some((run) => within(cp, run)) ? hundredths(widths(cp)[f]) : within(cp, SYMBOLS) ? groups[Math.floor((cp - SYMBOLS[0]) / GROUP)] : Infinity;
@@ -353,8 +321,7 @@ for (const [f, font] of FONTS.entries()) {
   }
 }
 
-// The code points outside the tables that a font draws wider than the room they get otherwise (an
-// em, or an emoji's), at the widest any of the three draws them, in runs of one width.
+// Code points outside the tables that a font draws wider than the room they get otherwise.
 const otherRoom = (cp) => hundredths(within(cp, EMOJI) ? EMOJI_EM : 1);
 const wide = new Map();
 for (const widest of drawnOf) {
@@ -401,48 +368,31 @@ const zeroText = zero
   .join(",");
 
 const hex = (cp) => `0x${cp.toString(16)}`;
-const source = `// Written by scripts/glyph-widths.mjs: do not edit by hand. How wide characters are drawn, for the
-// room of the x axis labels (\`textEm\` in src/cartesian.tsx), from Unicode ${process.versions.unicode}.
+const source = `// Written by scripts/glyph-widths.mjs from Unicode ${process.versions.unicode}: do not edit by hand.
 
 /** The code points of the width tables, first and last of each run, in order. */
 export const GLYPH_RUNS: readonly (readonly [number, number])[] = [${RUNS.map(([a, b]) => `[${hex(a)}, ${hex(b)}]`).join(", ")}];
 
-/**
- * The advance of each code point of \`GLYPH_RUNS\`, in hundredths of an em, rounded up, in Inter
- * with tabular digits, DejaVu Sans and Liberation Sans: a character a font lacks takes the widest
- * of the others, and marks and format characters none. One character per value: its code less 32,
- * or \`~\` and a second one for 94 and up.
- */
+/** Each font's advances in hundredths of an em. One character per value: its code less 32, or \`~\` and a second one. */
 export const GLYPH_WIDTHS: readonly string[] = [
 ${tables.map((t) => `  ${JSON.stringify(t)},`).join("\n")}
 ];
 
-/** The arrows, symbols, shapes and dingbats from ${hex(SYMBOLS[0])} to ${hex(SYMBOLS[1])}: the widest of each ${GROUP} code points in the three fonts, and at least ${EMOJI_EM}em, an emoji's, written like \`GLYPH_WIDTHS\`. */
+/** The widest of each ${GROUP} code points from ${hex(SYMBOLS[0])} to ${hex(SYMBOLS[1])}, at least an emoji's, written like \`GLYPH_WIDTHS\`. */
 export const SYMBOL_FROM = ${hex(SYMBOLS[0])};
 export const SYMBOL_TO = ${hex(SYMBOLS[1])};
 export const SYMBOL_GROUP = ${GROUP};
 export const SYMBOL_WIDTHS = ${JSON.stringify(encode(groups))};
 
-/** The emoji blocks, and the room of a code point there outside \`WIDE_RUNS\`, in hundredths of an em: ${EMOJI_EM}em, an emoji's. */
+/** The emoji blocks, and the width of an emoji in hundredths of an em. */
 export const EMOJI_FROM = ${hex(EMOJI[0])};
 export const EMOJI_TO = ${hex(EMOJI[1])};
 export const EMOJI_WIDTH = ${hundredths(EMOJI_EM)};
 
-/**
- * The code points outside \`GLYPH_RUNS\` and the symbols that Inter, DejaVu Sans or Liberation Sans
- * draws wider than an em, or in the emoji blocks wider than ${EMOJI_EM}em (Greek Extended capitals with
- * breathing marks, Arabic letters at the end of a word, Canadian syllabics, Ogham, dominoes and
- * others), at the widest the three draw them, a letter that joins in any of its forms, in
- * hundredths of an em, rounded up. Runs of one width: triples of base 36 numbers, the distance from
- * the end of the run before, the length less one and the width less 100.
- */
+/** Code points drawn wider than an em, as base 36 triples: distance from the run before, length - 1, width - 100. */
 export const WIDE_RUNS = ${JSON.stringify(wideText)};
 
-/**
- * The other code points that draw nothing of their own (combining marks, format characters, the
- * line and paragraph separators) in the BMP and among the variation selectors and tags: pairs of
- * base 36 numbers, the distance from the end of the range before and the length less one.
- */
+/** Code points that draw nothing: base 36 pairs of the distance from the last range and the length less one. */
 export const ZERO_WIDTH = ${JSON.stringify(zeroText)};
 `;
 fs.writeFileSync(out, source);

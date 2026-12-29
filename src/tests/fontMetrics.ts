@@ -8,12 +8,7 @@ export interface FontMetrics {
   codePoints(): number[];
 }
 
-/**
- * Reads the advance widths of a TrueType font (`.ttf`) from its `cmap` (Windows Unicode subtables,
- * format 12 or 4), `hmtx`, `hhea` and `head` tables, with no shaping and no kerning: the width of
- * each character drawn on its own, which is what a label's width adds up to before kerning (which
- * narrows it).
- */
+/** With no kerning, which only narrows a label, so the sum of these widths is an upper bound. */
 export function loadFont(file: string): FontMetrics {
   const b = readFileSync(file);
   const tables: Record<string, number> = {};

@@ -3,21 +3,7 @@ import { expect, test } from "./base";
 import { fontCodePoints, stylesheetCodePoints } from "./cmap";
 import { sections } from "./sections";
 
-// The room of a category label is worked out on the server from its letters alone (`textEm` in
-// src/cartesian.tsx, from the tables of src/glyphs.ts), and the promise of e2e/whole-labels.spec.ts
-// rests on it: in Inter, DejaVu Sans and Liberation Sans a name of 10 characters or fewer is shown
-// whole or left out, never cut. That holds only while no character is drawn wider than the room it
-// is counted at. src/tests/label-width.test.ts checks the scripts of the tables against the font
-// files' advances; here every character each bundled font has a glyph for (read from its `cmap`, so
-// the font itself draws it and no fallback of the machine) is drawn in the browser, in the labels'
-// own text style, and its room must be at least what it takes. That covers what the tables leave
-// out too: a character outside them was counted at an em, but DejaVu Sans draws the Arabic س at
-// 1.22em on its own and 1.28em as the last letter of a word, Canadian syllabics, Ogham and Old
-// Italic up to 1.63em, and all three fonts draw Greek Extended capitals with breathing marks wider
-// than an em (Ὃ 1.10em in DejaVu Sans, Ἣ 1.08em in Inter, 1.02em in Liberation Sans). A letter of a
-// script whose letters join (Arabic and the others) is taken at its widest form: on its own, first,
-// in the middle and last of a word (drawn next to a zero-width joiner), since a label holds it in
-// any of them.
+// No character may be drawn wider than the room `textEm` counts for it, or a short name is cut, not left out.
 
 const FONTS = [
   { name: "Inter", family: "Inter Variable", codePoints: () => stylesheetCodePoints(new URL("../node_modules/@fontsource-variable/inter/index.css", import.meta.url)) },
@@ -25,25 +11,14 @@ const FONTS = [
   { name: "Liberation Sans", family: "Fixture Liberation Sans", codePoints: () => fontCodePoints(new URL("./fixtures/fonts/LiberationSans-Regular.ttf", import.meta.url)) },
 ];
 
-/**
- * What is not compared, read from the test's own Unicode tables only to choose: what a label never
- * draws with an advance of its own (combining marks, format characters, line and paragraph
- * separators, controls), which the room gives none (src/tests/label-width.test.ts checks that), and
- * the private use code points, which name another glyph in every font, so no room can be promised
- * for them.
- */
+/** Marks, format characters and controls have no advance; private use characters differ in every font. */
 const NOT_COMPARED = /^[\p{Mn}\p{Me}\p{Cf}\p{Zl}\p{Zp}\p{Cc}\p{Co}]$/u;
-/** The letters that take another form next to a letter they join: the scripts whose letters join, and the characters they share with them (the tatweel). */
+/** The scripts whose letters join, and the characters they share with them. */
 const JOINS = /^[\p{scx=Arabic}\p{scx=Syriac}\p{scx=Nko}\p{scx=Mongolian}\p{scx=Mandaic}\p{scx=Manichaean}\p{scx=Psalter_Pahlavi}\p{scx=Hanifi_Rohingya}\p{scx=Sogdian}\p{scx=Old_Uyghur}\p{scx=Adlam}\p{scx=Phags_Pa}]$/u;
 /** The scripts a failure is grouped by, in the report. */
 const SCRIPTS = ["Latin", "Greek", "Cyrillic", "Armenian", "Hebrew", "Arabic", "Thaana", "Nko", "Lao", "Georgian", "Canadian_Aboriginal", "Ogham", "Tifinagh", "Old_Italic", "Gothic", "Braille", "Common"];
 
-/**
- * How wide `family` draws each character, in em, in the text style of the first category label of
- * the page, at 1000px for the precision: on its own, and with `joins` also its widest form next to
- * a zero-width joiner (before it, after it, on both sides), less the joiner's own width. Runs in
- * the page (`page.evaluate(drawnWidths, ...)`).
- */
+/** How wide `family` draws each character, in em; with `joins`, its widest joined form. Runs in the page. */
 async function drawnWidths({ family, chars, joins }: { family: string; chars: string[]; joins: boolean[] }) {
   const ZWJ = "\u200d";
   const SIZE = 1000;

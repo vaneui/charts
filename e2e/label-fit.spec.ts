@@ -2,17 +2,7 @@ import { expect, test } from "./base";
 import { categoryCharts, findCutLabels, findOffPromise, findTooFewLabels } from "./labels";
 import { search, sections } from "./sections";
 
-// The labels under a plot thin out only where they would not fit: a plot shows as many evenly
-// spaced names as it has room for, not the fewer a narrower plot of its width tier has room for.
-// The `label-fit` fixtures hold names that fit a 600px card whole, each of them: full weekday
-// names, years in tabular digits on bars and on a heatmap, month names in lower case and in
-// capitals on lines, weekdays in capitals, in Japanese and abbreviated. On a 600px card 0.4.1 drew
-// every weekday and every year; a plan made for the narrowest plot of the tier (480px) and a width
-// per letter padded beyond the font showed every other one. Each card width here is checked in
-// each font the labels' room is promised for (see e2e/whole-labels.spec.ts): the labels fitted on
-// the server, from their letters alone, must leave room for the widest of them, so a denser step
-// that fits even with every name 5% wider than in that font is one the chart should show. The
-// names are measured whole in the browser, in the labels' own size and digits.
+// A plot shows as many evenly spaced names as it has room for, in every font the room is promised for.
 
 const CARDS = [280, 600, 800, 1100];
 const FONTS = [
@@ -50,13 +40,7 @@ for (const font of FONTS) {
   });
 }
 
-// Past 40 categories the markup cannot name each one, so the axis names every k-th category for the
-// smallest k whose set names at most 40, and a plot shows the set with the most labels it holds
-// among that set and its every 2k-th, 3k-th and so on (each with and without its last member). The
-// `label-many` fixtures hold 41, 81, 120 and 200 days on bars and lines and 90 heatmap columns. A
-// step rounded up past the smallest, with no set taken without its last label, named at most 21 of
-// 41 days and 34 of 200 at any width. Checked in each font the labels' room is promised for, the
-// names measured whole in every one of them.
+// Past 40 categories the axis names every k-th, for the smallest k that names at most 40 of them.
 const MANY = ["many-41", "many-81", "many-90-heatmap", "many-120", "many-200"];
 for (const font of FONTS) {
   test.describe(`more than 40 labels in ${font.name}`, () => {

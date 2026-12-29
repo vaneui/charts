@@ -1,16 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/**
- * Projects over the same fixtures:
- * - prebuilt: @vaneui/ui's prebuilt stylesheet (`@vaneui/ui/css`), every spec, screenshots included
- * - tailwind: a consumer's own Tailwind build of @vaneui/ui, which proves the charts need no
- *   `@source` line; the rendering specs only (render, charts, light-dark)
- * - lowered: that Tailwind build and the published charts stylesheet compiled the way an app's
- *   bundler compiles them for browsers without light-dark() (Next.js's default targets,
- *   e2e/lowering.ts); the colour checks of every place a page can put a chart (light-dark)
- * - webkit, firefox: with E2E_ALL_BROWSERS set (CI), every spec but the screenshots, which are
- *   taken in Chromium only, and the compiled page's colour checks (lowered-webkit, lowered-firefox)
- */
+/** `tailwind` proves the charts need no @source line; `lowered` is compiled for browsers without light-dark(). */
 const allBrowsers = !!process.env.E2E_ALL_BROWSERS;
 
 export default defineConfig<{ harnessPage: string }>({

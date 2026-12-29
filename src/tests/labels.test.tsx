@@ -30,13 +30,7 @@ import {
   widthsOf,
 } from "./xAxis";
 
-// Category labels are fitted to the plot without measuring it: the server works out which labels
-// a plot of each width has room for, and the stylesheet shows them from the plot's own width. These
-// tests read the labels, their points and their room from the markup and lay them out as the
-// stylesheet does (src/tests/xAxis.ts) at every width from a phone's narrowest plot to past the
-// widest one the labels are planned for, and at both sides of each width where the labels change:
-// nothing a reader sees may overlap, leave the plot, be cut to less than its name, or sit over
-// another category.
+// The labels are read from the markup and laid out as the stylesheet does (xAxis.ts), at every width.
 
 const month = Array.from({ length: 30 }, (_, i) => ({ day: `Dec ${i + 1}`, orders: 40 + ((i * 17) % 23), returns: 5 + ((i * 7) % 9) }));
 const many = Array.from({ length: 200 }, (_, i) => ({ point: `Day ${i + 1}`, load: 50 + (i % 7) }));
@@ -57,11 +51,7 @@ const axisOf = (chart: ReactElement) => readAxis(render(chart).container);
 /** The text of the labels shown on a plot `width` px wide. */
 const textsAt = (axis: Axis, width: number) => shownAt(axis, width).map((p) => p.slot.text);
 
-/**
- * The ticks of a time axis over `times`, as LineChart lays them out at `size` in `timeZone`: along
- * the span of the times, and a lone time in the middle of the plot, where the chart draws its one
- * point.
- */
+/** A lone time sits in the middle of the plot, where the chart draws its one point. */
 function ticksOf(times: readonly number[], size: keyof typeof GEOMETRY = "md", timeZone = "UTC"): Tick[] {
   const t0 = times[0];
   const span = times[times.length - 1] - t0;
@@ -83,12 +73,7 @@ const charts: [string, ReactElement, string[] | null, Kind][] = [
   ["four quarters", <BarChart data={quarters} x="quarter" />, quarters.map((r) => r.quarter), "slots"],
 ];
 
-/**
- * Widths at which the axis shows fewer than half the labels, evenly spaced from the first, that
- * fit the plot (see `mostThatFit`), counted up to the 40 the markup holds. Each width shows one
- * set of labels; a plot that names one category where ten fit leaves the reader nothing to read
- * the chart by.
- */
+/** Fewer than half of the labels that fit (see `mostThatFit`): one name where ten fit tells the reader nothing. */
 function tooFew(axis: Axis, names: readonly string[], kind: Kind): string[] {
   const points = names.map((_, i) => ownPlace(kind, i, names.length).at);
   const px = axis.slots[0]?.px ?? 12;
@@ -167,9 +152,7 @@ describe("category labels fit the plot at every width", () => {
   });
 
   it("the first day of a month of bars starts at the plot's start, and only the first and the last day reach the plot's ends", () => {
-    // The ends of the axis belong to the first and the last category. A label that names another
-    // day and ends at the plot's end sits under the bars of the days after it (Dec 28 under Dec 29
-    // and Dec 30), at every width. Each label here is as wide as its name.
+    // A label that ends at the plot's end but names an earlier day would sit under the bars of the days after it.
     const axis = axisOf(<BarChart data={month} x="day" />);
     const first = shownAt(axis, 600)[0];
     expect(first.slot.text).toBe("Dec 1");
@@ -205,13 +188,7 @@ describe("category labels fit the plot at every width", () => {
   });
 });
 
-// A category label names the category under it. On a bar chart, a combo chart or a heatmap the
-// category is a whole slot (its bars, its column of cells): the label's middle lies inside that
-// slot. On a line or an area chart it is a point: the label's middle lies nearer its own point
-// than any other, so the point under the label's middle is its own. Only the first and the last
-// category own an end of the axis, and their labels may start or end there. These tests read each
-// label's point and room from the markup at every width and check where its middle can fall, for
-// text of any width up to the widest the label may show.
+// On bars and heatmaps a label's middle stays in its own slot; on lines and areas, nearest its own point.
 
 /** Every shown label, at every width, whose middle can fall outside its own category's place. */
 const offCategory = (axis: Axis, names: readonly string[], kind: Kind) => [...axis.problems, ...widthsOf(axis).flatMap((w) => offCategoryAt(axis, names, kind, w))];
@@ -278,36 +255,15 @@ describe("every category label shown sits over its own category", () => {
   });
 });
 
-// Past 40 categories the markup cannot name every category (it holds at most 40 labels), so every
-// set of labels the axis shows comes from one densest set: every k-th category from the first, for
-// the smallest k whose set names at most 40, with its last member or without it, whichever names
-// more and still fits 40. A plot wide enough shows all of that set; a narrower one shows the set
-// with the most labels its width holds among the densest set's sub-sets of every 2k-th, 3k-th and
-// so on from the first, each with and without its last member (`promisedSets` in xAxis.ts). Before,
-// the step was rounded up past the smallest one and no set without its last label was taken: a
-// plot of any width named at most 21 of 41 categories, 27 of 80 or 81, 30 of 119 or 120 and 34 of
-// 200. Each name is taken as wide as the widest of Inter, DejaVu Sans and Liberation Sans draw it
-// (`textEm`, which src/tests/label-width.test.ts holds to those fonts); e2e/label-fit.spec.ts
-// checks the same promise with the names measured in each of those fonts in a browser.
+// Past 40 categories the markup cannot name each one, so the sets come from one densest set (`promisedSets`).
 
-/** The widest plot the labels are planned for, in px (`MAX_PLOT` in src/cartesian.tsx): a wider one shows the labels of this width. */
+/** In px (`MAX_PLOT` in src/cartesian.tsx). A wider plot shows the labels of this width. */
 const PLANNED = 2400;
-/**
- * How much wider than the narrowest plot that holds a set the plot may have to be before the set
- * shows, in px. The markup writes each label's room in thousandths of a percent of the axis,
- * rounded down, and the widths of the plans in hundredths of a px, rounded up. Where a set first
- * fits, a label `w` px wide has room for `w` and the 4px gap, `(w + 4) * 100 / width` percent of
- * the axis, so the 0.001% it may lose takes a plot `width * width / (100000 * (w + 4))` px wider to
- * make up: twice that for the narrowest name, and 0.05px for the rest.
- */
+/** Rooms are rounded down to 0.001% of the axis, so a set may show this many px later than it fits. */
 const late = (width: number, narrowest: number) => (2 * width * width) / (100000 * (narrowest + 4)) + 0.05;
 const ordinal = (k: number) => (k === 1 ? "every category" : `every ${k}${k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`);
 
-/**
- * What an axis of more than 40 categories shows that the promise does not: a label in the markup
- * outside the densest set, a width at which the labels shown are none of the promised sets, and a
- * width at which a promised set with more labels than those shown fits the plot whole.
- */
+/** A label outside the densest set, a set that was not promised, or a denser promised set that would have fitted. */
 function offPromise(axis: ReturnType<typeof readAxis>, names: readonly string[], kind: Kind): string[] {
   const { densest, step, sets, alsoAllowed } = promisedSets(names.length);
   const px = axis.slots[0]?.px ?? 12;
@@ -412,11 +368,7 @@ describe("the labels of a plot of each width", () => {
 });
 
 describe("time axis labels stay at their own time", () => {
-  // A time axis names round times, not categories: each label is centred on its time, or the
-  // first and the last start or end at the plot's ends with their time inside them, at every width.
-  // An axis can repeat a text ("12:00 PM" on each of three days, "Jul" in each of two years), so the
-  // text alone does not say which tick a label names: its own tick is one with its text at its
-  // place, and no two labels shown at one width name the same tick.
+  // An axis can repeat a text ("12:00 PM" on three days), so a tick is known by its text and its place.
   it.each([
     ["72 hours", Array.from({ length: 72 }, (_, i) => Date.UTC(2026, 11, 1, i))],
     ["28 days", Array.from({ length: 28 }, (_, i) => Date.UTC(2026, 2, 2 + i))],
@@ -441,14 +393,7 @@ describe("time axis labels stay at their own time", () => {
   });
 });
 
-// A chart that names one thing: a report filtered to one month, one region or one plan, a chart of
-// one date, or a time axis whose span holds one round time (six and a half minutes of data every 30
-// seconds, ten days on an xs chart). Its axis writes one label, and the plot is all that label's:
-// it names its category or its time once, under its one bar or point (centred on it where it fits),
-// inside the plot at every width. A name that fits the plot is shown whole, and one longer than the
-// plot ends in an ellipsis that keeps its first letters. Where the chart draws a dot (lines, areas,
-// a combo chart's line) the label is held to that dot, read from the markup; a bar's or a cell's
-// category is its slot, here the whole plot.
+// A chart of one category, one date or one round time: its only label has the whole plot.
 
 /** The first few problems and how many there are, so a failure reads in a screen, not a thousand lines. */
 const few = (problems: readonly string[]) => (problems.length > 6 ? [...problems.slice(0, 6), `and ${problems.length - 6} more`] : [...problems]);
@@ -483,9 +428,7 @@ function loneMark(container: HTMLElement, kind: Kind): number {
   return dots.length ? dots[0] : ownPlace(kind, 0, 1).at;
 }
 
-// One date, on each chart that takes dates: lines and areas name it on a time axis, bars and combo
-// charts as their one category. Midnight names the day, 2:30 PM the time, and a string date with
-// `timeAxis` is read as a date too.
+// Midnight names the day and 2:30 PM the time. With `timeAxis` a string date is read as a date too.
 const oneDate = Date.UTC(2026, 10, 1);
 const oneAfternoon = Date.UTC(2026, 10, 1, 14, 30);
 const loneDateKinds: [string, (t: number, size: { lg?: boolean; xs?: boolean }) => ReactElement][] = [
@@ -504,12 +447,7 @@ const loneDates = loneDateKinds.flatMap(([kind, make]) =>
   ),
 );
 
-// A time axis whose span holds one round time names that time alone, wherever it falls along the
-// axis: of data every 30 seconds from 12:05:30 to 12:12 AM, 12:10 AM at 69% of the plot; from
-// 12:02:30 AM, 12:05 AM at 38%; over five minutes from 12:05:30 AM on an xs chart, 12:10 AM at 90%;
-// of ten days from November 3 on an xs chart, Nov 9 at 67%. Its label sits over its time, the point
-// the chart draws for that time: centred on it where it fits, and moved to an end of the plot over
-// it where it does not.
+// The span holds one round time, which can fall anywhere along the axis; its label sits over it.
 const every30s = (from: number, count = 14) => Array.from({ length: count }, (_, i) => Date.UTC(2026, 0, 1, 0, 0, from + i * 30));
 const tenDays = Array.from({ length: 10 }, (_, i) => Date.UTC(2026, 10, 3 + i));
 const loneTicks = (
@@ -566,8 +504,7 @@ describe("a chart that names one thing", () => {
   });
 
   it("the plan name of the e2e fixtures is wider than a phone's plot and narrower than a 600px card's, whole where it fits and cut to the plot where it does not", () => {
-    // `lone-bar-long` and `lone-line-long` in e2e/fixtures/fixtures.tsx: on a 320px or 375px phone
-    // the plot is 207 to 262px wide, and on a 600px card 519px
+    // `lone-bar-long` and `lone-line-long` in the e2e fixtures: 207 to 262px on a phone, 519px on a 600px card.
     const name = loneNames[3][1];
     const axis = axisOf(<BarChart data={[{ c: name, v: 12 }]} x="c" />);
     const own = widthOf(name, 12);
@@ -577,19 +514,7 @@ describe("a chart that names one thing", () => {
   });
 });
 
-// A time axis whose span starts just after a round time can put its first time past the middle of
-// the plot, where months are not all as long or a clock goes back: daily data from January 2 to
-// March 1 names Feb 1 at 52% of the plot and Mar 1 at its end, and data from 1:30:30 AM to 2:30 AM on
-// the night New York's clocks go back names 2:00 AM at 75% (an hour and a half after the start, as
-// the clock runs 1:30 AM twice, and half an hour before 2:30 AM at the end). A plot too narrow for
-// both labels shows the first alone: under the xs chart of those months a plot narrower than about
-// 79px, under the night's charts one narrower than about 313px (362px at lg), as wide as a phone's
-// plot. The first label then stays inside the plot, over its own point: centred on it, since the
-// plot's end belongs to the last label, and whole wherever the plot holds it so. A first label alone
-// could be as wide as the plot, centred on its point, so its box ran past the plot's end by as much
-// as its point lies past the middle (Feb 1's by 2% of every plot it showed alone on, 2:00 AM's by a
-// quarter of the plot, which made a phone's page scroll sideways), and text wider than twice its
-// point's distance to the end ran past the end.
+// The first of two times can lie past the middle; alone, its label once ran past the plot's end.
 const winter = Array.from({ length: 59 }, (_, i) => Date.UTC(2026, 0, 2 + i));
 const lastBeforeMiddle = Array.from({ length: 61 * 24 }, (_, i) => Date.UTC(2026, 8, 1, i));
 const nightClocksGoBack = [Date.UTC(2026, 10, 1, 5, 30, 30), ...Array.from({ length: 24 }, (_, i) => Date.UTC(2026, 10, 1, 5, 35 + i * 5))];
@@ -628,8 +553,7 @@ describe("a time axis whose first time is past the middle of the plot", () => {
     const alone = Math.min(...read.thresholds.values());
     const narrow = widthsOf(read, 8, alone).filter((w) => w <= alone);
     expect(narrow.length).toBeGreaterThan(20);
-    // from the narrowest plot that holds the first label whole, centred on its point, every label
-    // shown keeps its name whole, inside the plot and clear of the others
+    // From the narrowest plot that holds the first label whole, centred on its point.
     const holds = widthOf(name, read.slots[0].px) / (2 * (1 - at / 100));
     expect(holds).toBeLessThan(alone);
     expect({
@@ -645,10 +569,7 @@ describe("a time axis whose first time is past the middle of the plot", () => {
     });
   });
 
-  // The other end of the same mistake: the last of several times before the middle of the plot, as
-  // hourly data from September 1 to the last hour of October 31 puts Oct 1 at 49%. The label is
-  // marked by the plot's end, as the last, and never shown alone, so its room stays the room beside
-  // the first label: it stays inside the plot, over its own point.
+  // The other end of the same mistake: the last time lies before the middle of the plot.
   it.each(
     (
       [
@@ -676,8 +597,7 @@ describe("a time axis whose first time is past the middle of the plot", () => {
   });
 
   it("the night's axis of the e2e fixture names 2:00 AM alone, at 75% of the plot, on a phone's plot and 2:30 AM beside it on a 600px card's", () => {
-    // `lone-first` in e2e/fixtures/fixtures.tsx: on a 320px or 375px phone the plot is 207 to 262px
-    // wide, on a 300px card 219px, and on a 600px card 519px
+    // `lone-first` in the e2e fixtures: 207 to 262px on a phone, 219px on a 300px card, 519px on a 600px card.
     const read = readAxis(render(<LineChart data={nightClocksGoBack.map((t, i) => ({ t: new Date(t), v: 300 + ((i * 53) % 170) }))} x="t" timeZone="America/New_York" />).container);
     expect(read.slots[0].pos).toBeCloseTo(74.9, 1);
     for (const w of [207, 219, 262]) expect(textsAt(read, w)).toEqual(["2:00 AM"]);
@@ -685,9 +605,7 @@ describe("a time axis whose first time is past the middle of the plot", () => {
   });
 });
 
-// The checks above lay the labels out by the stylesheet's own rules (`labelRules` in xAxis.ts), read
-// from src/charts.css, so a change to those rules reaches them; a rule they cannot read fails them,
-// rather than leaving them to lay the labels out by rules the stylesheet no longer has.
+// The checks above read the stylesheet's own rules, and fail on a rule they cannot read.
 describe("the layout the label checks read from the stylesheet", () => {
   it("reads a rule for every data-edge the charts write", () => {
     const { edges } = labelRules();
@@ -742,19 +660,7 @@ describe("the layout the label checks read from the stylesheet", () => {
 });
 
 describe("short names in the scripts the width tables leave out", () => {
-  // The checks above read how wide a name is from `textEm`, the estimate the room is planned from,
-  // so they cannot see a letter it counts narrower than a font draws it: a letter outside its tables
-  // was counted at an em, and DejaVu Sans draws the Arabic س at 1.22em on its own and 1.28em as the
-  // last letter of a word, the Pashto ښ at 1.22em, the Georgian ლ at 1.06em, and both bundled fonts
-  // draw Greek Extended capitals with breathing marks (Ὅ, Ἥ) wider than an em. These read the width
-  // of each name from the font files bundled with the e2e fixtures instead, each letter at the
-  // widest the fonts draw it, in any of the forms a joining letter takes in a word (the glyphs of its
-  // presentation forms), and check the room each label shown has at every width the axis is read at
-  // above. A letter none of the bundled fonts draws (the Pashto ۍ, the Urdu ہ, Thai) is drawn in a
-  // font of the machine's, which the promise says nothing about, so it is checked at the room the
-  // README promises it instead: an em, and 1.25em for a symbol or an emoji. e2e/whole-labels.spec.ts
-  // draws the first twelve sets here (e2e/script-names.ts, in the label-scripts fixtures) in a
-  // browser, at a few widths, in the bundled fonts, so those hold only letters a bundled font draws.
+  // Widths read from the font files, not from `textEm`, which cannot show a letter it counts too narrow.
   const fonts = ["DejaVuSans.ttf", "LiberationSans-Regular.ttf"].map((file) => loadFont(join(__dirname, "../../e2e/fixtures/fonts", file)));
   /** The widest each font draws a letter, in em, in any of its forms. */
   const widest = new Map<number, number>();
@@ -765,18 +671,15 @@ describe("short names in the scripts the width tables leave out", () => {
       widest.set(letter, Math.max(widest.get(letter) ?? 0, font.em(cp)));
     }
   }
-  /**
-   * The letters Inter has, in the files the fixtures load (@fontsource-variable/inter): the third
-   * bundled font, whose widths are read in a browser (e2e/letter-widths.spec.ts), not here.
-   */
+  /** The third bundled font: its widths are read in a browser (e2e/letter-widths.spec.ts), not here. */
   const inter = stylesheetCodePoints(pathToFileURL(join(__dirname, "../../node_modules/@fontsource-variable/inter/index.css")));
   /** What draws nothing of its own: combining marks and format characters. */
   const DRAWS_NOTHING = /^[\p{Mn}\p{Me}\p{Cf}]$/u;
   /** The letters of a name that none of the bundled fonts draws. */
   const notDrawn = (name: string) => Array.from(name).filter((c) => !DRAWS_NOTHING.test(c) && !widest.has(c.codePointAt(0)!) && !inter.has(c.codePointAt(0)!));
-  /** The room the README promises a character none of the bundled fonts draws: an em, and 1.25em for a symbol or an emoji. */
+  /** The room the README promises a character none of the bundled fonts draws. */
   const promisedEm = (cp: number) => ((cp >= 0x2190 && cp <= 0x2bff) || (cp >= 0x1f000 && cp <= 0x1faff) ? 1.25 : 1);
-  /** How wide the fonts draw a name, in em: each letter at its widest, and a letter none of them draws at the room it is promised. */
+  /** How wide the fonts draw a name, in em, each letter at its widest. */
   const drawnEm = (name: string) =>
     Array.from(name).reduce((sum, c) => {
       if (DRAWS_NOTHING.test(c)) return sum;
@@ -804,12 +707,7 @@ describe("short names in the scripts the width tables leave out", () => {
     ["Armenian short month names", scriptNames.armenianMonths, "line"],
     ["polytonic Greek names", scriptNames.polytonicNames, "bars"],
   ];
-  /**
-   * Names with letters none of the bundled fonts draws, which the e2e fixtures leave out: what
-   * `Intl.DateTimeFormat` gives for the short weekdays in Pashto (each but جمعه ends in ۍ, which
-   * DejaVu Sans leaves out beside ی and ې) and Urdu (ہ, also left out), and the narrow weekdays in
-   * Thai, which none of the three has.
-   */
+  /** Names with letters none of the bundled fonts draws, which the e2e fixtures leave out. */
   const notDrawnSets: [set: string, names: readonly string[], chart: "bars" | "line"][] = [
     ["Pashto short weekday names", ["يونۍ", "دونۍ", "درېنۍ", "څلرنۍ", "پينځنۍ", "جمعه", "اونۍ"], "bars"],
     ["Urdu short weekday names", ["اتوار", "پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ"], "line"],

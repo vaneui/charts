@@ -16,7 +16,7 @@ export type SparklineProps = ChartBaseProps &
     bars?: boolean;
     /** Height in px; by default it follows the size (20 to 52px) */
     height?: number;
-    /** Bars: the index of the bar in full colour, by default the last; the others take a muted step of it, still 3:1 on the card */
+    /** The index of the bar in full colour, by default the last; the others are muted. */
     highlight?: number;
     className?: string;
     style?: CSSProperties;
@@ -27,14 +27,7 @@ export type SparklineComponent = ((props: SparklineProps & RefAttributes<HTMLSpa
 /** Room at the top and bottom, in percent, for the line's stroke and its end dot. */
 const PAD = 8;
 
-/**
- * A word-sized trend with no axes: a line, an area or bars, for a stat card or a table row.
- *
- * ```tsx
- * <Sparkline data={[58, 61, 60, 63, 66]} area success />
- * <Sparkline data={signups} bars sm />
- * ```
- */
+/** A word-sized trend with no axes, for a stat card or a table row. `<Sparkline data={[58, 61, 60]} area />` */
 export const Sparkline = forwardRef<HTMLSpanElement, SparklineProps>(function Sparkline(p, ref) {
   const size = pick(p, SIZES, "md");
   const base = pick(p, APPEARANCES, "accent");

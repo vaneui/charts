@@ -10,14 +10,7 @@ export type LineChartComponent = (<T extends object>(props: LineChartProps<T> & 
   displayName?: string;
 };
 
-/**
- * Lines over time: trends and comparisons of a few series.
- *
- * ```tsx
- * <LineChart data={revenue} x="month" />
- * <LineChart data={revenue} x="month" series={["thisYear", { key: "lastYear", dashed: true }]} curveLinear dots />
- * ```
- */
+/** Lines over time: trends and comparisons of a few series. `<LineChart data={revenue} x="month" />` */
 export const LineChart = forwardRef<HTMLElement, LineChartProps>(function LineChart(props, ref) {
   return useLineArea(props, ref, false);
 }) as unknown as LineChartComponent;

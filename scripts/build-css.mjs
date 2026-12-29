@@ -1,6 +1,4 @@
-// Writes dist/charts.css: src/charts.css, minified. esbuild keeps light-dark(), color-mix() and
-// the container queries as written (no target lowering), so the file works in the same browsers
-// as the @vaneui/ui stylesheets.
+// No target lowering: light-dark() and the container queries stay as written, as in @vaneui/ui's stylesheets.
 import fs from "node:fs";
 import path from "node:path";
 import { transform } from "esbuild";

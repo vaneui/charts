@@ -28,7 +28,7 @@ export type SegmentedBarProps = ChartBaseProps &
     noTooltip?: boolean;
     /** Steps of the chart's appearance instead of palette colours, strongest first, each at 3:1 or more on the card */
     monochrome?: boolean;
-    /** Called with the part under the pointer on a click or tap, or the active part on Enter (not with `noTooltip`, which makes the chart a static picture) */
+    /** Called with the part on a click, a tap or Enter. Not with `noTooltip`, which makes the chart a static picture. */
     onValueClick?: (value: ChartValue<SegmentedBarPart>) => void;
     /** The content of the hover card (shown with `noLegend`), in place of the part's name and value */
     renderTooltip?: ChartRenderTooltip<SegmentedBarPart>;
@@ -38,14 +38,7 @@ export type SegmentedBarProps = ChartBaseProps &
 
 export type SegmentedBarComponent = ((props: SegmentedBarProps & RefAttributes<HTMLElement>) => ReactElement | null) & { displayName?: string };
 
-/**
- * One total split into parts along a single bar, each part as long as its share, with a list of
- * the parts under it: plans in recurring revenue, a budget by team, storage by file type.
- *
- * ```tsx
- * <SegmentedBar data={[{ label: "Starter", value: 18400 }, { label: "Pro", value: 52100 }]} />
- * ```
- */
+/** One total split into parts along a single bar, with a list of the parts under it. */
 export const SegmentedBar = forwardRef<HTMLElement, SegmentedBarProps>(function SegmentedBar(p, ref) {
   const size = pick(p, SIZES, "md");
   const base = pick(p, APPEARANCES, "accent");

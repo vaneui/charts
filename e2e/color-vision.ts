@@ -1,12 +1,4 @@
-// Color math for checks that ask whether two chart colours can be told apart by a reader with a
-// colour vision deficiency.
-//
-// The deficiency is simulated with the matrices of Machado, Oliveira and Fernandes (2009), "A
-// Physiologically-based Model for Simulation of Color Vision Deficiency", at severity 1.0
-// (dichromacy: protanopia, deuteranopia and tritanopia), applied to linear sRGB and clipped to 0..1.
-// The distance between the two simulated colours is the Euclidean distance in OKLab, times 100: under
-// 5 two marks read as one colour, 10 reads as a different colour. Inputs are sRGB bytes [r, g, b] as
-// a canvas gives them.
+// Machado et al. (2009) matrices at severity 1, distance in OKLab times 100: under 5 reads as one colour.
 
 export type Rgb = number[];
 export type Vision = "typical" | "protanopia" | "deuteranopia" | "tritanopia";

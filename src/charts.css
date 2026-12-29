@@ -1,18 +1,9 @@
-/*
- * @vaneui/charts: the chart tokens and the layout of the charts. Import it after the @vaneui/ui
- * stylesheet. Every colour comes from a @vaneui/ui token or a --chart-* token below, so dark mode
- * (data-theme="dark"), seed colours and high contrast reach the charts with no chart code.
- */
+/* @vaneui/charts: import it after the @vaneui/ui stylesheet. Every colour comes from a token. */
 
 .vane-chart,
 .vane-chart-spark,
 .vane-chart-gauge {
-  /* The series palette: 8 hues in a fixed order, each at 3:1 or more on the card in light and dark,
-     and the first four and every two neighbours apart with typical vision, protanopia,
-     deuteranopia and tritanopia in both (the colour tests in e2e/render.spec.ts). Slot 1 follows
-     the accent seed, so a re-seeded app keeps its brand colour first. The slots read the
-     --vane-chart-c* values, which a filled surface mixes (below). These are the light steps, as
-     plain colours; the dark steps are in the next rule, with the light ones again. */
+  /* Series palette, light steps: 3:1 on the card. The order keeps neighbours apart for colour-blind readers. */
   --vane-chart-c1: var(--vane-chart-seed-accent, #155dfc);
   --vane-chart-c2: #f54900;
   --vane-chart-c3: #009689;
@@ -21,8 +12,7 @@
   --vane-chart-c6: #00a63e;
   --vane-chart-c7: #7f22fe;
   --vane-chart-c8: #e7000b;
-  /* Status marks follow the seed colours; one step lighter in dark, so a line clears 3:1 on the card
-     in each scheme. */
+  /* Status marks follow the seed colours, one step lighter in dark, for 3:1 on the card. */
   --vane-chart-success: var(--vane-chart-seed-success, oklch(59.6% 0.145 163.225));
   --vane-chart-danger: var(--vane-chart-seed-danger, oklch(57.7% 0.245 27.325));
   --vane-chart-warning: var(--vane-chart-seed-warning, oklch(66.6% 0.179 58.318));
@@ -45,8 +35,7 @@
   --chart-danger: var(--vane-chart-danger);
   --chart-warning: var(--vane-chart-warning);
   --chart-info: var(--vane-chart-info);
-  /* The text colours of the surface, for outlines, reference lines, neutral marks and the
-     primary, secondary and tertiary appearances, and the focus ring. */
+  /* The surface's text colours, for outlines, reference lines, neutral marks and the focus ring. */
   --vane-chart-ink: var(--color-text-primary);
   --vane-chart-ink-2: var(--color-text-secondary);
   --vane-chart-ink-3: var(--color-text-tertiary);
@@ -54,27 +43,18 @@
   --chart-grid: var(--color-border-primary);
   --chart-baseline: color-mix(in oklab, var(--vane-chart-ink-3) 55%, transparent);
   --chart-surface: var(--color-bg-raised, var(--color-bg-primary));
-  /* The gray that dimmed bars and monochrome steps mix with: 3:1 on the card in light and dark,
-     so a mark that carries data never fades below it. */
+  /* The gray that dimmed bars mix with: 3:1 on the card, so a mark never fades below it. */
   --vane-chart-muted: oklch(66% 0 0);
   --chart-muted: var(--vane-chart-muted);
   --vane-chart-list-radius: calc(6px * var(--br-scale, 1));
   /* A heatmap cell with no value */
   --vane-chart-empty: color-mix(in oklab, var(--vane-chart-ink) 5%, transparent);
-  /* Bars, cells, blocks, segments, points and keys are backgrounds, which a browser leaves out of a
-     printout unless the page asks for exact colours: without it a printed chart loses its data. */
+  /* Marks are backgrounds, which a browser leaves out of a printout without this. */
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
 
-/* The light and the dark step of each colour, as light-dark() pairs, only on a chart inside or on
-   an element that @vaneui/ui gives a color-scheme: a dark or a system data-theme, and a light one
-   below the root. Elsewhere (no data-theme, or data-theme="light" on <html>) the page is light and
-   the plain light steps above apply. A build that compiles light-dark() for browsers without it
-   (lightningcss with older targets, as Next.js does by default) turns each pair into two variables
-   that only a rule setting color-scheme sets; with no such rule above the chart the pair is no
-   colour, which is why the pairs are kept to these places. Keep the light steps equal to the
-   plain ones above. */
+/* Pairs only where a rule sets color-scheme: a build that compiles light-dark() makes them no colour elsewhere. */
 :where([data-theme="dark"], [data-theme="system"], [data-theme="light"]:not(:root)) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
 :where([data-theme="dark"], [data-theme="system"], [data-theme="light"]:not(:root)):is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
 :host([data-theme="dark"]) :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge),
@@ -95,11 +75,7 @@
   --vane-chart-muted: light-dark(oklch(66% 0 0), oklch(52% 0 0));
 }
 
-/* A seed is the app's colour as given, which may be too dark for a dark card (a navy brand) or too
-   light for a light one (a pale yellow): marks draw it at a lightness that keeps 3:1 on the card in
-   each scheme, at most 0.6 in light and at least 0.62 in dark, and leave a seed that has it as is.
-   Without a seed the expressions are invalid and the palette above applies. As above, the light
-   lightness comes first as a plain colour, and the pairs only where a rule sets color-scheme. */
+/* A seed may be too dark or too light for the card, so its lightness is held where it keeps 3:1 in each scheme. */
 @supports (color: light-dark(oklch(from red min(l, 0.6) c h), oklch(from red max(l, 0.62) c h))) {
   .vane-chart,
   .vane-chart-spark,
@@ -123,12 +99,7 @@
   }
 }
 
-/* On a filled surface (a filled Card, Section or table cell of any appearance) the marks sit on the
-   fill, not on the card the palette was made for, and slot 1 can be the fill's own colour. Every
-   slot and status colour takes a quarter of its hue over the surface's text colour, which keeps
-   3:1 on every @vaneui/ui fill in light and dark, and the grid, baseline, outlines, reference lines
-   and focus ring take the text colour. The hover card takes the fill, so its keys match the marks.
-   An outline surface inside the fill (an outline Card) draws the palette again. */
+/* On a fill each colour takes a quarter of its hue over the text colour, which keeps 3:1 on every fill. */
 @scope ([data-variant="filled"]) to (:not(.vane-chart-tooltip)[data-variant="outline"]) {
   :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge) {
     --vane-chart-ink: var(--text-color, currentColor);
@@ -172,9 +143,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Frame: value labels | plot, then the category labels under the plot. A plot runs left to right
-   on any page, like its axes, so the value labels stay at its left; the legend and the table after
-   the frame follow the page's direction. */
+/* A plot runs left to right on any page, so the value labels stay at its left. */
 .vane-chart-body {
   direction: ltr;
   display: grid;
@@ -187,8 +156,7 @@
 }
 .vane-chart-y {
   position: relative;
-  /* long row names (horizontal bars, heatmap rows) take at most 40% of the chart and end in an
-     ellipsis, so the plot keeps the rest */
+  /* Long row names take at most 40% of the chart, so the plot keeps the rest. */
   max-width: 40cqi;
 }
 /* a hidden copy of every label, one to a line, so the column is as wide as its widest label */
@@ -199,8 +167,7 @@
   overflow: hidden;
   white-space: nowrap;
 }
-/* Each label takes the direction of its own text, so a right-to-left name reads right to left in the
-   left-to-right plot. */
+/* A right-to-left name reads right to left in the left-to-right plot. */
 .vane-chart-tick,
 .vane-chart-xlabel,
 .vane-chart-ref-label,
@@ -266,17 +233,7 @@
   text-overflow: ellipsis;
   line-height: 1 !important;
 }
-/* Category labels are planned on the server for every width (see fitLabels): each plan shows an
-   evenly spaced choice of them, from the plot width in its `--vane-chart-w*` up, and each label
-   sits in a slot that is the axis wide while the densest plan that fits the plot shows it and
-   0px wide otherwise. No script measures anything. The slot adds up how the label's room changes
-   from plan to plan (`--vane-chart-d*`) over the plans that fit, which gives its room in the
-   densest of them, in percent of the axis, and 0 where that plan leaves it out. One term per plan,
-   as many as MAX_PLANS in cartesian.tsx: each plan's term is its change times 1% of the axis while
-   the plot is wider than the plan's width, and 0 otherwise. The room is written in percent, which
-   the slot reads against the axis and the label against the slot, as wide as the axis while it
-   shows: container units in hundreds of labels made every style change on the page about twice
-   as slow. */
+/* A slot is as wide as the axis while the densest plan that fits shows its label, and 0px otherwise. No script. */
 .vane-chart-xslot {
   position: absolute;
   top: 0;
@@ -301,26 +258,16 @@
     var(--vane-chart-d15, 0) * clamp(0%, (100% - var(--vane-chart-w15, 0px)) * 1000000, 1%) +
     var(--vane-chart-d16, 0) * clamp(0%, (100% - var(--vane-chart-w16, 0px)) * 1000000, 1%)
   );
-  /* a label's room in the plan that shows it holds its text and the 4px gap, 0.3% of the widest
-     plot planned for (2400px) at least: the 0.1% keeps the rounding of the sum above, which the
-     browser works out in single precision, from showing a label that plan leaves out */
+  /* The 0.1% keeps single-precision rounding from showing a label that the plan leaves out. */
   width: clamp(0px, (var(--vane-chart-room) - 0.1%) * 1000000, 100%);
 }
-/* Inside its slot the label is centred on its point and as wide as its room less the gap, and
-   keeps 1px from the ends of the axis, which belong to the first and the last category. */
+/* Centred on its point, as wide as its room less the gap, 1px clear of the ends of the axis. */
 .vane-chart-xslot > .vane-chart-xlabel {
   left: calc(var(--vane-chart-pos) * 1%);
   max-width: max(0px, min(var(--vane-chart-room) - 4px, var(--vane-chart-pos) * 2% - 2px, (100 - var(--vane-chart-pos)) * 2% - 2px));
   transform: translateX(-50%);
 }
-/* The first and the last label of the axis move off their point as far as the plot's edge when
-   they need the room (only the first and the last category own the ends of the axis; an only
-   label is marked by the end nearer its point). The label's box reaches from its point's mirror
-   image past that edge to its room (`--vane-chart-cap`), at most, and centres its text: text that
-   fits the space up to the edge is centred on the point, wider text starts (or ends) at the edge,
-   and text wider than the room is cut there. The first label shown alone, under a plot too narrow
-   for the others, has room past both ends: with its point past the middle (a time axis's first
-   date) its box is at most twice its distance to the far end, so it stays centred inside the plot. */
+/* The first and last labels move off their point to the plot's edge when they need the room. */
 .vane-chart-xslot > .vane-chart-xlabel[data-edge] {
   transform: none;
   text-align: center;
@@ -343,10 +290,7 @@
     display: none;
   }
 }
-/* Value labels (a scatter chart's, horizontal bars') sit straight on the axis, centred on their
-   value, or starting or ending at an end of the axis. A scatter chart's are fewer than category
-   labels, and wide: every 2nd is hidden under a plot narrower than 360px and all but every 4th
-   below 220px. */
+/* Below 360px every 2nd label of a scatter chart is hidden, and below 220px all but every 4th. */
 .vane-chart-x > .vane-chart-xlabel {
   left: var(--vane-chart-at);
   transform: translateX(-50%);
@@ -427,9 +371,7 @@
   border-top: 0;
   border-left: 1.5px dashed var(--vane-chart-ink-2);
 }
-/* The label sits over the marks, so it has no box that would hide them: a halo in the surface
-   colour keeps the text readable where a line or a bar runs under it, and the marks show between
-   the letters. */
+/* A halo and no box, which would hide the marks under it. */
 .vane-chart-ref-label {
   position: absolute;
   right: 0;
@@ -455,9 +397,7 @@
   top: -2px;
 }
 
-/* Shaded ranges: a band between two values or two x values, behind the marks. The label stays
-   inside its band: it wraps to the band's width, and in a band narrower than a short line of text
-   it runs up the band instead, ending in an ellipsis if the band is not tall enough. */
+/* Shaded ranges. In a band narrower than a short line of text, the label runs up the band. */
 .vane-chart-range {
   position: absolute;
   pointer-events: none;
@@ -468,8 +408,7 @@
   top: 1px;
   left: 4px;
   max-width: calc(100% - 8px);
-  /* the glyphs run past a line-height of 1: 2px either side of the line keeps their tops and tails
-     inside the clipped box */
+  /* The glyphs run past a line-height of 1, and the box clips them. */
   padding-block: 2px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -545,9 +484,7 @@
   border-radius: calc(4px * var(--br-scale, 1));
 }
 
-/* Tooltip: a VaneUI Card that opens beside the active point. The row spans the plot: its spacer
-   is the room before the card and shrinks when the card would cross the plot's far edge, so the
-   card stays inside the plot at any width. The row is laid out left to right like the plot. */
+/* The spacer before the card shrinks at the plot's far edge, so the card stays inside at any width. */
 .vane-chart-tip {
   position: absolute;
   left: 0;
@@ -583,8 +520,7 @@
 .vane-chart-tip[data-middle] > .vane-chart-tooltip {
   translate: 0 -50%;
 }
-/* A narrow chart has no room beside the point, so a card centred on it would cover it: the card
-   sits above or below the point instead. */
+/* A narrow chart has no room beside the point, so the card sits above or below it. */
 @container (max-width: 420px) {
   .vane-chart-tip[data-middle][data-below] > .vane-chart-tooltip {
     translate: 0 var(--vane-chart-tip-gap, 12px);
@@ -1053,9 +989,7 @@
     stroke: CanvasText !important;
   }
 
-  /* With one ink for every series, each series keeps a pattern of its own (data-pattern, its place
-     in the chart): a dash for lines, a hatch for bars, parts and donut segments, a shape for points.
-     The keys in the legend and the hover card draw the same. */
+  /* In forced colours every mark has the same ink, so each series keeps a dash, a hatch or a shape. */
   .vane-chart-line[data-pattern="1"] {
     stroke-dasharray: 0 4;
   }
@@ -1144,8 +1078,7 @@
   .vane-chart-segment[data-pattern] {
     stroke: var(--vane-chart-hatch, CanvasText) !important;
   }
-  /* Point shapes: a filled circle, square and diamond, the same hollow, then a hatched circle and
-     square. The ring of the surface stays around each, and the active point's ring around it. */
+  /* A filled circle, square and diamond, the same hollow, then a hatched circle and square. */
   .vane-chart-point {
     --vane-chart-ring: 0 0 0 1.5px Canvas;
     box-shadow: var(--vane-chart-inset, 0 0 0 0 transparent), var(--vane-chart-ring);

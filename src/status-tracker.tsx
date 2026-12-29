@@ -44,14 +44,7 @@ const STATUSES: readonly StatusTrackerStatus[] = ["success", "warning", "danger"
 /** A status block's colour: the status tokens, a light gray for no data. */
 export const statusColor = (status: StatusTrackerStatus) => (status === "neutral" ? tint("var(--vane-chart-ink-3)", 30) : `var(--chart-${status})`);
 
-/**
- * A row of blocks, one per period, coloured by state: uptime over 90 days, the result of each
- * build. The name counts the blocks of each state.
- *
- * ```tsx
- * <StatusTracker data={days} aria-label="API uptime, last 90 days" />
- * ```
- */
+/** A row of blocks, one per period, coloured by state. `<StatusTracker data={days} aria-label="API uptime" />` */
 export const StatusTracker = forwardRef<HTMLElement, StatusTrackerProps>(function StatusTracker(p, ref) {
   const size = pick(p, SIZES, "md");
   const shape = pick(p, SHAPES, "rounded");

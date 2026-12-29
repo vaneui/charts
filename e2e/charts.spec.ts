@@ -1,9 +1,5 @@
 import { box, chart, css, expect, test } from "./base";
 
-// The features and charts added after the first six: the time and log axes, shaded ranges, the
-// legend that toggles series, the custom tooltip, entry animation, and the combo, scatter, funnel,
-// heatmap, gauge and status tracker charts.
-
 /** The centre of each element the locator matches, on one axis. */
 async function centres(locator: ReturnType<typeof chart>, axis: "x" | "y") {
   const out: number[] = [];
@@ -14,10 +10,7 @@ async function centres(locator: ReturnType<typeof chart>, axis: "x" | "y") {
   return out;
 }
 
-/**
- * Hovers the plot over an element that takes no pointer events of its own (a scatter point): the
- * plot finds the nearest one. hover() with a position scrolls the chart into view first.
- */
+/** A scatter point takes no pointer events: the plot finds the nearest one. hover() scrolls it into view first. */
 async function hoverOver(plot: ReturnType<typeof chart>, target: ReturnType<typeof chart>) {
   await plot.scrollIntoViewIfNeeded();
   const p = await box(plot);

@@ -18,8 +18,7 @@ describe("package.json", () => {
   });
 
   it("keeps the stylesheet entry's types targets and its top-level default", () => {
-    // Tailwind resolves `@import "@vaneui/charts/css"` under the `style` condition alone, so the
-    // top-level default has to stay; the types targets let TypeScript 6 resolve the import.
+    // Tailwind resolves the import under `style` alone, so the default stays. TypeScript 6 needs the types.
     const css = pkg.exports["./css"];
     expect(css.default).toBe("./dist/charts.css");
     expect(css.import.types).toMatch(/stylesheet\.d\.mts$/);

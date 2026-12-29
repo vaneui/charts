@@ -10,8 +10,7 @@ export interface ExploreOptions {
   positions?: readonly number[];
   /** The axis the pointer moves along: `x`, or `y` for horizontal bars */
   axis?: "x" | "y";
-  /** For marks that do not sit along an axis (the ring of a donut): the point under the pointer
-   *  at `x`, `y` px in the plot box, `width` by `height`, or null when it is over none */
+  /** For marks not along an axis, as in a donut: the point at `x`, `y` px in the plot, or null when there is none. */
   locate?: (x: number, y: number, width: number, height: number) => number | null;
   /** The chart's accessible name */
   label: string;
@@ -51,11 +50,7 @@ export function nearest(positions: readonly number[], pos: number): number {
   return best;
 }
 
-/**
- * The active point of a chart. The pointer shows the nearest point; on a touch screen a tap shows
- * it and it stays until focus leaves. The plot takes focus: the arrow keys move point by point,
- * Home and End jump to the ends, Escape hides the values, and a live region reads each point.
- */
+/** The active point of a chart, by pointer, touch and keyboard, with a live region that reads it. */
 export function useExplore(options: ExploreOptions): Explore {
   const { count, positions, axis = "x", locate, label, describe, enabled, wrap = false, columns, hint, onSelect, selectHint } = options;
   const [active, setActive] = useState<number | null>(null);
@@ -102,9 +97,7 @@ export function useExplore(options: ExploreOptions): Explore {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const from = current.current ?? last.current;
     let next: number | null | undefined;
-    // In a grid, up and down move a row, left and right stop at the ends of the row, and Home and End
-    // go to the ends of the row (with Control, to the first and last cell); elsewhere every arrow
-    // moves one point.
+    // In a grid the arrows stop at the ends of a row, as Home and End do; with Control they reach the ends of the grid.
     const rowStep = columns && columns > 0 ? columns : 1;
     const grid = rowStep > 1;
     const rowStart = from - (from % rowStep);

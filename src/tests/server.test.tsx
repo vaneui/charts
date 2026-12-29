@@ -43,9 +43,7 @@ describe("server rendering", () => {
   });
 
   it("writes the same axis labels and plans on every render, whatever Math.random and the clock say", () => {
-    // The browser hydrates the server's labels and the widths at which they change: a label planned
-    // differently on the client would be a hydration mismatch, and a different plan per request a
-    // page that changes its labels on every load.
+    // A label planned differently on the client would be a hydration mismatch.
     const month = Array.from({ length: 30 }, (_, i) => ({ day: `Dec ${i + 1}`, orders: 40 + ((i * 17) % 23) }));
     const many = Array.from({ length: 200 }, (_, i) => ({ point: `Day ${i + 1}`, load: 50 + (i % 7) }));
     const hourly = Array.from({ length: 72 }, (_, i) => ({ time: new Date(Date.UTC(2026, 11, 1, i)), requests: 300 + ((i * 53) % 170) }));

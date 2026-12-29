@@ -4,10 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The README promises that a short category name is shown whole or left out, never cut. The room
-// is worked out on the server from the letters, so the promise holds for the fonts the estimate
-// covers (src/tests/label-width.test.ts, e2e/whole-labels.spec.ts) and the README names them, and
-// says what a reader sees in a font wider than those.
+// The room is worked out from the letters, so the promise holds only for the fonts the README names.
 const readme = readFileSync(join(__dirname, "../../README.md"), "utf8");
 const paragraphs = readme.split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " "));
 

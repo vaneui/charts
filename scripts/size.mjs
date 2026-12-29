@@ -1,6 +1,4 @@
-// Prints what each entry costs a page: the entry and everything it imports from this package,
-// minified and gzipped, with react and @vaneui/ui left out (an app already has them). Run after
-// `npm run build`.
+// Run after `npm run build`. react and @vaneui/ui are left out, because an app already has them.
 import fs from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";

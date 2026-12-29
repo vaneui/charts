@@ -19,8 +19,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # The browser tests in three engines run in three parts at once; each part also runs the
-    # unit tests and the build, which take a few minutes.
+    # Three parts at once: each also runs the unit tests and the build.
     strategy:
       fail-fast: false
       matrix:
@@ -50,9 +49,7 @@ jobs:
       - name: Build Package
         run: npm run build
 
-      # bundle.test.ts checks what each built entry carries (the glyph tables only where category
-      # labels are fitted). It skips itself without a current dist, so in `npm test` above, before
-      # the build, it never runs: run it again here and fail if it skipped.
+      # bundle.test.ts skips itself without a current dist, so run it after the build and fail if it skipped.
       - name: Check What Each Built Entry Carries
         run: |
           npx jest src/tests/bundle.test.ts --json --outputFile="$RUNNER_TEMP/bundle.json"
@@ -63,8 +60,6 @@ jobs:
       - name: Verify Package Contents
         run: npm pack --dry-run
 
-      # Same check the publish workflows run, so a broken exports map or type
-      # resolution fails the pull request instead of the release.
       - name: Validate Package Exports and Types
         run: npm run check:package
 
@@ -74,9 +69,6 @@ jobs:
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium webkit firefox
 
-      # Computed colours, geometry, hover, keyboard, clicks, hydration of server markup and an
-      # axe scan in Chromium, WebKit and Firefox, on the prebuilt @vaneui/ui stylesheet and on a
-      # Tailwind build of it, plus screenshots of every chart in Chromium.
       - name: Run Browser Tests
         run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
         env:
@@ -93,8 +85,7 @@ jobs:
             test-results/
           retention-days: 7
 
-  # The peer range takes React 18 too: the unit tests, the types and the Chromium browser tests
-  # (hydration included) run again on React 18.
+  # The peer range takes React 18 too.
   react-18:
     runs-on: ubuntu-latest
     timeout-minutes: 30

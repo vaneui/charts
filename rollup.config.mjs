@@ -11,8 +11,7 @@ const pkg = require("./package.json");
 const deps = [...Object.keys(pkg.dependencies || {}), ...Object.keys(pkg.peerDependencies || {})];
 const external = new RegExp(`^(${deps.map((d) => d.replace("/", "\\/")).join("|")})(/|$)`);
 
-// One entry per `exports` subpath. Every module keeps its own file (preserveModules), so a page
-// that imports one chart loads only that chart and the shared parts it uses.
+// Every module keeps its own file, so a page loads only the chart it imports.
 const input = {
   index: "src/index.ts",
   line: "src/line.tsx",
@@ -30,19 +29,10 @@ const input = {
   "segmented-bar": "src/segmented-bar.tsx",
 };
 
-/*
- * A runtime import of React itself, in the ESM or the CJS output. Hooks and forwardRef come from
- * there, so a module that has one runs only on the client. `react/jsx-runtime` does not count: JSX
- * alone also renders in a React Server Component.
- */
+/* `react/jsx-runtime` does not count: JSX alone also renders in a Server Component. */
 const RUNTIME_REACT_IMPORT = /\bfrom\s*['"]react['"]|\bimport\s*['"]react['"]|\brequire\(\s*['"]react['"]\s*\)/;
 
-/**
- * Adds "use client" to the modules that import React at runtime: the charts, which hold the hover
- * and keyboard state. A Server Component can import them and still sends the full chart markup,
- * because client components render on the server too. Rollup drops the directives written in the
- * sources (a module-level directive does not survive bundling), so this puts them back per module.
- */
+/** Rollup drops the directives written in the sources, so this puts them back per module. */
 function useClientPlugin() {
   return {
     name: "use-client",

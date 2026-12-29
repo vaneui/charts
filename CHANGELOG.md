@@ -87,6 +87,8 @@ default or the rendered markup is a minor while the version is below 1.0 and a m
   `./funnel` grew from 4.7 to 4.8KB (81 bytes) and `./scatter` by 72 bytes, which leaves it at
   6.8KB. The stylesheet (`./css`) grew from 5.0 to 5.3KB. `./donut`, `./bar-list`, `./gauge`,
   `./segmented-bar`, `./sparkline` and `./status-tracker` keep their size.
+- Every comment in the shipped code, types and stylesheet is one line of at most 120 characters, so the
+  editor describes each prop in one line.
 
 ### Fixed
 

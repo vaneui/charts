@@ -3,15 +3,7 @@ import { join } from "node:path";
 import * as cartesian from "../cartesian";
 import { loadFont } from "./fontMetrics";
 
-// The room a category label gets is worked out on the server from its letters alone, so the
-// estimate of its width must hold for every font the promise is made for: a name of 10 characters
-// or fewer is shown whole or left out, never cut. The promise holds for Inter (the estimate's own
-// table), DejaVu Sans (what `ui-sans-serif, system-ui`, the default font of @vaneui/ui, draws on
-// many Linux machines, and the widest common UI sans) and Liberation Sans (the metrics of Arial and
-// Helvetica), in the Latin, Greek and Cyrillic letters they draw. The two are bundled with the e2e
-// fixtures (e2e/fixtures/fonts), where e2e/whole-labels.spec.ts checks the drawn labels; here each
-// character is checked against its advance in the font files, with no kerning (which narrows a word).
-// The estimate is read from `textEm(text)` in src/cartesian.tsx: how wide a label is, in em.
+// A name of 10 characters or fewer is never cut, so the estimate must hold for each font the README promises.
 
 /** How wide a label is, in em, as the axis works it out. */
 function textEm(text: string): number {
@@ -39,18 +31,9 @@ const BLOCKS: [name: string, from: number, to: number][] = [
   ["Currency Symbols", 0x20a0, 0x20c0],
 ];
 
-/**
- * What a label never draws with an advance of its own: combining marks (they sit on the letter
- * before them), format characters, line and paragraph separators, and the soft hyphen (shown only
- * where a line breaks, and a label stays on one line). Read from the test's own Unicode tables,
- * only to choose what is compared.
- */
+/** Read from the test's own Unicode tables, only to choose what is compared. */
 const DRAWS_NOTHING = /^[\p{Mn}\p{Me}\p{Cf}\p{Zl}\p{Zp}]$/u;
-/**
- * What the check of every character a font has leaves out: what draws nothing of its own, the
- * controls, and the private use code points, which name another glyph in every font, so no room
- * can be promised for them.
- */
+/** These draw nothing of their own, or (private use) another glyph in every font. */
 const NOT_COMPARED = /^[\p{Mn}\p{Me}\p{Cf}\p{Zl}\p{Zp}\p{Cc}\p{Co}]$/u;
 
 const hex = (cp: number) => `U+${cp.toString(16).toUpperCase().padStart(4, "0")}`;
@@ -71,13 +54,7 @@ describe("the width of a label, worked out from its letters", () => {
     });
 
     it("leaves every character it has a glyph for at least the room it is drawn in, outside the tables too, a joining letter at its widest form", () => {
-      // A character outside the tables was counted at an em, and DejaVu Sans draws the Arabic س at
-      // 1.22em on its own and 1.28em as the last letter of a word (its final form, U+FEB2), the
-      // Georgian ლ at 1.06em, Canadian syllabics and Ogham up to 1.63em, and both fonts draw Greek
-      // Extended capitals with breathing marks wider than an em. A letter that joins is drawn in
-      // the form of its place in a word, which the font file holds as the glyph of a presentation
-      // form (U+FB50 to U+FDFF and U+FE70 to U+FEFF, the forms whose compatibility decomposition is
-      // the letter); e2e/letter-widths.spec.ts draws every form in a browser.
+      // The font file holds a joined letter's forms as presentation forms, which decompose to the letter.
       const forms = new Map<number, number[]>();
       for (const cp of metrics.codePoints()) {
         if (!((cp >= 0xfb50 && cp <= 0xfdff) || (cp >= 0xfe70 && cp <= 0xfeff))) continue;

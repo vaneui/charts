@@ -31,3 +31,5 @@ looked there. A line that does not apply is skipped with the reason.
 - **Props.** A new prop is in `CHART_PROP_KEYS` or consumed (`props.test.tsx`), has JSDoc, a README
   row and a CHANGELOG entry.
 - **Screenshots.** `visual.spec.ts` snapshots change only after someone looked at the new pictures.
+- **Comments.** One line of 120 characters at most, saying why, and only where the code cannot
+  (`npm run check:comments`). No history and no retelling of the code or the test name.

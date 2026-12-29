@@ -1,9 +1,4 @@
-/**
- * Text a chart draws that a reader cannot read on a narrow screen: a label past the start or end
- * of the chart's box, or two labels on top of each other. Runs in the page (`page.evaluate(findLabelProblems, selector)`), so it uses
- * nothing from outside its body. The hidden data table, closed tooltips and anything not shown are
- * left out.
- */
+/** A label past the chart's edge, or two on top of each other. Runs in the page, so it uses nothing from outside. */
 export function findLabelProblems(selector: string) {
   const problems: string[] = [];
   const roots = Array.from(document.querySelectorAll(`${selector} :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge)`))
@@ -28,8 +23,7 @@ export function findLabelProblems(selector: string) {
       const el = t.parentElement;
       if (!text || !el || el.closest("svg") || !shown(el)) continue;
       range.selectNodeContents(t);
-      // Text past the edge of a box that clips it (a label that ends in an ellipsis) is not shown:
-      // only the part inside every clipping box up to the chart counts.
+      // Only the part inside every clipping box is shown.
       let clipLeft = -Infinity;
       let clipRight = Infinity;
       for (let n: Element | null = el; n && n !== root.parentElement; n = n.parentElement) {
@@ -44,8 +38,7 @@ export function findLabelProblems(selector: string) {
         const rect = new DOMRect(left, full.top, right - left, full.height);
         if (rect.width < 1) continue;
         labels.push({ node: t, text, rect });
-        // across only: the value labels on the top and bottom grid lines are centred on them and
-        // reach into the card's padding, above and below the chart's own box
+        // Across only: the labels on the top and bottom grid lines reach into the card's padding.
         const by = Math.max(rect.right - box.right, box.left - rect.left);
         if (by > 1) problems.push(`${name}: "${text}" runs ${Math.round(by)}px out of the chart`);
       }
@@ -64,15 +57,10 @@ export function findLabelProblems(selector: string) {
   return problems;
 }
 
-/**
- * Axis labels that end in an ellipsis with too little left to read: a label cut short must keep at
- * least its first three letters, or be left out by the chart. Runs in the page like
- * `findLabelProblems`.
- */
+/** A cut label keeps at least its first three letters, or is left out. Runs in the page. */
 export function findStubs(selector: string) {
   const stubs: string[] = [];
-  // Every label is read first, then every probe is put in and measured at once: one layout of the
-  // page for all of them, where a probe put in and taken out per label laid the page out each time.
+  // All probes go in at once, so the page is laid out once and not once per label.
   const cut: { el: HTMLElement; text: string; width: number; probe: HTMLSpanElement }[] = [];
   for (const el of Array.from(document.querySelectorAll<HTMLElement>(`${selector} :is(.vane-chart-xlabel, .vane-chart-tick)`))) {
     const s = getComputedStyle(el);
@@ -100,16 +88,12 @@ export function findStubs(selector: string) {
 /** A chart whose x axis names categories: its id, how it draws a category, and the categories in order. */
 export interface CategoryChart {
   id: string;
-  /** `slots`: bars, whose category is the band the keyboard highlights; `cells`: a heatmap's columns; `points`: a line's or an area's points */
+  /** `slots` are bars, `cells` a heatmap's columns, `points` a line's or an area's points. */
   kind: "slots" | "cells" | "points";
   names: string[];
 }
 
-/**
- * The charts under `selector` whose x labels name categories: every label is a name in the chart's
- * data table (a row name, or a column name of a heatmap). Time axes and value axes name other
- * things and are left out. Runs in the page like `findLabelProblems`.
- */
+/** Charts whose x labels are names in the data table; time and value axes are left out. Runs in the page. */
 export function categoryCharts(selector: string): CategoryChart[] {
   const out: CategoryChart[] = [];
   for (const root of Array.from(document.querySelectorAll(`${selector} .vane-chart[data-testid]`))) {
@@ -131,11 +115,7 @@ export interface CategoryPlace {
   to: number;
 }
 
-/**
- * Where the chart draws its active category, in px from the plot's left edge: the band behind a
- * category's bars, the cell of a heatmap (with the gap around it), or the dot on a line. Runs in the
- * chart's root element (`locator.evaluate(activePlace, kind)`).
- */
+/** Px from the plot's left edge. Runs in the chart's root element. */
 export function activePlace(root: Element, kind: CategoryChart["kind"]): CategoryPlace | null {
   const plot = root.querySelector(".vane-chart-plot")!.getBoundingClientRect();
   const el = root.querySelector(kind === "slots" ? ".vane-chart-band" : kind === "cells" ? ".vane-chart-cell[data-active]" : ".vane-chart-dot[data-active]");
@@ -146,13 +126,7 @@ export function activePlace(root: Element, kind: CategoryChart["kind"]): Categor
   return { from: r.left - gap - plot.left, to: r.right + gap - plot.left };
 }
 
-/**
- * Category labels shown somewhere other than over their own category. A category's place runs
- * evenly from the first's to the last's: on bars and cells its slot, on a line the stretch nearer
- * its own point than any other. Each label's middle must lie in its own category's place; only the
- * first category's label may start at the plot's start instead, and only the last's may end at its
- * end. Runs in the page like `findLabelProblems`.
- */
+/** Each label's middle lies in its own category's place; only the first and the last may move to an edge. */
 export function findLabelsOffTheirCategory({ chart, first, last, width }: { chart: CategoryChart; first: CategoryPlace; last: CategoryPlace; width: number }) {
   const problems: string[] = [];
   const root = document.querySelector(`[data-testid="${chart.id}"]`)!;
@@ -189,16 +163,7 @@ export function findLabelsOffTheirCategory({ chart, first, last, width }: { char
   return problems;
 }
 
-/**
- * What a reader cannot read under a chart that names one thing: one category, one date, or a time
- * axis whose span holds one round time. The axis shows one label, and the plot is all its own: the
- * label lies inside the plot, over its mark at `mark` px from the plot's left edge (its one bar or
- * point, or the point at its time), centred on it where the text fits centred inside the plot, and
- * otherwise starting or ending at an edge of the plot with the mark under it. Its name is whole
- * while the plot holds it; a longer one ends in an ellipsis and keeps at least its first three
- * letters. The text is measured as it is drawn: its own extent, within the label's box when it is
- * cut. Runs in the chart's root element (`locator.evaluate(findLoneLabelProblems, { mark, width })`).
- */
+/** The one label lies inside the plot over its mark, centred where it fits, whole while the plot holds it. */
 export function findLoneLabelProblems(root: Element, { mark, width }: { mark: number; width: string }) {
   const px = (v: number) => Math.round(v * 10) / 10;
   const at = `${root.getAttribute("data-testid")} with ${width}`;
@@ -226,8 +191,7 @@ export function findLoneLabelProblems(root: Element, { mark, width }: { mark: nu
   const drawn = right - left;
   const problems: string[] = [];
   if (left < -0.5 || right > plot.width + 0.5) problems.push(`${at}: "${name}" spans ${px(left)} to ${px(right)}px, past the ends of the ${px(plot.width)}px plot`);
-  // the label's box, past its text too: a box that runs past the plot takes room beside the chart,
-  // where a phone's page then scrolls sideways
+  // The box counts too: past the plot, it makes a phone's page scroll sideways.
   const from = box.left - plot.left;
   const to = box.right - plot.left;
   if (from < -0.5 || to > plot.width + 0.5) problems.push(`${at}: the box of "${name}" reaches ${px(from)} to ${px(to)}px, past the ends of the ${px(plot.width)}px plot`);
@@ -254,11 +218,7 @@ export function findLoneLabelProblems(root: Element, { mark, width }: { mark: nu
   return problems;
 }
 
-/**
- * Category labels of ten characters or fewer that end in an ellipsis. A short name is shown whole or
- * left out: cut, it reads as another category ("Day 26" as "Day 2", "Dec 29" as "Dec 2"). Runs in
- * the page like `findLabelProblems`.
- */
+/** A short name that is cut reads as another category: "Day 26" as "Day 2". Runs in the page. */
 export function findCutShortNames({ ids, width }: { ids: string[]; width: number }) {
   const cut: string[] = [];
   for (const id of ids) {
@@ -271,11 +231,7 @@ export function findCutShortNames({ ids, width }: { ids: string[]; width: number
   return cut;
 }
 
-/**
- * The widths the axis labels are checked at: a phone's (every card as wide as the screen), a card
- * that leaves the plots just over 220px and just over 480px (the narrowest each set of labels is
- * fitted for), and the cards of a dashboard. `card: "auto"` takes the screen's width.
- */
+/** A phone's width, cards that leave plots just over 220 and 480px, and the cards of a dashboard. */
 export const LABEL_WIDTHS = [
   { name: "a 320px phone", viewport: 320, card: "auto" },
   { name: "a 375px phone", viewport: 375, card: "auto" },
@@ -286,21 +242,7 @@ export const LABEL_WIDTHS = [
   { name: "1300px cards", viewport: 1400, card: "1300px" },
 ];
 
-/**
- * Labels that end in an ellipsis although the room they may take holds them whole. A label is cut
- * when its text is wider than its box, by any amount: the ellipsis shows for a fraction of a pixel
- * too, so the text is measured whole (on a line of its own in the label's font, outside the chart)
- * rather than read from the rounded `scrollWidth`.
- *
- * - `y`: the labels beside the plot (value labels, and row names of horizontal bars and heatmaps).
- *   Their column takes at most 40% of the chart (its own `max-width`, and 40% whatever that is):
- *   a label no wider than that is shown whole, whichever label has the most characters.
- * - `x`: the labels under the plot, category and time axes alike. A name of 10 characters or fewer
- *   is shown whole or left out at that width; only a longer name may end in an ellipsis.
- * - `list`: the names of a bar list. A name that fits its row beside the value is shown whole.
- *
- * Runs in the page like `findLabelProblems`, and changes nothing inside a chart while it measures.
- */
+/** Labels cut although they have room. Text is measured whole, because `scrollWidth` is rounded. */
 export function findCutLabels({ selector, kind, width }: { selector: string; kind: "y" | "x" | "list"; width: string }) {
   const shown = (el: Element) => {
     for (let n: Element | null = el; n; n = n.parentElement) {
@@ -386,18 +328,7 @@ export function findCutLabels({ selector, kind, width }: { selector: string; kin
   return cut;
 }
 
-/**
- * Category charts that show fewer labels under the plot than fit there. A label fits where its
- * whole name, measured in the widest of `families` and `spare` times wider still, lies inside the
- * plot, `gap` px or more from its neighbours: centred on its category (its slot's middle, or its
- * point), or, for the first and the last category of bars and cells, starting or ending at the
- * plot's edge when it needs the room, as on a line's first and last points. The chart shows evenly
- * spaced labels from the first; every denser step (every label, or a smaller stride, without its
- * last label when that one has too little room) that fits and holds more labels than the chart
- * shows is reported. Where the chart puts a centred label is checked against the same places, so a
- * wrong model of the axis fails too. Runs in the page like `findLabelProblems`, on the charts
- * `categoryCharts` found.
- */
+/** Reports a denser step of labels that fits, with names measured in the widest of `families`. Runs in the page. */
 export function findTooFewLabels({ charts, families, spare, gap, width }: { charts: CategoryChart[]; families: string[]; spare: number; gap: number; width: string }) {
   const problems: string[] = [];
   const px = (v: number) => Math.round(v * 10) / 10;
@@ -484,17 +415,7 @@ export function findTooFewLabels({ charts, families, spare, gap, width }: { char
   return problems;
 }
 
-/**
- * What an axis of more than 40 categories shows that it does not promise. The markup holds at most
- * 40 labels, so every set the axis shows comes from one densest set: every k-th category from the
- * first, for the smallest k whose set names at most 40 (with its last member or without it,
- * whichever names more and fits). A plot shows the set with the most labels it holds among that
- * set and its sub-sets of every 2k-th, 3k-th and so on from the first, each with and without its
- * last member. A set fits when every name, measured whole in every font of `families` and taken
- * `spare` times as wide as in the widest, sits `gap` px from its neighbours, a centred one 1px clear
- * of the plot's ends, the first and the last category's moved as far as the edges. Runs in the page
- * like `findTooFewLabels`.
- */
+/** Every set the axis shows comes from the densest one of at most 40 labels, and is the largest that fits. */
 export function findOffPromise({ charts, families, spare, gap, width }: { charts: CategoryChart[]; families: string[]; spare: number; gap: number; width: string }) {
   const problems: string[] = [];
   const MOST = 40;

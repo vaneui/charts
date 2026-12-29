@@ -1,11 +1,7 @@
 import { expect, test } from "./base";
 import { FIXTURE_PAGES, search } from "./sections";
 
-// A browser leaves backgrounds out of a printout unless the page asks for exact colours. Bars,
-// heatmap cells, status blocks, segments, bar list bars, scatter points and legend keys are all
-// drawn as backgrounds, so without it a printed chart keeps its axes and loses its data. Every card
-// is checked: the label sweeps on their own page (e2e/sections.ts), the other cards on the default
-// page, and the counts below are of both together.
+// A browser prints no backgrounds unless asked, and bars, cells, points and legend keys are backgrounds.
 for (const theme of ["light", "dark"]) {
   test(`every mark drawn as a background prints in colour in ${theme}`, async ({ page, open }) => {
     await page.emulateMedia({ media: "print" });

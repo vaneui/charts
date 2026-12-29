@@ -5,16 +5,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BarChart, Heatmap, LineChart } from "../index";
 
-// The server lays the category labels out and the browser hydrates that markup, so both must give
-// every label the same room. The room comes from the width of the label's letters, and any part of
-// that estimate that asks the JavaScript engine about a character (a Unicode property in a regular
-// expression, `normalize`, `toLowerCase`, `Intl.Segmenter`) answers from the engine's own Unicode
-// tables, which differ between the server's Node and each browser: U+A7CB has a lower case form in
-// Unicode 16 and none in 15.1, and U+10D69 and U+11F5A are combining marks in Unicode 16 and
-// unassigned before it. With a fixed table of code points the room is the same everywhere. Here
-// the labels are laid out with the engine's tables and with stand-ins that know no letter past
-// ASCII: the markup must be the same, and no regular expression of the package may read a Unicode
-// property (`\p{...}`) or fold case beyond ASCII (`iu`) while it renders.
+// The engine's Unicode tables differ between Node and each browser, so a label's room must not depend on them.
 
 const LABEL_SETS: Record<string, string[]> = {
   "letters with accents, precomposed and combined": ["Été", "Ça va", "Ångström", "Øre", "ÉCOLE", "ŁÓDŹ", "Straße", "Cafe\u0301", "Noe\u0308l"],
@@ -35,7 +26,6 @@ const charts = (names: string[]): [string, ReactElement][] => {
   ];
 };
 
-/** Each category label of the markup: its text, its slot's point and rooms, and every attribute of the label but its class. */
 function labelsOf(markup: string): string[] {
   return Array.from(
     markup.matchAll(/(?:<span class="vane-chart-xslot" style="([^"]*)">)?<span ([^>]*\bvane-chart-xlabel\b[^>]*)>([^<]*)/g),
@@ -97,7 +87,7 @@ function withoutUnicodeTables<T>(run: () => T): T {
   }
 }
 
-/** The regular expressions of the package (not of its dependencies) that read Unicode tables while `run` runs: a `\p{...}` property, or case folding past ASCII. */
+/** A `\p{...}` property, or case folding past ASCII. Only in the package's own code, not in its dependencies. */
 function unicodeRegexesUsed(run: () => void): string[] {
   const exec = RegExp.prototype.exec;
   const used = new Set<string>();

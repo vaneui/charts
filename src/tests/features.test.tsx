@@ -11,8 +11,7 @@ function sizePlot(el: HTMLElement, width = 400, height = 200) {
   el.getBoundingClientRect = () => ({ left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0, toJSON: () => ({}) });
 }
 
-/** Moves the pointer onto the ring of a md donut (152px, ring radius 66px) at `turn` of a full
- *  circle clockwise from 12 o'clock, `radius` px from the centre. */
+/** The ring of a md donut (152px, ring radius 66px), at `turn` of a circle clockwise from 12 o'clock. */
 function pointRing(container: HTMLElement, turn: number, radius = 66) {
   const ring = container.querySelector(".vane-chart-ring") as HTMLElement;
   sizePlot(ring, 152, 152);

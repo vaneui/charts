@@ -51,8 +51,7 @@ export function useLineArea(p: AreaChartProps<Row> & { logScale?: boolean }, ref
   const values = [...all, ...refs];
   const lo = values.length ? Math.min(...values) : 0;
   const hi = values.length ? Math.max(...values) : 1;
-  // Areas start at zero; lines get a little room above and below, unless `min` or `max` is set. The
-  // room never crosses zero, as on a scatter chart: counts that start at 0 keep 0 as their lowest tick.
+  // Room above and below a line never crosses zero, so counts that start at 0 keep 0 as their lowest tick.
   const pad = area ? 0 : (hi - lo) * 0.05;
   const [vlo, vhi] = valueRange(area ? Math.min(0, lo) : lo, hi, p, pad);
   const scale = log

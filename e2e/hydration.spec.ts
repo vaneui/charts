@@ -1,10 +1,7 @@
 import { chart, expect, test } from "./base";
 import { FIXTURE_PAGES, search } from "./sections";
 
-// The page renders the fixtures to a string first and hydrates over it, as a server-rendered app
-// does. React reports any markup that differs between the two as an error. Every card is
-// hydrated: the label sweeps on their own page (e2e/sections.ts), the other cards on the default
-// page; on each a line chart by month answers the pointer once hydrated.
+// The page renders to a string first and hydrates over it; React reports any difference as an error.
 
 for (const fixtures of FIXTURE_PAGES) {
   test(`server markup hydrates without a mismatch, on ${fixtures.name}`, async ({ page, open }) => {

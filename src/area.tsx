@@ -10,14 +10,7 @@ export type AreaChartComponent = (<T extends object>(props: AreaChartProps<T> & 
   displayName?: string;
 };
 
-/**
- * A filled line: one total over time, or parts stacked into a total.
- *
- * ```tsx
- * <AreaChart data={traffic} x="day" />
- * <AreaChart data={plans} x="month" stacked noGradient />
- * ```
- */
+/** A filled line: one total over time, or parts stacked into a total. `<AreaChart data={traffic} x="day" />` */
 export const AreaChart = forwardRef<HTMLElement, AreaChartProps>(function AreaChart(props, ref) {
   return useLineArea(props, ref, true);
 }) as unknown as AreaChartComponent;
