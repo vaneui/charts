@@ -33,31 +33,53 @@
   --vane-chart-seed-danger: var(--seed-danger);
   --vane-chart-seed-warning: var(--seed-warning);
   --vane-chart-seed-info: var(--seed-info);
-  --chart-1: var(--vane-chart-c1);
-  --chart-2: var(--vane-chart-c2);
-  --chart-3: var(--vane-chart-c3);
-  --chart-4: var(--vane-chart-c4);
-  --chart-5: var(--vane-chart-c5);
-  --chart-6: var(--vane-chart-c6);
-  --chart-7: var(--vane-chart-c7);
-  --chart-8: var(--vane-chart-c8);
-  --chart-success: var(--vane-chart-success);
-  --chart-danger: var(--vane-chart-danger);
-  --chart-warning: var(--vane-chart-warning);
-  --chart-info: var(--vane-chart-info);
+  /* The colours as drawn on the chart's surface (--vane-chart-drawn-*): the palette and the status
+     colours here, and the grid, the card colour and the muted gray below. On a filled surface the
+     @scope rule further down replaces them with their mixes for the fill and sets no --chart-*
+     token. Every --chart-* token reads its colour in this rule, outside any @scope, so a value an
+     app gives a token on the chart itself (in its style, or in a rule for a className after this
+     stylesheet) wins by order, on a filled surface as off one: a declaration in a @scope rule wins
+     over one of the same specificity outside any, whatever the order of the stylesheets. */
+  --vane-chart-drawn-1: var(--vane-chart-c1);
+  --vane-chart-drawn-2: var(--vane-chart-c2);
+  --vane-chart-drawn-3: var(--vane-chart-c3);
+  --vane-chart-drawn-4: var(--vane-chart-c4);
+  --vane-chart-drawn-5: var(--vane-chart-c5);
+  --vane-chart-drawn-6: var(--vane-chart-c6);
+  --vane-chart-drawn-7: var(--vane-chart-c7);
+  --vane-chart-drawn-8: var(--vane-chart-c8);
+  --vane-chart-drawn-success: var(--vane-chart-success);
+  --vane-chart-drawn-danger: var(--vane-chart-danger);
+  --vane-chart-drawn-warning: var(--vane-chart-warning);
+  --vane-chart-drawn-info: var(--vane-chart-info);
+  --chart-1: var(--vane-chart-drawn-1);
+  --chart-2: var(--vane-chart-drawn-2);
+  --chart-3: var(--vane-chart-drawn-3);
+  --chart-4: var(--vane-chart-drawn-4);
+  --chart-5: var(--vane-chart-drawn-5);
+  --chart-6: var(--vane-chart-drawn-6);
+  --chart-7: var(--vane-chart-drawn-7);
+  --chart-8: var(--vane-chart-drawn-8);
+  --chart-success: var(--vane-chart-drawn-success);
+  --chart-danger: var(--vane-chart-drawn-danger);
+  --chart-warning: var(--vane-chart-drawn-warning);
+  --chart-info: var(--vane-chart-drawn-info);
   /* The text colours of the surface, for outlines, reference lines, neutral marks and the
      primary, secondary and tertiary appearances, and the focus ring. */
   --vane-chart-ink: var(--color-text-primary);
   --vane-chart-ink-2: var(--color-text-secondary);
   --vane-chart-ink-3: var(--color-text-tertiary);
   --vane-chart-focus: var(--color-focus-accent);
-  --chart-grid: var(--color-border-primary);
+  --vane-chart-drawn-grid: var(--color-border-primary);
+  --vane-chart-drawn-surface: var(--color-bg-raised, var(--color-bg-primary));
+  --chart-grid: var(--vane-chart-drawn-grid);
   --chart-baseline: color-mix(in oklab, var(--vane-chart-ink-3) 55%, transparent);
-  --chart-surface: var(--color-bg-raised, var(--color-bg-primary));
+  --chart-surface: var(--vane-chart-drawn-surface);
   /* The gray that dimmed bars and monochrome steps mix with: 3:1 on the card in light and dark,
      so a mark that carries data never fades below it. */
   --vane-chart-muted: oklch(66% 0 0);
-  --chart-muted: var(--vane-chart-muted);
+  --vane-chart-drawn-muted: var(--vane-chart-muted);
+  --chart-muted: var(--vane-chart-drawn-muted);
   --vane-chart-list-radius: calc(6px * var(--br-scale, 1));
   /* A heatmap cell with no value */
   --vane-chart-empty: color-mix(in oklab, var(--vane-chart-ink) 5%, transparent);
@@ -128,7 +150,10 @@
    slot and status colour takes a quarter of its hue over the surface's text colour, which keeps
    3:1 on every @vaneui/ui fill in light and dark, and the grid, baseline, outlines, reference lines
    and focus ring take the text colour. The hover card takes the fill, so its keys match the marks.
-   An outline surface inside the fill (an outline Card) draws the palette again. */
+   An outline surface inside the fill (an outline Card) draws the palette again. The rule sets the
+   colours as drawn (--vane-chart-drawn-*), which the --chart-* tokens read on the chart root, and
+   no --chart-* token itself, so an app's own value of a token on the chart wins here as off a
+   fill. */
 @scope ([data-variant="filled"]) to (:not(.vane-chart-tooltip)[data-variant="outline"]) {
   :is(.vane-chart, .vane-chart-spark, .vane-chart-gauge) {
     --vane-chart-ink: var(--text-color, currentColor);
@@ -136,21 +161,21 @@
     --vane-chart-ink-3: var(--vane-chart-ink);
     --vane-chart-focus: var(--vane-chart-ink);
     --vane-chart-fill: var(--bg-color);
-    --chart-1: color-mix(in oklab, var(--vane-chart-c1) 25%, var(--vane-chart-ink));
-    --chart-2: color-mix(in oklab, var(--vane-chart-c2) 25%, var(--vane-chart-ink));
-    --chart-3: color-mix(in oklab, var(--vane-chart-c3) 25%, var(--vane-chart-ink));
-    --chart-4: color-mix(in oklab, var(--vane-chart-c4) 25%, var(--vane-chart-ink));
-    --chart-5: color-mix(in oklab, var(--vane-chart-c5) 25%, var(--vane-chart-ink));
-    --chart-6: color-mix(in oklab, var(--vane-chart-c6) 25%, var(--vane-chart-ink));
-    --chart-7: color-mix(in oklab, var(--vane-chart-c7) 25%, var(--vane-chart-ink));
-    --chart-8: color-mix(in oklab, var(--vane-chart-c8) 25%, var(--vane-chart-ink));
-    --chart-success: color-mix(in oklab, var(--vane-chart-success) 25%, var(--vane-chart-ink));
-    --chart-danger: color-mix(in oklab, var(--vane-chart-danger) 25%, var(--vane-chart-ink));
-    --chart-warning: color-mix(in oklab, var(--vane-chart-warning) 25%, var(--vane-chart-ink));
-    --chart-info: color-mix(in oklab, var(--vane-chart-info) 25%, var(--vane-chart-ink));
-    --chart-muted: color-mix(in oklab, var(--vane-chart-ink) 75%, var(--vane-chart-fill));
-    --chart-grid: color-mix(in oklab, var(--vane-chart-ink) 20%, transparent);
-    --chart-surface: var(--vane-chart-fill);
+    --vane-chart-drawn-1: color-mix(in oklab, var(--vane-chart-c1) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-2: color-mix(in oklab, var(--vane-chart-c2) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-3: color-mix(in oklab, var(--vane-chart-c3) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-4: color-mix(in oklab, var(--vane-chart-c4) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-5: color-mix(in oklab, var(--vane-chart-c5) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-6: color-mix(in oklab, var(--vane-chart-c6) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-7: color-mix(in oklab, var(--vane-chart-c7) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-8: color-mix(in oklab, var(--vane-chart-c8) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-success: color-mix(in oklab, var(--vane-chart-success) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-danger: color-mix(in oklab, var(--vane-chart-danger) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-warning: color-mix(in oklab, var(--vane-chart-warning) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-info: color-mix(in oklab, var(--vane-chart-info) 25%, var(--vane-chart-ink));
+    --vane-chart-drawn-muted: color-mix(in oklab, var(--vane-chart-ink) 75%, var(--vane-chart-fill));
+    --vane-chart-drawn-grid: color-mix(in oklab, var(--vane-chart-ink) 20%, transparent);
+    --vane-chart-drawn-surface: var(--vane-chart-fill);
   }
   .vane-chart-tooltip {
     --bg-color: var(--vane-chart-fill);
