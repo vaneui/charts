@@ -274,6 +274,13 @@ Every slot, every status colour (`--chart-success`, `--chart-danger`, `--chart-w
 
 In a chart of five or more series some colours look alike to colour-blind readers. Give one series another `color`, or make its line `dashed`.
 
+<details>
+<summary>Which slots look alike</summary>
+
+On a light card: slots 1 and 7, and slots 4 and 8, under protanopia; slots 1 and 7, slots 4 and 8, and slots 6 and 8 under deuteranopia; slots 2 and 5, slots 2 and 8, and slots 3 and 6 under tritanopia. On a dark card: slots 2 and 8 under protanopia; slots 1 and 7, slots 2 and 8, slots 3 and 5, and slots 6 and 8 under deuteranopia; slots 2 and 5, and slots 2 and 8, under tritanopia.
+
+</details>
+
 On a filled surface (a `filled` Card or Section of any appearance) the marks sit on the fill: every slot and status colour takes a quarter of its hue over the surface's text colour, which keeps 3:1 on each `@vaneui/ui` fill in light and dark, and the grid, outlines, reference lines and focus ring take the text colour. The hover card takes the fill too, so its keys match the marks. The series are told apart less by colour there, so put a chart of many series on an outline surface; an outline Card inside a fill draws the full palette again.
 
 `monochrome` steps run from the appearance towards the text colour down to a muted step, and `highlight` mutes the other bars. Both mix the colour with `--chart-muted`, a gray at 3:1 on the card in light and dark, so every step, every dimmed bar and their keys keep the 3:1 that marks carrying data need. Every chart declares `--chart-muted` on its own root, so a value on a wrapper does not reach it: set it on the chart itself, in its `style` or in a rule for a `className` you give it, after the chart stylesheet. A value given there is drawn on a filled surface too, in place of the muted colour the chart mixes there from the fill and its text colour.
