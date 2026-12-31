@@ -43,8 +43,7 @@ With your own Tailwind v4 build of `@vaneui/ui`, keep its four lines and add the
 ## Usage
 
 ```tsx
-import { Text } from "@vaneui/ui";
-import { AreaChart, BarChart, DonutChart, LineChart } from "@vaneui/charts";
+import { LineChart } from "@vaneui/charts";
 
 const revenue = [
   { month: "Jan", thisYear: 42000, lastYear: 38000 },
@@ -58,19 +57,52 @@ const revenue = [
   series={["thisYear", { key: "lastYear", dashed: true }]}
   format={{ style: "currency", currency: "USD", notation: "compact" }}
 />
+```
 
-<AreaChart data={visits} x="day" success />
-<BarChart data={signups} x="week" stacked pill referenceLines={[{ y: 200, label: "Goal" }]} />
+`AreaChart`, `BarChart` and `ComboChart` take the same rows:
+
+```tsx
+import { AreaChart, BarChart, ComboChart } from "@vaneui/charts";
+
+<AreaChart data={revenue} x="month" success />
+<BarChart data={revenue} x="month" stacked pill referenceLines={[{ y: 80000, label: "Goal" }]} />
+<ComboChart data={revenue} x="month" bars={["thisYear"]} lines={[{ key: "lastYear", dashed: true }]} />
+```
+
+Parts of a whole, and the steps of a funnel:
+
+```tsx
+import { Text } from "@vaneui/ui";
+import { DonutChart, FunnelChart, SegmentedBar } from "@vaneui/charts";
+
 <DonutChart data={[{ label: "Europe", value: 48 }, { label: "Asia", value: 16 }]}>
   <Text lg fontSemibold>$128k</Text>
 </DonutChart>
-<SegmentedBar data={[{ label: "Pro", value: 52100 }, { label: "Starter", value: 18400 }]} format={{ style: "currency", currency: "USD" }} />
-<ComboChart data={revenue} x="month" bars={["thisYear"]} lines={[{ key: "lastYear", dashed: true }]} />
-<ScatterChart data={cities} x="income" y="rent" group="region" label="city" />
+<SegmentedBar data={[{ label: "Pro", value: 52100 }, { label: "Starter", value: 18400 }]} />
 <FunnelChart data={[{ label: "Visited", value: 12400 }, { label: "Signed up", value: 3100 }, { label: "Paid", value: 420 }]} />
-<Heatmap data={week} y="day" />
+```
+
+Points, cells and single values:
+
+```tsx
+import { Gauge, Heatmap, ScatterChart, StatusTracker } from "@vaneui/charts";
+
+const cities = [
+  { city: "Porto", region: "South", income: 1900, rent: 950 },
+  { city: "Oslo", region: "North", income: 3900, rent: 1500 },
+];
+const visits = [
+  { day: "Mon", morning: 12, evening: 30 },
+  { day: "Tue", morning: 18, evening: 24 },
+];
+
+<ScatterChart data={cities} x="income" y="rent" group="region" label="city" />
+<Heatmap data={visits} y="day" />
 <Gauge value={72} aria-label="Storage used" format={{ style: "unit", unit: "percent" }} />
-<StatusTracker data={days} aria-label="API uptime, last 30 days" />
+<StatusTracker
+  aria-label="API uptime"
+  data={[{ label: "Dec 1", status: "success" }, { label: "Dec 2", status: "danger", note: "Outage, 14 minutes" }]}
+/>
 ```
 
 Each chart fills the width of its container and takes its height from the size, so put it in a `Card` or a grid cell. Every chart renders its full markup on the server, so the page shows the chart before any script runs. The charts are client components (`"use client"`), which a Server Component renders like any other. Pass `format` as `Intl.NumberFormat` options from a Server Component: a function cannot cross to the client.
@@ -86,7 +118,9 @@ Each chart fills the width of its container and takes its height from the size, 
 - `Gauge` takes one `value`, between `min` (0) and `max` (100).
 - `Sparkline` takes a list of numbers.
 
-The category labels under a plot fit its width at any width, without measuring anything in the browser. The server works out, for each set of labels evenly spaced from the first (every one, every other one, every 4th and so on, with or without the last), the narrowest plot that holds it, and the stylesheet shows the set with the most labels the plot's width holds: of 30 daily bars named `Dec 1` to `Dec 30`, a plot 1400px wide names each, one 700px wide every other one and one 310px wide every 5th. The markup holds at most 40 labels, so an axis of more categories names every k-th category from the first, for the smallest k that names 40 or fewer, and leaves out the last one when it would be the 41st (of 41 days every one but the last, of 81 every 2nd but the last, of 200 every 5th). A plot shows all of those when they fit, and otherwise the most labels it holds among their every 2nd, 3rd and so on from the first, each with and without its last label (of 200 days every 5th, 10th, 15th and so on). A label's width is worked out from its letters: most Latin, Greek and Cyrillic letters, digits and punctuation count at the widths they have in Inter, DejaVu Sans and Liberation Sans (which has Arial's and Helvetica's metrics), the widest of the three for each label, so `WEDNESDAY` or `2026` gets the room it takes. Any other character counts as 1em (a Chinese, Hebrew or Armenian letter) or 1.25em and more (an emoji, an arrow or another symbol), or as the widest the three fonts draw it where one of them draws it wider than that (a Greek capital with a breathing mark, an Arabic letter at the end of a word), a letter of a script whose letters join at its widest form. Each label sits over its own category, centred on its bar, column or point. In those fonts a name of 10 characters or fewer is shown whole or left out at a width, never cut, and the server and the browser give it the same room. In a font wider than those, a short label may end in an ellipsis instead. A longer label ends in an ellipsis at the room to its neighbours. Only the first and the last category's labels start or end at the plot's edges, when they need the room. The tooltip, the live region and the data table name every category. Horizontal bars and heatmap rows name every row; the column of names (and of values beside any plot) is as wide as its widest label, takes at most 40% of the chart's width and ends a longer name in an ellipsis.
+Labels under a plot never overlap: when there is no room for all of them, the chart shows every second, third or fifth one, and a long name ends in an ellipsis. The tooltip and the data table always have the full name. Horizontal bars and heatmap rows name every row, in a column of at most 40% of the chart's width.
+
+A label of 10 characters or fewer is shown whole or left out, never cut, in Inter, DejaVu Sans and Liberation Sans (Arial has the same widths). In a wider font it may end in an ellipsis.
 
 ### Props
 
@@ -238,7 +272,7 @@ The series palette is eight CSS variables, `--chart-1` to `--chart-8`, declared 
 
 Every slot, every status colour (`--chart-success`, `--chart-danger`, `--chart-warning`, `--chart-info`) and `--chart-muted` reaches 3:1 on the card in light and dark. The first four slots, the colours of a chart with up to four series, read apart from each other, and every slot from the next (slot 8 from slot 1, where a donut's ring closes), with typical vision and with protanopia, deuteranopia and tritanopia simulated, in both modes; the colour tests in `e2e/render.spec.ts` check both. Slot 1 follows `--seed-accent`, so an app that seeds its accent colour gets it as the first series colour, and the status colours follow `--seed-success`, `--seed-danger`, `--seed-warning` and `--seed-info`. A seed too light for a light card or too dark for a dark one is drawn lighter or darker, keeping its hue, so a mark keeps 3:1 on the card (in browsers with relative colours; others draw the seed as given). Set a series colour with an appearance name (`color: "danger"`), a slot (`color: 3`) or any CSS colour.
 
-Two slots that are neither among the first four nor neighbours meet only in a chart of five or more series, and some of those read alike for colour-blind readers. On a light card: slots 1 and 7, and slots 4 and 8, under protanopia; slots 1 and 7, slots 4 and 8, and slots 6 and 8 under deuteranopia; slots 2 and 5, slots 2 and 8, and slots 3 and 6 under tritanopia. On a dark card: slots 2 and 8 under protanopia; slots 1 and 7, slots 2 and 8, slots 3 and 5, and slots 6 and 8 under deuteranopia; slots 2 and 5, and slots 2 and 8, under tritanopia. In a chart where two of those meet, give one of the series another colour (`color`), or tell them apart by more than colour (`dashed` lines, labels).
+In a chart of five or more series some colours look alike to colour-blind readers. Give one series another `color`, or make its line `dashed`.
 
 On a filled surface (a `filled` Card or Section of any appearance) the marks sit on the fill: every slot and status colour takes a quarter of its hue over the surface's text colour, which keeps 3:1 on each `@vaneui/ui` fill in light and dark, and the grid, outlines, reference lines and focus ring take the text colour. The hover card takes the fill too, so its keys match the marks. The series are told apart less by colour there, so put a chart of many series on an outline surface; an outline Card inside a fill draws the full palette again.
 
