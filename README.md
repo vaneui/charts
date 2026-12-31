@@ -42,6 +42,8 @@ With your own Tailwind v4 build of `@vaneui/ui`, keep its four lines and add the
 
 ## Usage
 
+The charts in these examples go inside a component of yours. The rows can stand outside it.
+
 ```tsx
 import { LineChart } from "@vaneui/charts";
 
@@ -64,7 +66,7 @@ const revenue = [
 ```tsx
 import { AreaChart, BarChart, ComboChart } from "@vaneui/charts";
 
-<AreaChart data={revenue} x="month" success />
+<AreaChart data={revenue} x="month" series={["thisYear"]} success />
 <BarChart data={revenue} x="month" stacked pill referenceLines={[{ y: 80000, label: "Goal" }]} />
 <ComboChart data={revenue} x="month" bars={["thisYear"]} lines={[{ key: "lastYear", dashed: true }]} />
 ```
@@ -91,13 +93,13 @@ const cities = [
   { city: "Porto", region: "South", income: 1900, rent: 950 },
   { city: "Oslo", region: "North", income: 3900, rent: 1500 },
 ];
-const visits = [
+const busyHours = [
   { day: "Mon", morning: 12, evening: 30 },
   { day: "Tue", morning: 18, evening: 24 },
 ];
 
 <ScatterChart data={cities} x="income" y="rent" group="region" label="city" />
-<Heatmap data={visits} y="day" />
+<Heatmap data={busyHours} y="day" />
 <Gauge value={72} aria-label="Storage used" format={{ style: "unit", unit: "percent" }} />
 <StatusTracker
   aria-label="API uptime"
@@ -118,7 +120,9 @@ Each chart fills the width of its container and takes its height from the size, 
 - `Gauge` takes one `value`, between `min` (0) and `max` (100).
 - `Sparkline` takes a list of numbers.
 
-Labels under a plot never overlap: when there is no room for all of them, the chart shows every second, third or fifth one, and a long name ends in an ellipsis. The tooltip and the data table always have the full name. Horizontal bars and heatmap rows name every row, in a column of at most 40% of the chart's width.
+Category labels under a plot never overlap. When they do not all fit, the chart shows every second one, or every third one and so on, starting with the first, and a long name ends in an ellipsis. With more than 40 categories some labels are always left out, however wide the plot is. The tooltip and the data table always have the full name.
+
+Horizontal bars and heatmap rows name every row, in a column of at most 40% of the chart's width; a longer name ends in an ellipsis there too.
 
 A label of 10 characters or fewer is shown whole or left out, never cut, in Inter, DejaVu Sans and Liberation Sans (Arial has the same widths). In a wider font it may end in an ellipsis.
 
@@ -165,23 +169,32 @@ All charts take a size, an appearance and the `aria-label`, `format` and `locale
 Put `Date` values in the `x` key and a line, area, bar or combo chart reads them as time. The ticks fall on round times (whole hours, days, Mondays, the first of a month, January 1 with its year) and the tooltip writes the full date. Lines and areas keep the real gaps between dates; bars stay one per row. ISO strings (`"2026-03-02"`) and millisecond numbers count as dates with `timeAxis`.
 
 ```tsx
+import { BarChart, LineChart } from "@vaneui/charts";
+
 const visits = [
-  { date: new Date("2026-03-02"), visits: 412 },
-  { date: new Date("2026-03-03"), visits: 455 },
-  // ...
+  { date: new Date("2026-03-06"), visits: 455 },
+  { date: new Date("2026-03-07"), visits: 238 },
+  { date: new Date("2026-03-08"), visits: 251 },
+  { date: new Date("2026-03-09"), visits: 412 },
+];
+const signups = [
+  { day: "2026-03-02", signups: 14 },
+  { day: "2026-03-03", signups: 19 },
 ];
 
 <LineChart data={visits} x="date" />
-<BarChart data={rows} x="day" timeAxis timeZone="Europe/Berlin" />
+<BarChart data={signups} x="day" timeAxis timeZone="Europe/Berlin" />
 ```
 
 Dates are written in UTC unless `timeZone` names another, so the server and the browser write the same labels. Labels follow `locale`.
 
 ### Reference ranges
 
-`referenceRanges` shades a band behind the marks: between two values (`y`) for a target zone, or between two x values (`x`) for a weekend, a sale or an incident. A label sits in the band's corner and wraps to its width; in a band narrower than 72px it runs up the band. `color` takes an appearance name, a palette slot or a CSS colour (a neutral tint by default). The value axis reaches the ends of a `y` band.
+`referenceRanges` shades a band behind the marks: between two values (`y`) for a target zone, or between two x values (`x`) for a weekend, a sale or an incident. A label sits in the band's corner and wraps to its width; in a band narrower than 72px it runs up the band. `color` takes an appearance name, a palette slot or a CSS colour (a neutral tint by default). The value axis reaches the ends of a `y` band. With the `visits` of the time axis example:
 
 ```tsx
+import { LineChart } from "@vaneui/charts";
+
 <LineChart
   data={visits}
   x="date"
@@ -194,12 +207,15 @@ Dates are written in UTC unless `timeZone` names another, so the server and the 
 
 ### Custom tooltip
 
-`renderTooltip` replaces the content of the hover card. The card, its place, the keyboard moves and the live region stay. The function gets the row, its label and the values shown there, each with its formatted `text` and `color`:
+`renderTooltip` replaces the content of the hover card. The card, its place, the keyboard moves and the live region stay. The function gets the row, its label and the values shown there, each with its formatted `text` and `color`. With the same `visits`:
 
 ```tsx
+import { Text } from "@vaneui/ui";
+import { BarChart } from "@vaneui/charts";
+
 <BarChart
   data={visits}
-  x="day"
+  x="date"
   renderTooltip={({ label, items }) => (
     <Text sm>
       {label}: {items[0]?.text} visits
@@ -210,13 +226,15 @@ Dates are written in UTC unless `timeZone` names another, so the server and the 
 
 ### Clicks
 
-`onValueClick` gets the value under the pointer, or the active one when Enter or Space is pressed:
+`onValueClick` gets the value under the pointer, or the active one when Enter or Space is pressed. With the `signups` of the time axis example:
 
 ```tsx
+import { BarChart } from "@vaneui/charts";
+
 <BarChart
   data={signups}
-  x="week"
-  onValueClick={({ index, row, label, series }) => router.push(`/signups/${row.week}`)}
+  x="day"
+  onValueClick={({ row }) => window.location.assign(`/signups/${row.day}`)}
 />
 ```
 
