@@ -122,9 +122,9 @@ Each chart fills the width of its container and takes its height from the size, 
 
 Category labels under a plot never overlap. When they do not all fit, the chart shows every second one, or every third one and so on, starting with the first, and a long name ends in an ellipsis. With more than 40 categories some labels are always left out, however wide the plot is. The tooltip and the data table always have the full name.
 
-Horizontal bars and heatmap rows name every row, in a column of at most 40% of the chart's width; a longer name ends in an ellipsis there too.
-
 A label of 10 characters or fewer is shown whole or left out, never cut, in Inter, DejaVu Sans and Liberation Sans (Arial has the same widths). In a wider font it may end in an ellipsis.
+
+Horizontal bars and heatmap rows name every row, in a column of at most 40% of the chart's width; a longer name ends in an ellipsis there too.
 
 ### Props
 
@@ -242,9 +242,11 @@ import { BarChart } from "@vaneui/charts";
 
 ### Text and translation
 
-A chart writes a few words of its own: the keyboard hint, "No data", table headings, the funnel's conversion, the status names and the sparkline's name. `strings` replaces any of them:
+A chart writes a few words of its own: the keyboard hint, "No data", table headings, the funnel's conversion, the status names and the sparkline's name. `strings` replaces any of them. With the `revenue` of the first example:
 
 ```tsx
+import { LineChart } from "@vaneui/charts";
+
 <LineChart
   data={revenue}
   x="month"
