@@ -131,7 +131,7 @@ describe("category labels fit the plot at every width", () => {
     for (const w of widthsOf(axis, 480)) expect(textsAt(axis, w)).toEqual(hours.map((h) => h.label));
   });
 
-  it("30 daily bars: a plot 1400px wide names each day, one 700px wide every other one and one 310px wide every 5th (the README's example)", () => {
+  it("30 daily bars: a plot 1400px wide names each day, one 700px wide every other one and one 310px wide every 5th", () => {
     const axis = axisOf(<BarChart data={month} x="day" />);
     const every = (step: number) => days.filter((_, i) => i % step === 0);
     expect(textsAt(axis, 1400)).toEqual(days);
@@ -677,7 +677,7 @@ describe("short names in the scripts the width tables leave out", () => {
   const DRAWS_NOTHING = /^[\p{Mn}\p{Me}\p{Cf}]$/u;
   /** The letters of a name that none of the bundled fonts draws. */
   const notDrawn = (name: string) => Array.from(name).filter((c) => !DRAWS_NOTHING.test(c) && !widest.has(c.codePointAt(0)!) && !inter.has(c.codePointAt(0)!));
-  /** The room the README promises a character none of the bundled fonts draws. */
+  /** The room a character none of the bundled fonts draws gets. */
   const promisedEm = (cp: number) => ((cp >= 0x2190 && cp <= 0x2bff) || (cp >= 0x1f000 && cp <= 0x1faff) ? 1.25 : 1);
   /** How wide the fonts draw a name, in em, each letter at its widest. */
   const drawnEm = (name: string) =>
